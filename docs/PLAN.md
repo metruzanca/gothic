@@ -5,6 +5,9 @@
 > ordinary Go. Views are `.gth` files and can be composed from pure and
 > stateful components. An optional UI kit ships separately. The phase roadmap
 > will be rewritten after the proof of concept stabilizes.
+>
+> Current limits are collected in
+> [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md).
 
 ## Overview
 

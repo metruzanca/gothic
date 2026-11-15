@@ -175,6 +175,7 @@ Reference:
 
 - [Modules](docs/MODULES.md)
 - [Syntax](docs/SYNTAX.md)
+- [Known limitations](docs/KNOWN_LIMITATIONS.md)
 - [Roadmap](docs/PLAN.md)
 - [Pitch](docs/PITCH.md)
 - [Releasing](docs/RELEASING.md)

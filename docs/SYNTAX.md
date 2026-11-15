@@ -820,3 +820,6 @@ Not supported yet:
 - message serialization beyond JSON,
 - `go/packages` type information,
 - formatter, LSP, and source maps.
+
+Page-scoped state, procedure namespaces, keep-alive, and external `Load` limits
+are collected in [Known limitations](KNOWN_LIMITATIONS.md).

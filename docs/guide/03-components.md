@@ -470,6 +470,8 @@ styling contract.
 - `switch` is not part of the view language.
 - A pure component renders exactly one root element.
 - A stateful component's `{ props.Children }` must be in a static position.
+- Page apps, procedure namespaces, keep-alive, and external `Load` limits are
+  listed in [Known limitations](../KNOWN_LIMITATIONS.md).
 
 ## What next
 

@@ -1,0 +1,87 @@
+# Known limitations
+
+This page records limits that are deliberate for the current design. They are
+not bugs and are not hidden compatibility paths. Each one has a known workaround
+or a planned follow-up.
+
+## Page-scoped state
+
+Page apps are stateful components, not independent App packages.
+
+- A page model, props, and view live in the same package as the root App.
+- Page components can call the app's procedures, but they cannot declare their
+  own.
+- There is no keep-alive policy. Navigating away destroys the page model, the
+  DOM, and the state script.
+- Back navigation starts the page fresh. State is not cached unless the app
+  stores it outside the page model.
+- The root App still owns the route, the shell, and any state shared by all
+  pages.
+
+Workarounds:
+
+- Keep shared state in the root App.
+- Persist page state outside the page model, for example in `localStorage` or a
+  server session, and restore it in `Load` or `Init`.
+- Use the `virtual` module for long lists that should not keep every row in the
+  DOM.
+
+## Procedures
+
+Procedures are declared once per app.
+
+- A page or component can call a procedure declared on the app's `Procedures`
+  interface.
+- A page or component cannot declare its own procedure interface.
+- Procedure names share one server registry. Pages do not get separate
+  namespaces.
+
+Workaround: group page-specific procedures on the single app interface and
+document the naming convention.
+
+## Component loaders
+
+`Load` initializes a stateful component model from the server.
+
+- `Load` is supported on app-local components only.
+- External library components cannot define `Load` yet.
+- The app must call the generated `RegisterComponentLoaders(s)` in `main.go`.
+- `Load` replaces the initial `PropsChanged{Initial: true}` seeding.
+- On server rendering, `Load` needs the request carried by `MountApp` or
+  `WriteDocument`. Rendering a component with a bare `context.Background()`
+  gives `Load` a nil request.
+- If `Load` fails on the client, the initial model is kept and `Init` still
+  runs. There is no built-in loading or error view.
+
+Workarounds:
+
+- Use props and `PropsChanged{Initial: true}` when the data is already available
+  to the parent.
+- Have the component fetch through a procedure in `Init` and render its own
+  loading and error state.
+- Keep server loaders on page components in the app package.
+
+## Nested app islands
+
+Cross-package app islands are not implemented.
+
+- A nested app cannot yet live in its own package with its own module and
+  procedure namespace.
+- There is no app manifest, lazy module loading, or per-app document ownership.
+- The current page pattern uses stateful components in the app package.
+
+Workaround: keep page components in the app package. Split independent sections
+into separate mounted apps only when a full page load between sections is
+acceptable.
+
+## Related planned work
+
+The compound UI and context work has its own limits that are not solved by page
+state:
+
+- no typed context provider or consumer,
+- no scoped dispatch to the nearest component,
+- no portals,
+- stateful component children must render in one static region.
+
+See [context.plan.md](../context.plan.md) for the design and ordering.
