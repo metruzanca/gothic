@@ -16,7 +16,8 @@ It prioritizes simplicity and productivity.
 The syntax is under active development and subject to change. See the
 [guestbook](examples/guestbook), [TodoMVC](examples/todo),
 [accounts](examples/accounts), [Gothicbook](examples/gothicbook),
-[router](examples/router), [nested components](examples/nested), and the
+[router](examples/router), [nested components](examples/nested),
+[page-scoped state](examples/pages), and the
 [virtualized list](virtual/example) for working code.
 ```templ
 // app.gth

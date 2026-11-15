@@ -313,7 +313,37 @@ func (m BoxModel) Update(msg gothic.Msg) (BoxModel, gothic.Cmd) {
 ```
 
 Unmounting destroys the component. Late command results and prop updates are
-ignored. Procedures remain App-owned; components cannot call them.
+ignored. Components can call the procedures declared on the package's
+`Procedures` interface. Procedures are still declared and registered once by
+the App.
+
+#### Load
+
+A stateful component can initialize its model from the server with `Load`:
+
+```go
+func (m PageModel) Load(ctx context.Context, r *http.Request) (PageModel, error) {
+	return PageModel{Title: r.URL.Path}, nil
+}
+```
+
+With props, take the props struct as the third parameter:
+
+```go
+func (m PageModel) Load(ctx context.Context, r *http.Request, props PageProps) (PageModel, error)
+```
+
+- `Load` runs during server rendering, before the component view and state
+  script.
+- When a component is created after hydration, the client calls the generated
+  loader RPC instead, so page components can load server state on client
+  navigation.
+- `Init` runs after `Load` finishes.
+- If a component defines `Load`, it replaces the initial
+  `PropsChanged{Initial: true}` seeding.
+- Call the generated `RegisterComponentLoaders(s)` in `main.go`.
+- `Load` is supported on app-local components. External library components
+  cannot define it yet.
 
 #### Actions
 
@@ -777,7 +807,7 @@ Supported:
 
 Not supported yet:
 
-- component-declared procedures; procedures are App-only,
+- component-declared procedures; procedures are declared once by the app,
 - address-of expressions in views,
 - controlled components and function-valued props,
 - multiple app models,

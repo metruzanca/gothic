@@ -139,7 +139,7 @@ func WriteDocument(w io.Writer, r *http.Request, doc Document, body Component) e
 		return err
 	}
 	if body != nil {
-		if err := body.Render(r.Context(), w); err != nil {
+		if err := body.Render(WithRequest(r.Context(), r), w); err != nil {
 			return err
 		}
 	}

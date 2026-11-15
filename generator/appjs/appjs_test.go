@@ -815,6 +815,67 @@ func (m TabsModel) Update(msg Msg, props TabsProps) (TabsModel, Cmd) {
 	}
 }
 
+func TestGenerateComponentProcedureCall(t *testing.T) {
+	view, err := parser.ParseViews("widget.gth", []byte(`package app
+
+view Widget(model WidgetModel) {
+	<div>{ model.Text }</div>
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, err := goapp.ParseComponents("widget.go", []byte(`package app
+
+type WidgetModel struct{ Text string }
+type LoadClicked struct{}
+type WidgetLoaded struct{ Text string }
+
+type Procedures interface {
+	gothic.RPCService
+	Ping(ctx context.Context) (string, error)
+}
+
+func (m WidgetModel) Init() Cmd { return nil }
+
+func (m WidgetModel) Update(msg Msg) (WidgetModel, Cmd) {
+	switch msg := msg.(type) {
+	case LoadClicked:
+		return m, func() Msg {
+			text, err := Ping()
+			if err != nil {
+				return WidgetLoaded{Text: err.Error()}
+			}
+			return WidgetLoaded{Text: text}
+		}
+	case WidgetLoaded:
+		m.Text = msg.Text
+	}
+	return m, nil
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := appjs.GenerateComponents([]*generator.Stateful{{
+		Name: "Widget", View: view.Templates[0], App: app.ComponentApp("WidgetModel"),
+		ModelJSON: `{"Text":""}`, ModelType: "WidgetModel",
+		MountFunc: "mountWidget", CreateFunc: "createWidget",
+	}}, appjs.Options{FileName: "widget.gth"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(out)
+	for _, want := range []string{
+		`const Ping = (...args) => rpc("Ping", ...args);`,
+		`text = await Ping();`,
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("generated JS missing %q\n\n%s", want, src)
+		}
+	}
+}
+
 func TestRejectComponentUpdatePropMismatch(t *testing.T) {
 	view, err := parser.ParseViews("tabs.gth", []byte(`package ui
 
@@ -928,7 +989,55 @@ func doThing() Msg {
 	}
 }
 
-func TestRejectComponentProcedureCall(t *testing.T) {
+func TestGenerateComponentLoadCall(t *testing.T) {
+	view, err := parser.ParseViews("counter.gth", []byte(`package app
+
+view Counter(model CounterModel) {
+	<div>{ model.Count }</div>
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, err := goapp.ParseComponents("counter.go", []byte(`package app
+
+import (
+	"context"
+	"net/http"
+)
+
+type CounterModel struct{ Count int }
+
+func (m CounterModel) Init() Cmd { return nil }
+func (m CounterModel) Update(msg Msg) (CounterModel, Cmd) { return m, nil }
+func (m CounterModel) Load(ctx context.Context, r *http.Request) (CounterModel, error) {
+	return CounterModel{Count: 5}, nil
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := appjs.GenerateComponents([]*generator.Stateful{{
+		Name: "Counter", View: view.Templates[0], App: app.ComponentApp("CounterModel"),
+		ModelJSON: `{"Count":0}`, ModelType: "CounterModel",
+		MountFunc: "mountCounter", CreateFunc: "createCounter",
+	}}, appjs.Options{FileName: "counter.gth"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(out)
+	for _, want := range []string{
+		`async function load() {`,
+		`const loaded = await rpc("__gothic_load_Counter");`,
+		`load().then(() => { if (alive) run(init()); });`,
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("generated JS missing %q\n\n%s", want, src)
+		}
+	}
+}
+
+func TestRejectUndeclaredComponentProcedureCall(t *testing.T) {
 	tpl, app := componentInitFixture(`func (m CounterModel) Init() Cmd {
 	return load
 }
@@ -942,10 +1051,10 @@ func load() Msg {
 		Name: "Counter", View: tpl, App: component, ModelJSON: `{"Count":0}`,
 		MountFunc: "mountCounter", CreateFunc: "createCounter",
 	}}, appjs.Options{FileName: "counter.gth", ProcedureNames: map[string]bool{"Ping": true}})
-	if err == nil || !strings.Contains(err.Error(), "Ping is an App procedure") {
+	if err == nil || !strings.Contains(err.Error(), "Ping is not a declared procedure") {
 		t.Fatalf("error = %v", err)
 	}
-	if !strings.Contains(err.Error(), "emit an action") {
+	if !strings.Contains(err.Error(), "Procedures interface") {
 		t.Fatalf("error lacks a hint: %v", err)
 	}
 }

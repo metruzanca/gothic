@@ -293,8 +293,36 @@ func (m BoxModel) Update(msg gothic.Msg) (BoxModel, gothic.Cmd) {
 Unmounting destroys the component. Command results that resolve after unmount
 are ignored, and prop updates are ignored.
 
-Procedures remain App-owned. A component cannot call an App procedure. Emit an
-action to the App and let the App run the procedure.
+Components can call the procedures declared on the package's `Procedures`
+interface. The procedures are still declared and registered once by the App.
+A component cannot declare its own procedures.
+
+### Server loaders
+
+A stateful component can initialize its model from the server with `Load`:
+
+```go
+func (m PageModel) Load(ctx context.Context, r *http.Request) (PageModel, error) {
+	return PageModel{Title: r.URL.Path}, nil
+}
+```
+
+With props, add the props struct as the third parameter:
+
+```go
+func (m PageModel) Load(ctx context.Context, r *http.Request, props PageProps) (PageModel, error)
+```
+
+- `Load` runs during server rendering, before the component view and state
+  script.
+- When the component is created after hydration, the client calls the generated
+  loader RPC instead. That is what lets page components load server state on
+  client navigation.
+- `Init` runs after `Load` finishes.
+- `Load` replaces initial `PropsChanged{Initial: true}` seeding.
+- Call the generated `RegisterComponentLoaders(s)` in `main.go`.
+- `Load` is supported on app-local components. External library components
+  cannot define it yet.
 
 ## Actions
 
@@ -435,7 +463,7 @@ styling contract.
 
 ## Limits
 
-- Components cannot declare procedures; procedures are App-owned.
+- Components cannot declare procedures; procedures are declared once by the App.
 - Address-of expressions are not supported in views.
 - Function-valued props are not supported.
 - Go cannot call a component function directly yet.

@@ -210,6 +210,7 @@ from the server and reconciled. There is no virtual DOM.
 | `ui/` | Headless, independently versioned UI kit module. |
 | `examples/gothicbook/` | The UI kit design system demo. |
 | `examples/router/` | Path-based URL state, route links, and browser interop. |
+| `examples/pages/` | Page-scoped state, component server loaders, and page procedures. |
 | `virtual/example/` | A 5,000 row list built with the headless window helper. |
 
 The CLI detects an app file when the `.gth` file has a valid Go prelude with
@@ -298,7 +299,7 @@ Optional modules:
 
 Not supported yet:
 
-- component-declared procedures; procedures are App-only,
+- component-declared procedures; procedures are declared once by the app,
 - address-of expressions in views,
 - controlled components and function-valued props,
 - multiple app models,

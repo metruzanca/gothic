@@ -318,6 +318,46 @@ func addAppComponents(registry viewparser.ComponentSet, s *source) ([]*viewparse
 	return stateful, nil
 }
 
+func validateComponentLoad(t *viewparser.Template, app *goapp.App, propsType string) error {
+	if app == nil || app.Load == nil {
+		return nil
+	}
+	want := 2
+	if propsType != "" {
+		want = 3
+	}
+	count := 0
+	if app.Load.Type.Params != nil {
+		for _, field := range app.Load.Type.Params.List {
+			if len(field.Names) == 0 {
+				count++
+			} else {
+				count += len(field.Names)
+			}
+		}
+	}
+	if count != want {
+		if propsType == "" {
+			return viewparser.PosError(t.NodePosition, "write Load(ctx context.Context, r *http.Request) (Model, error)", "stateful component %s: Load has %d parameters, want 2", t.Name, count)
+		}
+		return viewparser.PosError(t.NodePosition, "write Load(ctx context.Context, r *http.Request, props "+propsType+") (Model, error)", "stateful component %s: Load has %d parameters, want 3", t.Name, count)
+	}
+	results := 0
+	if app.Load.Type.Results != nil {
+		for _, field := range app.Load.Type.Results.List {
+			if len(field.Names) == 0 {
+				results++
+			} else {
+				results += len(field.Names)
+			}
+		}
+	}
+	if results != 2 {
+		return viewparser.PosError(t.NodePosition, "return the model and an error", "stateful component %s: Load returns %d values, want (model, error)", t.Name, results)
+	}
+	return nil
+}
+
 func statefulAcceptsChildren(t *viewparser.Template, messages map[string][]goapp.Field) bool {
 	if len(t.ParamList) < 2 {
 		return false
@@ -459,6 +499,9 @@ func buildStateful(s *source, views []*viewparser.Template, registry viewparser.
 		}
 		propsType, props, acceptsChildren, err := statefulProps(t, s.app.Messages)
 		if err != nil {
+			return nil, err
+		}
+		if err := validateComponentLoad(t, app, propsType); err != nil {
 			return nil, err
 		}
 		rendersChildren := viewparser.MarkChildContent(t)
@@ -665,12 +708,16 @@ func generateLibraryDir(dir string, paths []string, cfg libraryConfig, out io.Wr
 		if comp.Init == nil || comp.Update == nil {
 			return 0, 0, fmt.Errorf("library component %s: model %s needs Init and Update", t.Name, t.ParamList[0].Type)
 		}
+		compApp := sv.app.ComponentApp(t.ParamList[0].Type)
 		modelJSON, err := zeroModelJSON(sv.app.Messages[t.ParamList[0].Type])
 		if err != nil {
 			return 0, 0, fmt.Errorf("library component %s: %w", t.Name, err)
 		}
 		propsType, props, acceptsChildren, err := statefulProps(t, sv.app.Messages)
 		if err != nil {
+			return 0, 0, err
+		}
+		if err := validateComponentLoad(t, compApp, propsType); err != nil {
 			return 0, 0, err
 		}
 		rendersChildren := viewparser.MarkChildContent(t)
@@ -711,7 +758,7 @@ func generateLibraryDir(dir string, paths []string, cfg libraryConfig, out io.Wr
 			AcceptsChildren: acceptsChildren,
 			RendersChildren: rendersChildren,
 			View:            expanded,
-			App:             sv.app.ComponentApp(t.ParamList[0].Type),
+			App:             compApp,
 			ModuleURL:       cfg.ModuleURL,
 		})
 	}

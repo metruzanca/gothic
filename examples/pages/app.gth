@@ -1,0 +1,175 @@
+package main
+
+import (
+	"context"
+	"net/http"
+
+	"github.com/metruzanca/gothic"
+)
+
+type Model struct {
+	Path string
+	Page string
+}
+
+type LocationChanged struct {
+	Path  string
+	Query string
+	Hash  string
+}
+
+type Procedures interface {
+	gothic.RPCService
+	Greeting(ctx context.Context, name string) (string, error)
+}
+
+func NewModel(path string) Model {
+	m := Model{Path: path, Page: "notfound"}
+	switch path {
+	case "/":
+		m.Page = "home"
+	case "/counter":
+		m.Page = "counter"
+	case "/profile":
+		m.Page = "profile"
+	}
+	return m
+}
+
+func (m Model) Init() gothic.Cmd { return nil }
+
+func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
+	switch msg := msg.(type) {
+	case LocationChanged:
+		m.Path = msg.Path
+		m.Page = "notfound"
+		switch msg.Path {
+		case "/":
+			m.Page = "home"
+		case "/counter":
+			m.Page = "counter"
+		case "/profile":
+			m.Page = "profile"
+		}
+	}
+	return m, nil
+}
+
+type HomeModel struct {
+	Draft string
+}
+
+type HomeDraftChanged struct{ Text string }
+
+func (m HomeModel) Init() gothic.Cmd { return nil }
+
+func (m HomeModel) Update(msg gothic.Msg) (HomeModel, gothic.Cmd) {
+	switch msg := msg.(type) {
+	case HomeDraftChanged:
+		m.Draft = msg.Text
+	}
+	return m, nil
+}
+
+type CounterModel struct {
+	Count       int
+	ServerStart int
+}
+
+type CounterIncrement struct{}
+
+func (m CounterModel) Init() gothic.Cmd { return nil }
+
+func (m CounterModel) Update(msg gothic.Msg) (CounterModel, gothic.Cmd) {
+	switch msg.(type) {
+	case CounterIncrement:
+		m.Count++
+	}
+	return m, nil
+}
+
+func (m CounterModel) Load(ctx context.Context, r *http.Request) (CounterModel, error) {
+	return CounterModel{ServerStart: 10}, nil
+}
+
+type ProfileModel struct {
+	Name    string
+	Message string
+}
+
+type ProfileNameChanged struct{ Name string }
+type GreetClicked struct{}
+type Greeted struct{ Text string }
+type GreetFailed struct{ Message string }
+
+func (m ProfileModel) Init() gothic.Cmd { return nil }
+
+func (m ProfileModel) Update(msg gothic.Msg) (ProfileModel, gothic.Cmd) {
+	switch msg := msg.(type) {
+	case ProfileNameChanged:
+		m.Name = msg.Name
+	case GreetClicked:
+		name := m.Name
+		return m, func() gothic.Msg {
+			text, err := Greeting(name)
+			if err != nil {
+				return GreetFailed{Message: err.Error()}
+			}
+			return Greeted{Text: text}
+		}
+	case Greeted:
+		m.Message = msg.Text
+	case GreetFailed:
+		m.Message = msg.Message
+	}
+	return m, nil
+}
+
+view App(model Model) {
+	<main class="app">
+		<nav class="nav">
+			<a href="/" route class:active={ model.Page == "home" }>Home</a>
+			<a href="/counter" route class:active={ model.Page == "counter" }>Counter</a>
+			<a href="/profile" route class:active={ model.Page == "profile" }>Profile</a>
+		</nav>
+		if model.Page == "home" {
+			<HomePage />
+		} else if model.Page == "counter" {
+			<CounterPage />
+		} else if model.Page == "profile" {
+			<ProfilePage />
+		} else {
+			<p class="notfound">No page for{ " " }{ model.Path }.</p>
+		}
+		<p class="meta">Page:{ " " }{ model.Page }</p>
+	</main>
+}
+
+view HomePage(model HomeModel) {
+	<section class="page">
+		<h1>Home</h1>
+		<p>Type something, visit another page, then come back. The page state is destroyed on navigation.</p>
+		<input class="draft" value={ model.Draft } placeholder="Draft" oninput={ HomeDraftChanged{Text: event.target.value} } />
+		<p class="draft-text">Draft:{ " " }{ model.Draft }</p>
+	</section>
+}
+
+view CounterPage(model CounterModel) {
+	<section class="page">
+		<h1>Counter</h1>
+		<p>The page model starts with a server value from Load.</p>
+		<p class="server-start">Server start:{ " " }{ model.ServerStart }</p>
+		<button class="increment" onclick={ CounterIncrement{} }>Increment</button>
+		<p class="count">Count:{ " " }{ model.Count }</p>
+	</section>
+}
+
+view ProfilePage(model ProfileModel) {
+	<section class="page">
+		<h1>Profile</h1>
+		<p>The page calls the App procedure Greeting from its own command.</p>
+		<input class="name" value={ model.Name } placeholder="Name" oninput={ ProfileNameChanged{Name: event.target.value} } />
+		<button class="greet" onclick={ GreetClicked{} }>Greet</button>
+		<p class="message">{ model.Message }</p>
+	</section>
+}

@@ -1,7 +1,8 @@
 # Context and Compound Parts Plan
 
-Status: controlled compound parts and stateful children are implemented. The
-context, scoped dispatch, and portal milestones remain.
+Status: controlled compound parts, stateful children, component server loaders,
+and page-scoped state are implemented. The context, scoped dispatch, and portal
+milestones remain.
 
 ## Summary
 
@@ -156,6 +157,26 @@ The distinction that matters: if "controlled" means a **stateful** wrapper with
 `value` and `onchange`, then it already needs stateful children,
 function-valued props, and probably scoped dispatch. In that case it belongs
 after the scope primitive.
+
+## Page-scoped state (implemented)
+
+The first state-bloat fix does not need cross-package nested apps. Page models
+are stateful components:
+
+- The root App owns only the route and shell state.
+- Each page is a stateful component with its own model, `Init`, `Update`, and
+  view.
+- Switching routes unmounts the old page and destroys its model.
+- A page's `Load(ctx, r, props)` initializes server state during SSR.
+- When a page mounts after client navigation, the client calls the generated
+  loader RPC before `Init`.
+- Page components can call the app's procedures, so page logic stays with the
+  page while server functions remain declared once.
+- `examples/pages` demonstrates route-scoped state, server loaders, and page
+  procedure calls.
+
+Still future: cross-package app islands, per-app procedure namespaces, and
+keep-alive policies.
 
 ## Milestones
 

@@ -302,7 +302,7 @@ func (s *Server) handleRPC(w http.ResponseWriter, r *http.Request, path string) 
 		writeErrorJSON(w, BadRequest(err.Error()))
 		return
 	}
-	result, err := fn(r.Context(), body)
+	result, err := fn(WithRequest(r.Context(), r), body)
 	if err != nil {
 		s.logError(r, err)
 		writeErrorJSON(w, asError(err))

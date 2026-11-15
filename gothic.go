@@ -15,6 +15,23 @@ type Component interface {
 	Render(ctx context.Context, w io.Writer) error
 }
 
+type requestKey struct{}
+
+// WithRequest returns a context that carries the current request. MountApp and
+// WriteDocument do this so component Load functions can read the request.
+func WithRequest(ctx context.Context, r *http.Request) context.Context {
+	if r == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, requestKey{}, r)
+}
+
+// Request returns the request carried by ctx, or nil outside a request.
+func Request(ctx context.Context) *http.Request {
+	r, _ := ctx.Value(requestKey{}).(*http.Request)
+	return r
+}
+
 // ComponentFunc adapts a function to Component.
 type ComponentFunc func(ctx context.Context, w io.Writer) error
 

@@ -70,6 +70,37 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 	}
 }
 
+func TestParseComponentLoadAndProcedures(t *testing.T) {
+	app, err := goapp.ParseComponents("widget.go", []byte(`package app
+
+type WidgetModel struct{ Text string }
+
+type Procedures interface {
+	gothic.RPCService
+	Ping(ctx context.Context) (string, error)
+}
+
+func (m WidgetModel) Init() Cmd { return nil }
+func (m WidgetModel) Update(msg Msg) (WidgetModel, Cmd) { return m, nil }
+func (m WidgetModel) Load(ctx context.Context, r *http.Request) (WidgetModel, error) {
+	return WidgetModel{Text: "loaded"}, nil
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	comp := app.ComponentApp("WidgetModel")
+	if comp == nil {
+		t.Fatal("component app not found")
+	}
+	if comp.Load == nil {
+		t.Fatal("Load not parsed")
+	}
+	if len(comp.Procedures) != 1 || comp.Procedures[0].Name != "Ping" {
+		t.Fatalf("procedures = %#v", comp.Procedures)
+	}
+}
+
 func TestParseSource(t *testing.T) {
 	app, err := goapp.ParseSource("app.go", []byte(appSrc))
 	if err != nil {

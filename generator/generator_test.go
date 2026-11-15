@@ -517,6 +517,77 @@ func (m PanelModel) Update(msg Msg, props PanelProps) (PanelModel, Cmd) { return
 	}
 }
 
+func TestGenerateComponentLoad(t *testing.T) {
+	f, err := parser.ParseViews("widget.gth", []byte(`package app
+
+view App(model Model) {
+	<div>
+		<Widget label="x" />
+	</div>
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	widgetFile, err := parser.ParseViews("widget_component.gth", []byte(`package app
+
+view Widget(model WidgetModel, props WidgetProps) {
+	<div>{ model.Text }</div>
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, err := goapp.ParseSource("app.go", []byte(`package app
+
+import (
+	"context"
+	"net/http"
+)
+
+type Model struct{}
+type WidgetProps struct{ Label string }
+type WidgetModel struct{ Text string }
+
+func (m Model) Init() Cmd { return nil }
+func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
+func (m WidgetModel) Init() Cmd { return nil }
+func (m WidgetModel) Update(msg Msg, props WidgetProps) (WidgetModel, Cmd) { return m, nil }
+func (m WidgetModel) Load(ctx context.Context, r *http.Request, props WidgetProps) (WidgetModel, error) {
+	return WidgetModel{Text: props.Label + " " + r.URL.Path}, nil
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := generator.GenerateSingle(f, app, generator.Options{
+		FileName:   "widget.gth",
+		ModuleBase: "widget",
+		App:        app,
+		Stateful: []*generator.Stateful{{
+			Name: "Widget", GoName: "__gothicWidgetComponent", ViewName: "__gothicWidgetView",
+			ModelType: "WidgetModel", ModelJSON: `{"Text":""}`, PropsType: "WidgetProps",
+			Props: []parser.Param{{Name: "Label", Type: "string"}},
+			View:  widgetFile.Templates[0], App: app.ComponentApp("WidgetModel"),
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(out)
+	for _, want := range []string{
+		`model, err := model.Load(ctx, gothic.Request(ctx), props)`,
+		`if err != nil {`,
+		`func RegisterComponentLoaders(s *gothic.Server) {`,
+		`"__gothic_load_Widget"`,
+		`loaded, err := model.Load(ctx, gothic.Request(ctx), props)`,
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("generated Go missing %q\n\n%s", want, src)
+		}
+	}
+}
+
 func TestGenerateRouteLink(t *testing.T) {
 	f, err := parser.ParseViews("route.gth", []byte(`package app
 

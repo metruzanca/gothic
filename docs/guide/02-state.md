@@ -161,8 +161,9 @@ On the server, implement the interface and register it:
 RegisterProcedures(s, procedures{})
 ```
 
-Procedures are App-owned. Components can emit an action to the App and let the
-App run the procedure; they cannot declare their own.
+Procedures are declared once by the App. Stateful components can call them,
+usually from an `Update` command. Components cannot declare their own
+procedures.
 
 ## Batch and Sequence
 

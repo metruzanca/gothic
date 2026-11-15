@@ -279,6 +279,7 @@ func generateBody(f *parser.File, opts Options) (string, bool, bool, error) {
 	if opts.App != nil && opts.App.ProceduresType != "" {
 		writeAppRegistrar(&body, opts.App)
 	}
+	writeComponentLoaders(&body, opts.Stateful)
 	return body.String(), usesHTML, usesFmt, nil
 }
 
@@ -732,7 +733,14 @@ func writeStatefulWrapper(b *strings.Builder, comp *Stateful) {
 	fmt.Fprintf(b, "func %s(id string, key string%s%s) gothic.Component {\n", comp.GoName, propsSig, childrenSig)
 	b.WriteString("\treturn gothic.ComponentFunc(func(ctx context.Context, w io.Writer) error {\n")
 	fmt.Fprintf(b, "\t\tvar model %s\n", comp.GoModelType())
-	if comp.App != nil && comp.PropsType != "" {
+	if comp.App != nil && comp.App.Load != nil {
+		loadArgs := "ctx, gothic.Request(ctx)"
+		if comp.PropsType != "" {
+			loadArgs += ", props"
+		}
+		fmt.Fprintf(b, "\t\tmodel, err := model.Load(%s)\n", loadArgs)
+		b.WriteString("\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n")
+	} else if comp.App != nil && comp.PropsType != "" {
 		if updateTakesProps(comp.App.Update) {
 			b.WriteString("\t\tmodel, _ = model.Update(gothic.PropsChanged{Initial: true}, props)\n")
 		} else {
@@ -914,6 +922,39 @@ func writeAppRegistrar(b *strings.Builder, app *goapp.App) {
 		fmt.Fprintf(b, "\tpanic(%s)\n", strconv.Quote("gothic: "+p.Name+" is a client-only procedure"))
 		b.WriteString("}\n")
 	}
+}
+
+// writeComponentLoaders registers an RPC for each app-local component that
+// defines Load. The client calls it when a component is created after
+// hydration, so page components can fetch server state on client navigation.
+func writeComponentLoaders(b *strings.Builder, components []*Stateful) {
+	var loads []*Stateful
+	for _, comp := range components {
+		if comp.External || comp.App == nil || comp.App.Load == nil {
+			continue
+		}
+		loads = append(loads, comp)
+	}
+	if len(loads) == 0 {
+		return
+	}
+	b.WriteString("// RegisterComponentLoaders registers server loaders for stateful components.\n")
+	b.WriteString("func RegisterComponentLoaders(s *gothic.Server) {\n")
+	for _, comp := range loads {
+		fmt.Fprintf(b, "\ts.RegisterProcedure(%q, func(ctx context.Context, body []byte) (any, error) {\n", "__gothic_load_"+comp.Name)
+		fmt.Fprintf(b, "\t\tvar model %s\n", comp.GoModelType())
+		args := "ctx, gothic.Request(ctx)"
+		if comp.PropsType != "" {
+			fmt.Fprintf(b, "\t\tvar props %s\n", comp.PropsGoType())
+			b.WriteString("\t\tif err := gothic.UnmarshalArgs(body, &props); err != nil {\n\t\t\treturn nil, err\n\t\t}\n")
+			args += ", props"
+		}
+		fmt.Fprintf(b, "\t\tloaded, err := model.Load(%s)\n", args)
+		b.WriteString("\t\tif err != nil {\n\t\t\treturn nil, err\n\t\t}\n")
+		b.WriteString("\t\treturn loaded, nil\n")
+		b.WriteString("\t})\n")
+	}
+	b.WriteString("}\n\n")
 }
 
 func procedureParamsSig(p goapp.Procedure) string {

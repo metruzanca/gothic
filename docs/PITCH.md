@@ -126,7 +126,9 @@ Every example runs end to end.
 - Components run their own commands and are destroyed on unmount.
 - Components are destroyed on unmount, so late command results cannot update them.
 - The separately versioned UI kit ships headless compound primitives: Button, Field, Checkbox, Switch, Tabs, Accordion, and a stateful Combobox.
-- Components can emit action messages to the parent app; the app owns server procedures.
+- Components can emit action messages to the parent app and can call the app's server procedures.
+- Components can load server state with `Load`, including when they mount after client-side navigation.
+- Page components own route-scoped state and are destroyed when the route changes.
 - Gothicbook is a small design system demo for the UI kit, including form fields with App children, a server-backed action, and a scrollable, paginated list of expandable disclosures.
 - Procedures accept JSON arguments, and keyed lists update in place.
 - A curated `browser` module covers alerts, logging, titles, localStorage, clipboard, focus, reload, and navigation.
