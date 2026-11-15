@@ -113,7 +113,7 @@ Every example runs end to end.
 - The Go server renders the initial model with hydration markers and serialized state.
 - The client adopts the server list, hydrates list-item events, binds message-valued events, runs `Update`, and patches text and lists.
 - Pure components compose views with typed props, in the app file or separate files.
-- Pure components accept children through `gothic.Children`; child events and state stay in the App.
+- Pure and stateful components accept children through `gothic.Children`; child events and expressions stay in the caller's scope.
 - Stateful components own their model, Init, Update, and view, and work in static positions, conditional branches, and keyed lists.
 - Stateful components can nest other stateful components in static positions, branches, and keyed lists; child actions go straight to the App.
 - Components unmount when their branch or list item leaves, so state resets on remount.

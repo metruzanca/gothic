@@ -65,6 +65,53 @@ view App(model Model) {
 }
 `
 
+func TestGenerateAppendSlices(t *testing.T) {
+	app, err := goapp.ParseSource("append.go", []byte(`package app
+
+type Model struct {
+	Items []string
+	More  []string
+}
+
+func (m Model) Init() Cmd { return nil }
+
+func (m Model) Update(msg Msg) (Model, Cmd) {
+	m.Items = append(m.Items[1:], m.Items[0])
+	m.Items = append(m.Items, "x")
+	m.Items = append(m.Items, m.More...)
+	m.Items = append(m.Items)
+	return m, nil
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	view, err := parser.ParseViews("append.gth", []byte(`package app
+
+view App(model Model) {
+	<div>{ len(model.Items) }</div>
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := appjs.Generate(view, app, appjs.Options{FileName: "append.gth"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(out)
+	for _, want := range []string{
+		`concat([m.Items[0]])`,
+		`(m.Items = m.Items || []).push("x");`,
+		`(m.Items = m.Items || []).push(...m.More);`,
+		`m.Items = ((m.Items) || []).slice();`,
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("generated JS missing %q\n\n%s", want, src)
+		}
+	}
+}
+
 func TestGenerate(t *testing.T) {
 	dir := t.TempDir()
 	appPath := filepath.Join(dir, "app.go")
@@ -1677,6 +1724,174 @@ func TestGenerateNestedStatefulComponent(t *testing.T) {
 		`createChild("c0", {Label: "hi"});`,
 		`export function mountChild(root, props, __gothicParentDispatch) {`,
 		`export function createChild(id, props) {`,
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("generated JS missing %q\n\n%s", want, src)
+		}
+	}
+}
+
+func TestGenerateStatefulChildren(t *testing.T) {
+	panelView, err := parser.ParseViews("panel.gth", []byte(`package app
+
+view Panel(model PanelModel, props PanelProps) {
+	<section>{ props.Children }</section>
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	parentView, err := parser.ParseViews("parent.gth", []byte(`package app
+
+view Parent(model ParentModel) {
+	<div>
+		<Panel title="x">
+			<span>{ model.Label }</span>
+		</Panel>
+	</div>
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, err := goapp.ParseComponents("components.go", []byte(`package app
+
+type PanelProps struct {
+	Children gothic.Children
+	Title    string
+}
+type PanelModel struct{}
+type ParentModel struct{ Label string }
+
+func (m PanelModel) Init() Cmd { return nil }
+func (m PanelModel) Update(msg Msg, props PanelProps) (PanelModel, Cmd) { return m, nil }
+
+func (m ParentModel) Init() Cmd { return nil }
+func (m ParentModel) Update(msg Msg) (ParentModel, Cmd) { return m, nil }
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	panelTemplate := panelView.Templates[0]
+	if !parser.MarkChildContent(panelTemplate) {
+		t.Fatal("expected child content marker")
+	}
+	panelComp := &generator.Stateful{
+		Name: "Panel", View: panelTemplate, App: app.ComponentApp("PanelModel"), ModelJSON: `{}`, ModelType: "PanelModel",
+		PropsType: "PanelProps", Props: []parser.Param{{Name: "Title", Type: "string"}},
+		AcceptsChildren: true, RendersChildren: true,
+		MountFunc: "mountPanel", CreateFunc: "createPanel",
+	}
+	parentComp := &generator.Stateful{
+		Name: "Parent", View: parentView.Templates[0], App: app.ComponentApp("ParentModel"), ModelJSON: `{"Label":""}`, ModelType: "ParentModel",
+		MountFunc: "mountParent", CreateFunc: "createParent",
+	}
+	out, err := appjs.GenerateComponents([]*generator.Stateful{panelComp, parentComp}, appjs.Options{
+		FileName:    "components.gth",
+		AllStateful: []*generator.Stateful{panelComp, parentComp},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(out)
+	for _, want := range []string{
+		`export function mountPanel(root, props, __gothicParentDispatch, children) {`,
+		`export function createPanel(id, props, children) {`,
+		`const childrenRegion = root.querySelector('[data-gothic-children]'); if (childrenRegion && children) children.bind(childrenRegion);`,
+		`const children0 = {`,
+		`mountPanel(c0Node, {Title: "x"}, emit, children0);`,
+		`c0.updateProps({Title: "x"}, children0);`,
+		`createPanel("c0", {Title: "x"}, children0);`,
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("generated JS missing %q\n\n%s", want, src)
+		}
+	}
+}
+
+func TestGenerateStatefulChildrenInBranchAndList(t *testing.T) {
+	panelView, err := parser.ParseViews("panel.gth", []byte(`package app
+
+view Panel(model PanelModel, props PanelProps) {
+	<section>{ props.Children }</section>
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	parentView, err := parser.ParseViews("parent.gth", []byte(`package app
+
+view Parent(model ParentModel) {
+	<div>
+		if model.Show {
+			<Panel title="branch">
+				<span>{ model.Label }</span>
+			</Panel>
+		}
+		for i, item := range model.Items {
+			<Panel key={ i } title={ item }>
+				<span>{ item }</span>
+			</Panel>
+		}
+	</div>
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, err := goapp.ParseComponents("components.go", []byte(`package app
+
+type PanelProps struct {
+	Children gothic.Children
+	Title    string
+}
+type PanelModel struct{}
+type ParentModel struct {
+	Show   bool
+	Label  string
+	Items  []string
+}
+
+func (m PanelModel) Init() Cmd { return nil }
+func (m PanelModel) Update(msg Msg, props PanelProps) (PanelModel, Cmd) { return m, nil }
+
+func (m ParentModel) Init() Cmd { return nil }
+func (m ParentModel) Update(msg Msg) (ParentModel, Cmd) { return m, nil }
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	panel := panelView.Templates[0]
+	if !parser.MarkChildContent(panel) {
+		t.Fatal("expected child content marker")
+	}
+	panel.AcceptsChildren = true
+	panel.RendersChildren = true
+	panelComp := &generator.Stateful{
+		Name: "Panel", View: panel, App: app.ComponentApp("PanelModel"), ModelJSON: `{}`, ModelType: "PanelModel",
+		PropsType: "PanelProps", Props: []parser.Param{{Name: "Title", Type: "string"}},
+		AcceptsChildren: true, RendersChildren: true,
+		MountFunc: "mountPanel", CreateFunc: "createPanel",
+	}
+	parentComp := &generator.Stateful{
+		Name: "Parent", View: parentView.Templates[0], App: app.ComponentApp("ParentModel"), ModelJSON: `{"Show":false,"Label":"","Items":[]}`, ModelType: "ParentModel",
+		MountFunc: "mountParent", CreateFunc: "createParent",
+	}
+	out, err := appjs.GenerateComponents([]*generator.Stateful{panelComp, parentComp}, appjs.Options{
+		FileName:    "components.gth",
+		AllStateful: []*generator.Stateful{panelComp, parentComp},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(out)
+	for _, want := range []string{
+		`createPanel("c0", {Title: "branch"}, children0)`,
+		`mountPanel(`,
+		`{Title: "branch"}, emit, children0`,
+		`createPanel("c1", {Title: item}, children1)`,
+		`mountPanel(node, {Title: item}, emit, children1)`,
+		`inst.updateProps({Title: item}, children1)`,
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("generated JS missing %q\n\n%s", want, src)

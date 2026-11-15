@@ -171,7 +171,7 @@ func App(model Model) gothic.Component {
 				if err := write("<!--g:text:0:open-->"); err != nil {
 					return err
 				}
-				if err := write(html.EscapeString(fmt.Sprint((EntryProps{Item: message}).Item.Text))); err != nil {
+				if err := write(html.EscapeString(fmt.Sprint((message).Text))); err != nil {
 					return err
 				}
 				if err := write("<!--g:text:0:close-->"); err != nil {

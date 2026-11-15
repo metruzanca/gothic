@@ -445,17 +445,17 @@ func App(model Model) gothic.Component {
 			if err := write(" class=\""); err != nil {
 				return err
 			}
-			if (TodoItemProps{Todo: todo, Filter: model.Filter, Editing: todo.ID == model.EditingID, EditText: model.EditText}).Todo.Completed {
+			if (todo).Completed {
 				if err := write(" completed"); err != nil {
 					return err
 				}
 			}
-			if (TodoItemProps{Todo: todo, Filter: model.Filter, Editing: todo.ID == model.EditingID, EditText: model.EditText}).Editing {
+			if todo.ID == model.EditingID {
 				if err := write(" editing"); err != nil {
 					return err
 				}
 			}
-			if ((TodoItemProps{Todo: todo, Filter: model.Filter, Editing: todo.ID == model.EditingID, EditText: model.EditText}).Filter == "active" && (TodoItemProps{Todo: todo, Filter: model.Filter, Editing: todo.ID == model.EditingID, EditText: model.EditText}).Todo.Completed) || ((TodoItemProps{Todo: todo, Filter: model.Filter, Editing: todo.ID == model.EditingID, EditText: model.EditText}).Filter == "completed" && !(TodoItemProps{Todo: todo, Filter: model.Filter, Editing: todo.ID == model.EditingID, EditText: model.EditText}).Todo.Completed) {
+			if ((model.Filter) == "active" && (todo).Completed) || ((model.Filter) == "completed" && !(todo).Completed) {
 				if err := write(" hidden"); err != nil {
 					return err
 				}
@@ -478,7 +478,7 @@ func App(model Model) gothic.Component {
 			if err := write("<!--g:if:2:open-->"); err != nil {
 				return err
 			}
-			if (TodoItemProps{Todo: todo, Filter: model.Filter, Editing: todo.ID == model.EditingID, EditText: model.EditText}).Editing {
+			if todo.ID == model.EditingID {
 				if err := write("<!--g:if:2:then-->"); err != nil {
 					return err
 				}
@@ -488,7 +488,7 @@ func App(model Model) gothic.Component {
 				if err := write(" value=\""); err != nil {
 					return err
 				}
-				if err := write(html.EscapeString(fmt.Sprint((TodoItemProps{Todo: todo, Filter: model.Filter, Editing: todo.ID == model.EditingID, EditText: model.EditText}).EditText))); err != nil {
+				if err := write(html.EscapeString(fmt.Sprint((model.EditText)))); err != nil {
 					return err
 				}
 				if err := write("\""); err != nil {
@@ -525,7 +525,7 @@ func App(model Model) gothic.Component {
 				if err := write("<input type=\"checkbox\" data-gothic-attr-3=\"checked\""); err != nil {
 					return err
 				}
-				if (TodoItemProps{Todo: todo, Filter: model.Filter, Editing: todo.ID == model.EditingID, EditText: model.EditText}).Todo.Completed {
+				if (todo).Completed {
 					if err := write(" checked"); err != nil {
 						return err
 					}
@@ -548,7 +548,7 @@ func App(model Model) gothic.Component {
 				if err := write("<!--g:text:1:open-->"); err != nil {
 					return err
 				}
-				if err := write(html.EscapeString(fmt.Sprint((TodoItemProps{Todo: todo, Filter: model.Filter, Editing: todo.ID == model.EditingID, EditText: model.EditText}).Todo.Title))); err != nil {
+				if err := write(html.EscapeString(fmt.Sprint((todo).Title))); err != nil {
 					return err
 				}
 				if err := write("<!--g:text:1:close-->"); err != nil {

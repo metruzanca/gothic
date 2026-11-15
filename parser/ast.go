@@ -24,6 +24,10 @@ type Template struct {
 	Children  []Node
 	// Stateful is set by the compiler for component roots with their own model.
 	Stateful bool
+	// AcceptsChildren is set when the component props declare gothic.Children.
+	AcceptsChildren bool
+	// RendersChildren is set when the component view renders { props.Children }.
+	RendersChildren bool
 }
 
 // NodePosition is the source location of a view node.

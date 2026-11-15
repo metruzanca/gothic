@@ -82,7 +82,7 @@ function findEl(root, selector, skipComponents) {
   for (const el of candidates) {
     if (!skipComponents) return el;
     const owner = el.closest?.("[data-gothic-component]") || null;
-    if (!owner || owner === root) return el;
+    if (!owner || owner === root || !root.contains(owner)) return el;
   }
   return null;
 }

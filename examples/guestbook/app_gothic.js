@@ -31,12 +31,12 @@ function render(model) {
   const e0 = document.createElement("li");
   e0.setAttribute("data-gothic-key", String(i));
   e0.appendChild(document.createComment("g:text:0:open"));
-  e0.appendChild(document.createTextNode(String(({Item: message}).Item.Text)));
+  e0.appendChild(document.createTextNode(String((message).Text)));
   e0.appendChild(document.createComment("g:text:0:close"));
-  text(e0, "0", ({Item: message}).Item.Text);
+  text(e0, "0", (message).Text);
   return e0;
 }, (node, message, i) => {
-  text(node, "0", ({Item: message}).Item.Text);
+  text(node, "0", (message).Text);
 }, (message, i) => String(i));
 renderList0(model.Messages);
  });

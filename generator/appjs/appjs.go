@@ -168,6 +168,9 @@ type gen struct {
 	focusN           int
 	scrollN          int
 	componentN       int
+	childN           int
+	childScope       bool
+	childCalls       []string
 	listCalls        []string
 	ifCalls          []string
 	textCalls        []string
@@ -188,7 +191,7 @@ type gen struct {
 }
 
 func (g *gen) helper(name string) string {
-	if g.localHelpers {
+	if g.localHelpers && !g.childScope {
 		return name + "Local"
 	}
 	return name
@@ -368,7 +371,10 @@ func (g *gen) emitElementBindings(b *strings.Builder, el *parser.Element) error 
 			}
 			g.ifCalls = append(g.ifCalls, fmt.Sprintf("%s(root, %s);", g.helper("ifBlock"), args))
 		case *parser.ChildContent:
-			return parser.NodeError(c, "stateful components cannot render children", "stateful components cannot accept children")
+			if !g.componentModule {
+				return parser.NodeError(c, "add gothic.Children to a stateful component props struct", "the App view cannot render children")
+			}
+			g.childCalls = append(g.childCalls, `const childrenRegion = root.querySelector('[data-gothic-children]'); if (childrenRegion && children) children.bind(childrenRegion);`)
 		case *parser.ComponentCall:
 			if err := g.emitStaticComponent(b, c, exprCtx{pos: c.NodePosition}); err != nil {
 				return err
@@ -387,24 +393,43 @@ func (g *gen) emitStaticComponent(b *strings.Builder, call *parser.ComponentCall
 	if err != nil {
 		return err
 	}
+	if len(call.Children) > 0 && !comp.AcceptsChildren {
+		return parser.NodeError(call, "add gothic.Children to the component props", "stateful component %s does not accept children", call.Name)
+	}
+	childName, childDef, err := g.childObject(call.Children, ctx)
+	if err != nil {
+		return err
+	}
+	b.WriteString(childDef)
+	childArg := ""
+	if comp.AcceptsChildren {
+		childArg = "null"
+		if childName != "" {
+			childArg = childName
+		}
+	}
 	idx := g.componentN
 	g.componentN++
 	id := fmt.Sprintf("c%d", idx)
 	inst := id
 	if g.componentModule {
 		fmt.Fprintf(b, "const %sNode = root.querySelector('[data-gothic-component-id=\"%s\"]');\n", inst, id)
-		fmt.Fprintf(b, "const %s = %s(%sNode%s, %s);\n", inst, comp.MountFunc, inst, commaArgs(props), g.parentDispatch)
+		fmt.Fprintf(b, "const %s = %s(%sNode%s, %s%s);\n", inst, comp.MountFunc, inst, commaArgs(props), g.parentDispatch, commaArgs(childArg))
 		fmt.Fprintf(b, "if (%sNode) %sNode.__gothicInstances = { %s: %s };\n", inst, inst, jsString(id), inst)
 	} else {
 		mountCall := comp.MountFunc + "(root.querySelector('[data-gothic-component-id=\"" + id + "\"]')"
 		mountCall += commaArgs(props)
-		mountCall += ", dispatch)"
+		mountCall += ", dispatch"
+		mountCall += commaArgs(childArg)
+		mountCall += ")"
 		fmt.Fprintf(b, "const %s = %s;\n", inst, mountCall)
 	}
-	g.componentUpdates = append(g.componentUpdates, fmt.Sprintf("%s.updateProps(%s);", inst, props))
-	if len(call.Children) > 0 {
-		return parser.NodeError(call, "stateful components cannot accept children", "stateful component %s does not accept children", call.Name)
+	update := fmt.Sprintf("%s.updateProps(%s", inst, props)
+	if childName != "" {
+		update += ", " + childName
 	}
+	update += ");"
+	g.componentUpdates = append(g.componentUpdates, update)
 	return nil
 }
 
@@ -543,9 +568,6 @@ func (g *gen) forCall(rootExpr string, f *parser.For, idx int) (string, error) {
 }
 
 func (g *gen) forComponentCall(rootExpr string, f *parser.For, call *parser.ComponentCall, idx int) (string, error) {
-	if len(call.Children) > 0 {
-		return "", parser.NodeError(call, "stateful components cannot accept children", "stateful component %s does not accept children", call.Name)
-	}
 	comp := g.stateful[call.Name]
 	if comp == nil {
 		return "", parser.NodeError(call, "add a //gothic:components directive for the component package", "unknown stateful component %s", call.Name)
@@ -562,6 +584,20 @@ func (g *gen) forComponentCall(rootExpr string, f *parser.For, call *parser.Comp
 	if err != nil {
 		return "", err
 	}
+	if len(call.Children) > 0 && !comp.AcceptsChildren {
+		return "", parser.NodeError(call, "add gothic.Children to the component props", "stateful component %s does not accept children", call.Name)
+	}
+	childName, childDef, err := g.childObject(call.Children, exprCtx{locals: locals, pos: call.NodePosition})
+	if err != nil {
+		return "", err
+	}
+	childArg := ""
+	if comp.AcceptsChildren {
+		childArg = "null"
+		if childName != "" {
+			childArg = childName
+		}
+	}
 	keyExpr := ""
 	if call.Key != nil {
 		keyExpr, err = g.expr(call.Key, exprCtx{locals: locals, pos: call.NodePosition})
@@ -570,17 +606,25 @@ func (g *gen) forComponentCall(rootExpr string, f *parser.For, call *parser.Comp
 		}
 	}
 
+	update := fmt.Sprintf("inst.updateProps(%s", props)
+	if childName != "" {
+		update += ", " + childName
+	}
+	update += ");"
+
 	var b strings.Builder
 	fmt.Fprintf(&b, "const %s = %s(%s, %s, (%s, %s) => {\n", renderName, g.helper("list"), rootExpr, jsString(fmt.Sprintf("%d", idx)), f.Value, indexName)
-	fmt.Fprintf(&b, "  const node = %s(%s%s);\n", comp.CreateFunc, jsString(compID), commaArgs(props))
+	b.WriteString(indentJS(childDef, "  "))
+	fmt.Fprintf(&b, "  const node = %s(%s%s%s);\n", comp.CreateFunc, jsString(compID), commaArgs(props), commaArgs(childArg))
 	if keyExpr != "" {
 		fmt.Fprintf(&b, "  node.setAttribute(\"data-gothic-key\", String(%s));\n", keyExpr)
 	}
-	fmt.Fprintf(&b, "  const inst = %s(node%s, %s);\n", comp.MountFunc, commaArgs(props), g.parentDispatch)
+	fmt.Fprintf(&b, "  const inst = %s(node%s, %s%s);\n", comp.MountFunc, commaArgs(props), g.parentDispatch, commaArgs(childArg))
 	fmt.Fprintf(&b, "  node.__gothicInstances = { %s: inst };\n", jsString(compID))
 	b.WriteString("  return node;\n}, (node, " + f.Value + ", " + indexName + ") => {\n")
+	b.WriteString(indentJS(childDef, "  "))
 	fmt.Fprintf(&b, "  let inst = node.__gothicInstances && node.__gothicInstances[%s];\n", jsString(compID))
-	fmt.Fprintf(&b, "  if (!inst) {\n    inst = %s(node%s, %s);\n    node.__gothicInstances = { %s: inst };\n  } else {\n    inst.updateProps(%s);\n  }\n", comp.MountFunc, commaArgs(props), g.parentDispatch, jsString(compID), props)
+	fmt.Fprintf(&b, "  if (!inst) {\n    inst = %s(node%s, %s%s);\n    node.__gothicInstances = { %s: inst };\n  } else {\n    %s\n  }\n", comp.MountFunc, commaArgs(props), g.parentDispatch, commaArgs(childArg), jsString(compID), update)
 	b.WriteString("}")
 	if keyExpr != "" {
 		fmt.Fprintf(&b, ", (%s, %s) => String(%s)", f.Value, indexName, keyExpr)
@@ -683,9 +727,6 @@ func (g *gen) ifArgs(idx int, n *parser.If, ctx exprCtx) (string, error) {
 // placeholder for the scope that contains the component wrapper.
 func (g *gen) componentCallCode(call *parser.ComponentCall, ctx exprCtx) (string, string, string, error) {
 	ctx.pos = call.NodePosition
-	if len(call.Children) > 0 {
-		return "", "", "", parser.NodeError(call, "stateful components cannot accept children", "stateful component %s does not accept children", call.Name)
-	}
 	if !g.allowNested {
 		return "", "", "", parser.NodeError(call, "move the component to the App view", "stateful component %s cannot be nested inside another stateful component yet", call.Name)
 	}
@@ -693,9 +734,23 @@ func (g *gen) componentCallCode(call *parser.ComponentCall, ctx exprCtx) (string
 	if comp == nil {
 		return "", "", "", parser.NodeError(call, "add a //gothic:components directive for the component package", "unknown stateful component %s", call.Name)
 	}
+	if len(call.Children) > 0 && !comp.AcceptsChildren {
+		return "", "", "", parser.NodeError(call, "add gothic.Children to the component props", "stateful component %s does not accept children", call.Name)
+	}
 	props, err := g.componentProps(comp, call, ctx)
 	if err != nil {
 		return "", "", "", err
+	}
+	childName, childDef, err := g.childObject(call.Children, ctx)
+	if err != nil {
+		return "", "", "", err
+	}
+	childArg := ""
+	if comp.AcceptsChildren {
+		childArg = "null"
+		if childName != "" {
+			childArg = childName
+		}
 	}
 	id := fmt.Sprintf("c%d", g.componentN)
 	g.componentN++
@@ -706,7 +761,8 @@ func (g *gen) componentCallCode(call *parser.ComponentCall, ctx exprCtx) (string
 	g.varN++
 
 	var build strings.Builder
-	fmt.Fprintf(&build, "const %s = %s(%s%s);\n", varName, comp.CreateFunc, jsString(id), commaArgs(props))
+	build.WriteString(childDef)
+	fmt.Fprintf(&build, "const %s = %s(%s%s%s);\n", varName, comp.CreateFunc, jsString(id), commaArgs(props), commaArgs(childArg))
 	if call.Key != nil {
 		key, err := g.expr(call.Key, ctx)
 		if err != nil {
@@ -715,20 +771,26 @@ func (g *gen) componentCallCode(call *parser.ComponentCall, ctx exprCtx) (string
 		fmt.Fprintf(&build, "%s.setAttribute(\"data-gothic-key\", String(%s));\n", varName, key)
 	}
 
-	bind := fmt.Sprintf(`const %s = __ROOT__.querySelector('[data-gothic-component-id="%s"]');
+	update := fmt.Sprintf("%s.updateProps(%s", instName, props)
+	if childName != "" {
+		update += ", " + childName
+	}
+	update += ");"
+	bind := fmt.Sprintf(`%sconst %s = __ROOT__.querySelector('[data-gothic-component-id="%s"]');
 let %s = %s && %s.__gothicInstances && %s.__gothicInstances[%s];
 if (!%s) {
-  %s = %s(%s%s, __GOTHIC_DISPATCH__);
+  %s = %s(%s%s, __GOTHIC_DISPATCH__%s);
   %s.__gothicInstances = { %s: %s };
 } else {
-  %s.updateProps(%s);
+  %s
 }`,
+		childDef,
 		nodeName, id,
 		instName, nodeName, nodeName, nodeName, jsString(id),
 		instName,
-		instName, comp.MountFunc, nodeName, commaArgs(props),
+		instName, comp.MountFunc, nodeName, commaArgs(props), commaArgs(childArg),
 		nodeName, jsString(id), instName,
-		instName, props)
+		update)
 
 	bind = strings.ReplaceAll(bind, "__GOTHIC_DISPATCH__", g.parentDispatch)
 	return varName, build.String(), bind, nil
@@ -785,7 +847,7 @@ func (g *gen) ifBranch(nodes []parser.Node, ctx exprCtx) (string, string, error)
 			}
 			bindings = append(bindings, itemBinding{kind: "code", expr: call})
 		case *parser.ChildContent:
-			return "", "", parser.NodeError(c, "stateful components cannot render children", "stateful components cannot accept children")
+			return "", "", parser.NodeError(c, "place { props.Children } outside conditionals and loops", "children cannot be rendered inside a conditional branch or list")
 		case *parser.ComponentCall:
 			nodeVar, buildStmt, bindStmt, err := g.componentCallCode(c, ctx)
 			if err != nil {
@@ -803,6 +865,30 @@ func (g *gen) ifBranch(nodes []parser.Node, ctx exprCtx) (string, string, error)
 		fmt.Fprintf(&bind, "  %s\n", call)
 	}
 	return build.String(), bind.String(), nil
+}
+
+// childObject generates a child content object for a stateful component call.
+// The object builds the children for client-created instances and binds or
+// refreshes them inside the component's child region.
+func (g *gen) childObject(children []parser.Node, ctx exprCtx) (string, string, error) {
+	if len(children) == 0 {
+		return "", "", nil
+	}
+	idx := g.childN
+	g.childN++
+	name := fmt.Sprintf("children%d", idx)
+	previous := g.childScope
+	g.childScope = true
+	build, bind, err := g.ifBranch(children, ctx)
+	g.childScope = previous
+	if err != nil {
+		return "", "", err
+	}
+	build = strings.Replace(build, "  return frag;", "  region.appendChild(frag);", 1)
+	var b strings.Builder
+	fmt.Fprintf(&b, "const %s = {\n  build(region) {\n%s\n  },\n  bind(region) {\n%s\n  },\n};\n",
+		name, indentJS(build, "    "), indentJS(bind, "    "))
+	return name, b.String(), nil
 }
 
 func isEmitCall(e ast.Expr) bool {
@@ -932,7 +1018,15 @@ func (g *gen) emitDOM(sb *strings.Builder, el *parser.Element, locals map[string
 			}
 			*bindings = append(*bindings, itemBinding{kind: "code", expr: fmt.Sprintf("%s(__ROOT__, %s);", g.helper("ifBlock"), args)})
 		case *parser.ChildContent:
-			return "", parser.NodeError(c, "stateful components cannot render children", "stateful components cannot accept children")
+			if !g.componentModule {
+				return "", parser.NodeError(c, "add gothic.Children to a stateful component props struct", "the App view cannot render children")
+			}
+			childVar := fmt.Sprintf("e%d", g.varN)
+			g.varN++
+			fmt.Fprintf(sb, "  const %s = document.createElement(\"div\");\n", childVar)
+			fmt.Fprintf(sb, "  %s.setAttribute(\"data-gothic-children\", \"\");\n", childVar)
+			fmt.Fprintf(sb, "  if (children) children.build(%s);\n", childVar)
+			fmt.Fprintf(sb, "  %s.appendChild(%s);\n", v, childVar)
 		case *parser.ComponentCall:
 			nodeVar, buildStmt, bindStmt, err := g.componentCallCode(c, exprCtx{locals: locals, pos: c.NodePosition})
 			if err != nil {
@@ -952,6 +1046,9 @@ func (g *gen) emitRender(b *strings.Builder) {
 		modelName = "model"
 	}
 	fmt.Fprintf(b, "function render(%s) {\n", modelName)
+	for _, call := range g.childCalls {
+		fmt.Fprintf(b, "  %s\n", call)
+	}
 	for _, call := range g.bindingCalls {
 		fmt.Fprintf(b, "  %s\n", call)
 	}
@@ -1371,6 +1468,10 @@ func (g *gen) assign(b *strings.Builder, s *ast.AssignStmt, ctx *exprCtx, pad st
 		if err != nil {
 			return err
 		}
+		first, err := g.expr(call.Args[0], *ctx)
+		if err != nil {
+			return err
+		}
 		args := make([]string, 0, len(call.Args)-1)
 		for _, a := range call.Args[1:] {
 			e, err := g.expr(a, *ctx)
@@ -1379,7 +1480,26 @@ func (g *gen) assign(b *strings.Builder, s *ast.AssignStmt, ctx *exprCtx, pad st
 			}
 			args = append(args, e)
 		}
-		fmt.Fprintf(b, "%s(%s = %s || []).push(%s);\n", pad, lhsExpr, lhsExpr, strings.Join(args, ", "))
+		if call.Ellipsis.IsValid() {
+			if len(args) != 1 {
+				return fmt.Errorf("append with ... takes one slice argument")
+			}
+			if first == lhsExpr {
+				fmt.Fprintf(b, "%s(%s = %s || []).push(...%s);\n", pad, lhsExpr, lhsExpr, args[0])
+			} else {
+				fmt.Fprintf(b, "%s%s = ((%s) || []).concat(%s);\n", pad, lhsExpr, first, args[0])
+			}
+			return nil
+		}
+		if len(args) == 0 {
+			fmt.Fprintf(b, "%s%s = ((%s) || []).slice();\n", pad, lhsExpr, first)
+			return nil
+		}
+		if first == lhsExpr {
+			fmt.Fprintf(b, "%s(%s = %s || []).push(%s);\n", pad, lhsExpr, lhsExpr, strings.Join(args, ", "))
+			return nil
+		}
+		fmt.Fprintf(b, "%s%s = ((%s) || []).concat([%s]);\n", pad, lhsExpr, first, strings.Join(args, ", "))
 		return nil
 	}
 	lhsExpr, err := g.expr(lhs, *ctx)
@@ -2092,7 +2212,7 @@ func identName(e ast.Expr) (string, bool) {
 
 func isAppend(c *ast.CallExpr) bool {
 	id, ok := c.Fun.(*ast.Ident)
-	return ok && id.Name == "append" && len(c.Args) >= 2
+	return ok && id.Name == "append" && len(c.Args) >= 1
 }
 
 func (g *gen) isErrorProcedure(c *ast.CallExpr) bool {
@@ -2201,6 +2321,10 @@ func GenerateComponents(components []*generator.Stateful, opts Options) ([]byte,
 		if comp.PropsType != "" {
 			propSig = ", props"
 		}
+		childSig := ""
+		if comp.AcceptsChildren {
+			childSig = ", children"
+		}
 
 		g := &gen{
 			t: comp.View, app: comp.App, modelName: modelName,
@@ -2233,7 +2357,7 @@ func GenerateComponents(components []*generator.Stateful, opts Options) ([]byte,
 			return nil, wrapFile(comp.Name, err)
 		}
 
-		fmt.Fprintf(&b, "export function %s(root%s, __gothicParentDispatch) {\n", comp.MountFunc, propSig)
+		fmt.Fprintf(&b, "export function %s(root%s, __gothicParentDispatch%s) {\n", comp.MountFunc, propSig, childSig)
 		fmt.Fprintf(&b, "  const saved = readComponentState(root);\n")
 		fmt.Fprintf(&b, "  let %s = saved || cloneInitial(%s);\n", modelName, initial)
 		if comp.PropsType != "" && updatePropParam != "" {
@@ -2285,10 +2409,18 @@ func GenerateComponents(components []*generator.Stateful, opts Options) ([]byte,
 			b.WriteString("  run(init());\n")
 		}
 		if comp.PropsType == "" {
-			b.WriteString("  return { updateProps() {\n    if (!alive) return;\n")
+			if comp.AcceptsChildren {
+				b.WriteString("  return { updateProps(nextChildren) {\n    if (!alive) return;\n    if (nextChildren) children = nextChildren;\n")
+			} else {
+				b.WriteString("  return { updateProps() {\n    if (!alive) return;\n")
+			}
 			fmt.Fprintf(&b, "    render(%s);\n", modelName)
 		} else {
-			b.WriteString("  return { updateProps(nextProps) {\n    if (!alive) return;\n    let changed = false;\n")
+			if comp.AcceptsChildren {
+				b.WriteString("  return { updateProps(nextProps, nextChildren) {\n    if (!alive) return;\n    if (nextChildren) children = nextChildren;\n    let changed = false;\n")
+			} else {
+				b.WriteString("  return { updateProps(nextProps) {\n    if (!alive) return;\n    let changed = false;\n")
+			}
 			for _, field := range comp.Props {
 				fmt.Fprintf(&b, "    if (!Object.is(props.%s, nextProps.%s)) changed = true;\n", field.Name, field.Name)
 			}
@@ -2312,7 +2444,7 @@ func GenerateComponents(components []*generator.Stateful, opts Options) ([]byte,
 			return nil, wrapFile(comp.Name, err)
 		}
 
-		fmt.Fprintf(&b, "export function %s(id%s) {\n", comp.CreateFunc, propSig)
+		fmt.Fprintf(&b, "export function %s(id%s%s) {\n", comp.CreateFunc, propSig, childSig)
 		b.WriteString("  const wrapper = document.createElement('div');\n")
 		fmt.Fprintf(&b, "  wrapper.setAttribute('data-gothic-component', %s);\n", jsString(comp.ComponentName()))
 		b.WriteString("  wrapper.setAttribute('data-gothic-component-id', id);\n")

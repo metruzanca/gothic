@@ -227,7 +227,7 @@ Supported now:
 - optional pointer props with nil and null semantics,
 - props in component `Update`,
 - compile-time component expansion and nested pure components,
-- children through `gothic.Children` in pure components,
+- children through `gothic.Children` in pure and stateful components,
 - stateful components inside children,
 - self-contained stateful components with their own model, Init, Update, and view,
 - stateful components in static positions, conditional branches, and keyed lists,
@@ -335,7 +335,7 @@ These will be planned in detail after the proof of concept is evaluated:
 - Pure components are compile-time expanded, so reuse duplicates generated
   markup and components are not callable from Go.
 - Stateful component support is still narrow: no declared procedures, and
-  stateful components cannot accept children. Prop change detection is
+  children must render in a static region. Prop change detection is
   reference-based. Props seed state through `PropsChanged{Initial: true}`, not
   a constructor. Commands are guarded after unmount, but there is no general
   cancellation.

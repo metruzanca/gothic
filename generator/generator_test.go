@@ -437,6 +437,86 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 	}
 }
 
+func TestGenerateStatefulComponentChildren(t *testing.T) {
+	f, err := parser.ParseViews("children.gth", []byte(`package app
+
+view App(model Model) {
+	<div>
+		<Panel title="x">
+			<p>Child body</p>
+		</Panel>
+	</div>
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	panelFile, err := parser.ParseViews("panel.gth", []byte(`package app
+
+view Panel(model PanelModel, props PanelProps) {
+	<section>
+		<h2>{ props.Title }</h2>
+		{ props.Children }
+	</section>
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	panel := panelFile.Templates[0]
+	if !parser.MarkChildContent(panel) {
+		t.Fatal("expected child content marker")
+	}
+	panel.AcceptsChildren = true
+	panel.RendersChildren = true
+	app, err := goapp.ParseSource("app.go", []byte(`package app
+
+import "github.com/metruzanca/gothic"
+
+type Model struct{}
+type PanelProps struct {
+	gothic.Children
+	Title string
+}
+type PanelModel struct{}
+
+func (m Model) Init() Cmd { return nil }
+func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
+func (m PanelModel) Init() Cmd { return nil }
+func (m PanelModel) Update(msg Msg, props PanelProps) (PanelModel, Cmd) { return m, nil }
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := generator.GenerateSingle(f, app, generator.Options{
+		FileName:   "children.gth",
+		ModuleBase: "children",
+		App:        app,
+		Stateful: []*generator.Stateful{{
+			Name: "Panel", GoName: "__gothicPanelComponent", ViewName: "__gothicPanelView",
+			ModelType: "PanelModel", ModelJSON: `{}`, PropsType: "PanelProps",
+			Props:           []parser.Param{{Name: "Title", Type: "string"}},
+			AcceptsChildren: true, RendersChildren: true,
+			View: panel, App: app.ComponentApp("PanelModel"),
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(out)
+	for _, want := range []string{
+		`func __gothicPanelView(model PanelModel, props PanelProps, children gothic.Component) gothic.Component {`,
+		`write("<div data-gothic-children>")`,
+		`children.Render(ctx, w)`,
+		`__gothicPanelComponent("c0", "", PanelProps{Title: "x"}, gothic.ComponentFunc(`,
+		`write("Child body")`,
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("generated Go missing %q\n\n%s", want, src)
+		}
+	}
+}
+
 func TestGenerateRouteLink(t *testing.T) {
 	f, err := parser.ParseViews("route.gth", []byte(`package app
 

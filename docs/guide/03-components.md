@@ -56,7 +56,8 @@ procedures.
 
 ## Children
 
-A pure component accepts children when its props struct embeds `gothic.Children`:
+A component accepts children when its props struct embeds `gothic.Children`.
+Pure and stateful components both support it:
 
 ```templ
 import "github.com/metruzanca/gothic"
@@ -83,10 +84,40 @@ Use it like any other element:
 ```
 
 - The component must render `{ props.Children }` exactly once.
-- Children are expanded in the caller's scope, so they can use the App model,
+- Children are evaluated in the caller's scope, so they can use the App model,
   loop variables, events, conditionals, and stateful components.
 - Children render nothing when the component is called without children.
-- Children are available on pure components only.
+
+A stateful component accepts children the same way:
+
+```go
+type PanelProps struct {
+	gothic.Children
+	Title string
+}
+```
+
+```templ
+view Panel(model PanelModel, props PanelProps) {
+	<section class="panel">
+		<h2>{ props.Title }</h2>
+		{ props.Children }
+	</section>
+}
+```
+
+```templ
+<Panel title="Details">
+	<input value={ model.Name } oninput={ NameChanged{Text: event.target.value} } />
+</Panel>
+```
+
+The component owns the child region and re-renders it whenever its own state
+changes. The expressions and events inside the region still belong to the
+caller, so they can read App state and dispatch App messages.
+
+`{ props.Children }` must be in a static position. It cannot sit inside an `if`
+branch or a `for` loop in a stateful component view.
 
 A named field works too:
 
@@ -410,7 +441,7 @@ styling contract.
 - Go cannot call a component function directly yet.
 - `switch` is not part of the view language.
 - A pure component renders exactly one root element.
-- Stateful components cannot accept children; use a pure component for layout.
+- A stateful component's `{ props.Children }` must be in a static position.
 
 ## What next
 

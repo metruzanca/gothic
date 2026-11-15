@@ -547,7 +547,63 @@ view App(model Model) {
 	f := parseViews(t, "children.gth", src)
 	components := componentsOf(f)
 	components["Tabs"].Stateful = true
-	if _, err := parser.ExpandApp(f, components); err == nil || !strings.Contains(err.Error(), "stateful component Tabs cannot accept children") {
+	if _, err := parser.ExpandApp(f, components); err == nil || !strings.Contains(err.Error(), "stateful component Tabs does not accept children") {
+		t.Fatalf("error = %v", err)
+	}
+}
+
+func TestExpandStatefulChildren(t *testing.T) {
+	src := `package views
+
+view Tabs(props TabsProps) {
+	<div>{ props.Children }</div>
+}
+
+view App(model Model) {
+	<div><Tabs><p>panel</p></Tabs></div>
+}
+`
+	f := parseViews(t, "children.gth", src)
+	components := componentsOf(f)
+	components["Tabs"].Stateful = true
+	if !parser.MarkChildContent(components["Tabs"]) {
+		t.Fatal("expected child content marker")
+	}
+	components["Tabs"].AcceptsChildren = true
+	components["Tabs"].RendersChildren = true
+	expanded, err := parser.ExpandApp(f, components)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := expanded.Templates[0].Children[0].(*parser.Element)
+	call, ok := root.Children[0].(*parser.ComponentCall)
+	if !ok {
+		t.Fatalf("child = %T", root.Children[0])
+	}
+	if len(call.Children) != 1 {
+		t.Fatalf("children = %d, want 1", len(call.Children))
+	}
+	if _, ok := call.Children[0].(*parser.Element); !ok {
+		t.Fatalf("child = %T, want element", call.Children[0])
+	}
+}
+
+func TestValidateStaticChildContent(t *testing.T) {
+	src := `package views
+
+view Panel(props PanelProps) {
+	<section>
+		if props.Open {
+			{ props.Children }
+		}
+	</section>
+}
+`
+	f := parseViews(t, "children.gth", src)
+	tpl := f.Templates[0]
+	parser.MarkChildContent(tpl)
+	err := parser.ValidateStaticChildContent(tpl.Children)
+	if err == nil || !strings.Contains(err.Error(), "static region") {
 		t.Fatalf("error = %v", err)
 	}
 }

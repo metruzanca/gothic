@@ -65,6 +65,7 @@ type libraryComponent struct {
 	Mount     string        `json:"mount"`
 	Create    string        `json:"create"`
 	PropsType string        `json:"props_type,omitempty"`
+	Children  bool          `json:"children,omitempty"`
 	Props     []libraryProp `json:"props"`
 }
 
@@ -241,7 +242,13 @@ func generateDir(dir string, paths []string, out io.Writer) (int, int, error) {
 		return 0, 0, wrapFile(appSource.path, err)
 	}
 	for _, ext := range external {
-		registry[ext.Name] = &viewparser.Template{Name: ext.Name, Stateful: true, ParamList: ext.Props}
+		registry[ext.Name] = &viewparser.Template{
+			Name:            ext.Name,
+			Stateful:        true,
+			ParamList:       ext.Props,
+			AcceptsChildren: ext.AcceptsChildren,
+			RendersChildren: ext.RendersChildren,
+		}
 	}
 	for name, t := range externalPure {
 		if _, exists := registry[name]; exists {
@@ -289,6 +296,8 @@ func addAppComponents(registry viewparser.ComponentSet, s *source) ([]*viewparse
 			comp := s.app.Components[t.ParamList[0].Type]
 			if comp != nil && comp.Init != nil && comp.Update != nil {
 				t.Stateful = true
+				t.AcceptsChildren = statefulAcceptsChildren(t, s.app.Messages)
+				t.RendersChildren = viewparser.MarkChildContent(t)
 				if err := addComponent(registry, t); err != nil {
 					return nil, err
 				}
@@ -307,6 +316,18 @@ func addAppComponents(registry viewparser.ComponentSet, s *source) ([]*viewparse
 		return nil, fmt.Errorf("duplicate App view")
 	}
 	return stateful, nil
+}
+
+func statefulAcceptsChildren(t *viewparser.Template, messages map[string][]goapp.Field) bool {
+	if len(t.ParamList) < 2 {
+		return false
+	}
+	for _, f := range messages[t.ParamList[1].Type] {
+		if f.Type == "gothic.Children" {
+			return true
+		}
+	}
+	return false
 }
 
 func addComponents(registry viewparser.ComponentSet, f *viewparser.File) error {
@@ -387,40 +408,42 @@ func validateApp(f *viewparser.File) error {
 	return nil
 }
 
-func statefulProps(t *viewparser.Template, messages map[string][]goapp.Field) (string, []viewparser.Param, error) {
+func statefulProps(t *viewparser.Template, messages map[string][]goapp.Field) (string, []viewparser.Param, bool, error) {
 	if len(t.ParamList) == 1 {
-		return "", nil, nil
+		return "", nil, false, nil
 	}
 	if len(t.ParamList) != 2 {
-		return "", nil, viewparser.PosError(t.NodePosition, "declare only a model and an optional props struct", "stateful component %s must take a model and one props struct", t.Name)
+		return "", nil, false, viewparser.PosError(t.NodePosition, "declare only a model and an optional props struct", "stateful component %s must take a model and one props struct", t.Name)
 	}
 	p := t.ParamList[1]
 	if p.Name != "props" {
-		return "", nil, viewparser.PosError(t.NodePosition, "name the props parameter props", "stateful component %s: props parameter must be named props, got %s", t.Name, p.Name)
+		return "", nil, false, viewparser.PosError(t.NodePosition, "name the props parameter props", "stateful component %s: props parameter must be named props, got %s", t.Name, p.Name)
 	}
 	fields, ok := messages[p.Type]
 	if !ok {
-		return "", nil, viewparser.PosError(t.NodePosition, "define type "+p.Type+" struct{...} above the component", "stateful component %s: props type %s not found", t.Name, p.Type)
+		return "", nil, false, viewparser.PosError(t.NodePosition, "define type "+p.Type+" struct{...} above the component", "stateful component %s: props type %s not found", t.Name, p.Type)
 	}
 	var props []viewparser.Param
+	acceptsChildren := false
 	for _, f := range fields {
 		if f.Type == "gothic.Children" {
-			return "", nil, viewparser.PosError(t.NodePosition, "remove gothic.Children; stateful components cannot accept children", "stateful component %s cannot accept children", t.Name)
+			acceptsChildren = true
+			continue
 		}
 		if f.Embedded {
-			return "", nil, viewparser.PosError(t.NodePosition, "embedded fields are only supported on pure component props", "stateful component %s: unsupported embedded props field %s", t.Name, f.Type)
+			return "", nil, false, viewparser.PosError(t.NodePosition, "use gothic.Children for child content", "stateful component %s: unsupported embedded props field %s", t.Name, f.Type)
 		}
 		if strings.EqualFold(f.Name, "key") {
-			return "", nil, viewparser.PosError(t.NodePosition, "rename the Key field", "stateful component %s: props field Key is reserved for list keys", t.Name)
+			return "", nil, false, viewparser.PosError(t.NodePosition, "rename the Key field", "stateful component %s: props field Key is reserved for list keys", t.Name)
 		}
 		for _, prev := range props {
 			if strings.EqualFold(prev.Name, f.Name) {
-				return "", nil, viewparser.PosError(t.NodePosition, "rename one of the ambiguous fields", "stateful component %s: props fields %s and %s differ only by case", t.Name, prev.Name, f.Name)
+				return "", nil, false, viewparser.PosError(t.NodePosition, "rename one of the ambiguous fields", "stateful component %s: props fields %s and %s differ only by case", t.Name, prev.Name, f.Name)
 			}
 		}
 		props = append(props, viewparser.Param{Name: f.Name, Type: f.Type})
 	}
-	return p.Type, props, nil
+	return p.Type, props, acceptsChildren, nil
 }
 
 func buildStateful(s *source, views []*viewparser.Template, registry viewparser.ComponentSet) ([]*generator.Stateful, error) {
@@ -434,16 +457,27 @@ func buildStateful(s *source, views []*viewparser.Template, registry viewparser.
 		if app == nil {
 			return nil, viewparser.PosError(t.NodePosition, "add Init and Update methods to the model", "stateful component %s: model %s has no Init/Update", t.Name, modelType)
 		}
-		propsType, props, err := statefulProps(t, s.app.Messages)
+		propsType, props, acceptsChildren, err := statefulProps(t, s.app.Messages)
 		if err != nil {
 			return nil, err
 		}
-		if viewparser.MarkChildContent(t) {
-			return nil, viewparser.PosError(t.NodePosition, "remove { props.Children }; stateful components cannot accept children", "stateful component %s cannot render children", t.Name)
+		rendersChildren := viewparser.MarkChildContent(t)
+		if acceptsChildren && !rendersChildren {
+			return nil, viewparser.PosError(t.NodePosition, "render { props.Children } once in the component view", "stateful component %s declares gothic.Children; render { props.Children } in its view", t.Name)
 		}
+		if rendersChildren && !acceptsChildren {
+			return nil, viewparser.PosError(t.NodePosition, "add gothic.Children to the props struct", "stateful component %s renders props.Children but its props struct does not declare gothic.Children", t.Name)
+		}
+		t.AcceptsChildren = acceptsChildren
+		t.RendersChildren = rendersChildren
 		expanded, err := viewparser.ExpandTemplateWithProps(t, registry, propsTypesFromMessages(s.app.Messages))
 		if err != nil {
 			return nil, fmt.Errorf("stateful component %s: %w", t.Name, err)
+		}
+		if rendersChildren {
+			if err := viewparser.ValidateStaticChildContent(expanded.Children); err != nil {
+				return nil, fmt.Errorf("stateful component %s: %w", t.Name, err)
+			}
 		}
 		if len(expanded.Children) != 1 {
 			return nil, viewparser.PosError(t.NodePosition, "wrap the component in one root element", "stateful component %s must have one root element", t.Name)
@@ -457,18 +491,20 @@ func buildStateful(s *source, views []*viewparser.Template, registry viewparser.
 		}
 		name := t.Name
 		components = append(components, &generator.Stateful{
-			Name:       name,
-			GoName:     "__gothic" + viewparserName(name) + "Component",
-			ViewName:   "__gothic" + viewparserName(name) + "View",
-			MountFunc:  "mount" + viewparserName(name),
-			CreateFunc: "create" + viewparserName(name),
-			ModelType:  modelType,
-			ModelJSON:  modelJSON,
-			PropsType:  propsType,
-			Props:      props,
-			View:       expanded,
-			App:        app,
-			ModuleURL:  generator.ComponentsModuleURL(s.base),
+			Name:            name,
+			GoName:          "__gothic" + viewparserName(name) + "Component",
+			ViewName:        "__gothic" + viewparserName(name) + "View",
+			MountFunc:       "mount" + viewparserName(name),
+			CreateFunc:      "create" + viewparserName(name),
+			ModelType:       modelType,
+			ModelJSON:       modelJSON,
+			PropsType:       propsType,
+			Props:           props,
+			AcceptsChildren: acceptsChildren,
+			RendersChildren: rendersChildren,
+			View:            expanded,
+			App:             app,
+			ModuleURL:       generator.ComponentsModuleURL(s.base),
 		})
 	}
 	return components, nil
@@ -610,6 +646,10 @@ func generateLibraryDir(dir string, paths []string, cfg libraryConfig, out io.Wr
 		}
 	}
 
+	for _, sv := range statefulViews {
+		sv.t.AcceptsChildren = statefulAcceptsChildren(sv.t, sv.app.Messages)
+		sv.t.RendersChildren = viewparser.MarkChildContent(sv.t)
+	}
 	stateful := make([]*generator.Stateful, 0, len(statefulViews))
 	seenStateful := map[string]bool{}
 	for _, sv := range statefulViews {
@@ -629,13 +669,27 @@ func generateLibraryDir(dir string, paths []string, cfg libraryConfig, out io.Wr
 		if err != nil {
 			return 0, 0, fmt.Errorf("library component %s: %w", t.Name, err)
 		}
-		propsType, props, err := statefulProps(t, sv.app.Messages)
+		propsType, props, acceptsChildren, err := statefulProps(t, sv.app.Messages)
 		if err != nil {
 			return 0, 0, err
 		}
+		rendersChildren := viewparser.MarkChildContent(t)
+		if acceptsChildren && !rendersChildren {
+			return 0, 0, fmt.Errorf("library component %s declares gothic.Children; render { props.Children } in its view", t.Name)
+		}
+		if rendersChildren && !acceptsChildren {
+			return 0, 0, fmt.Errorf("library component %s renders props.Children but its props struct does not declare gothic.Children", t.Name)
+		}
+		t.AcceptsChildren = acceptsChildren
+		t.RendersChildren = rendersChildren
 		expanded, err := viewparser.ExpandTemplateWithProps(t, pure, propsTypes)
 		if err != nil {
 			return 0, 0, fmt.Errorf("library component %s: %w", t.Name, err)
+		}
+		if rendersChildren {
+			if err := viewparser.ValidateStaticChildContent(expanded.Children); err != nil {
+				return 0, 0, fmt.Errorf("library component %s: %w", t.Name, err)
+			}
 		}
 		if len(expanded.Children) != 1 {
 			return 0, 0, fmt.Errorf("library component %s must have one root element", t.Name)
@@ -645,18 +699,20 @@ func generateLibraryDir(dir string, paths []string, cfg libraryConfig, out io.Wr
 		}
 		name := t.Name
 		stateful = append(stateful, &generator.Stateful{
-			Name:       name,
-			GoName:     name,
-			ViewName:   "__gothic" + viewparserName(name) + "View",
-			MountFunc:  "mount" + viewparserName(name),
-			CreateFunc: "create" + viewparserName(name),
-			ModelType:  t.ParamList[0].Type,
-			ModelJSON:  modelJSON,
-			PropsType:  propsType,
-			Props:      props,
-			View:       expanded,
-			App:        sv.app.ComponentApp(t.ParamList[0].Type),
-			ModuleURL:  cfg.ModuleURL,
+			Name:            name,
+			GoName:          name,
+			ViewName:        "__gothic" + viewparserName(name) + "View",
+			MountFunc:       "mount" + viewparserName(name),
+			CreateFunc:      "create" + viewparserName(name),
+			ModelType:       t.ParamList[0].Type,
+			ModelJSON:       modelJSON,
+			PropsType:       propsType,
+			Props:           props,
+			AcceptsChildren: acceptsChildren,
+			RendersChildren: rendersChildren,
+			View:            expanded,
+			App:             sv.app.ComponentApp(t.ParamList[0].Type),
+			ModuleURL:       cfg.ModuleURL,
 		})
 	}
 
@@ -693,7 +749,7 @@ func generateLibraryDir(dir string, paths []string, cfg libraryConfig, out io.Wr
 		}
 		manifest.Components = append(manifest.Components, libraryComponent{
 			Name: comp.Name, Go: comp.GoName, Mount: comp.MountFunc, Create: comp.CreateFunc,
-			PropsType: comp.PropsType, Props: props,
+			PropsType: comp.PropsType, Children: comp.RendersChildren, Props: props,
 		})
 	}
 	manifestBytes, err := json.MarshalIndent(manifest, "", "  ")
@@ -744,16 +800,18 @@ func loadExternalComponents(s *source, appRegistry viewparser.ComponentSet) ([]*
 				props[i] = viewparser.Param{Name: p.Name, Type: p.Type}
 			}
 			out = append(out, &generator.Stateful{
-				Name:        manifest.Alias + "." + comp.Name,
-				GoName:      comp.Go,
-				MountFunc:   comp.Mount,
-				CreateFunc:  comp.Create,
-				PropsType:   comp.PropsType,
-				Props:       props,
-				External:    true,
-				ImportAlias: manifest.Alias,
-				ImportPath:  manifest.Package,
-				ModuleURL:   manifest.Module,
+				Name:            manifest.Alias + "." + comp.Name,
+				GoName:          comp.Go,
+				MountFunc:       comp.Mount,
+				CreateFunc:      comp.Create,
+				PropsType:       comp.PropsType,
+				Props:           props,
+				AcceptsChildren: comp.Children,
+				RendersChildren: comp.Children,
+				External:        true,
+				ImportAlias:     manifest.Alias,
+				ImportPath:      manifest.Package,
+				ModuleURL:       manifest.Module,
 			})
 		}
 

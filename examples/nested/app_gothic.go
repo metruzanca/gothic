@@ -14,14 +14,20 @@ import (
 
 type Model struct {
 	ShowDashboard bool
+	ShowPanel     bool
 	Picked        string
+	PanelText     string
+	PanelItems    []string
 }
 
 type ToggleDashboard struct{}
+type TogglePanel struct{}
+type RotatePanels struct{}
 type PickedChild struct{ Label string }
+type PanelTextChanged struct{ Text string }
 
 func NewModel() Model {
-	return Model{ShowDashboard: true}
+	return Model{ShowDashboard: true, ShowPanel: true, PanelItems: []string{"alpha", "beta"}}
 }
 
 func (m Model) Init() gothic.Cmd {
@@ -32,8 +38,16 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 	switch msg := msg.(type) {
 	case ToggleDashboard:
 		m.ShowDashboard = !m.ShowDashboard
+	case TogglePanel:
+		m.ShowPanel = !m.ShowPanel
+	case RotatePanels:
+		if len(m.PanelItems) > 1 {
+			m.PanelItems = append(m.PanelItems[1:], m.PanelItems[0])
+		}
 	case PickedChild:
 		m.Picked = msg.Label
+	case PanelTextChanged:
+		m.PanelText = msg.Text
 	}
 	return m, nil
 }
@@ -88,6 +102,25 @@ func (m CounterModel) Update(msg gothic.Msg, props CounterProps) (CounterModel, 
 	switch msg.(type) {
 	case CounterClicked:
 		m.Count++
+	}
+	return m, nil
+}
+
+type PanelProps struct {
+	gothic.Children
+	Title string
+}
+
+type PanelModel struct{ Open bool }
+
+type PanelToggled struct{}
+
+func (m PanelModel) Init() gothic.Cmd { return nil }
+
+func (m PanelModel) Update(msg gothic.Msg) (PanelModel, gothic.Cmd) {
+	switch msg.(type) {
+	case PanelToggled:
+		m.Open = !m.Open
 	}
 	return m, nil
 }
@@ -189,14 +222,137 @@ func App(model Model) gothic.Component {
 		if err := write("</button>"); err != nil {
 			return err
 		}
+		if err := write("<button data-gothic-on=\"1\""); err != nil {
+			return err
+		}
+		if err := write(" class=\"toggle-panel"); err != nil {
+			return err
+		}
+		if err := write("\""); err != nil {
+			return err
+		}
+		if err := write(">"); err != nil {
+			return err
+		}
+		if err := write("Toggle panel"); err != nil {
+			return err
+		}
+		if err := write("</button>"); err != nil {
+			return err
+		}
+		if err := write("<button data-gothic-on=\"2\""); err != nil {
+			return err
+		}
+		if err := write(" class=\"rotate-panels"); err != nil {
+			return err
+		}
+		if err := write("\""); err != nil {
+			return err
+		}
+		if err := write(">"); err != nil {
+			return err
+		}
+		if err := write("Rotate panels"); err != nil {
+			return err
+		}
+		if err := write("</button>"); err != nil {
+			return err
+		}
+		if err := __gothicPanelComponent("c0", "", PanelProps{Title: "Slotted panel"}, gothic.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+			write := func(s string) error {
+				_, err := io.WriteString(w, s)
+				return err
+			}
+			if err := write("<input data-gothic-attr-0=\"value\""); err != nil {
+				return err
+			}
+			if err := write(" value=\""); err != nil {
+				return err
+			}
+			if err := write(html.EscapeString(fmt.Sprint(model.PanelText))); err != nil {
+				return err
+			}
+			if err := write("\""); err != nil {
+				return err
+			}
+			if err := write(" data-gothic-on=\"3\""); err != nil {
+				return err
+			}
+			if err := write(" class=\"panel-input"); err != nil {
+				return err
+			}
+			if err := write("\""); err != nil {
+				return err
+			}
+			if err := write(">"); err != nil {
+				return err
+			}
+			if err := write("<p"); err != nil {
+				return err
+			}
+			if err := write(" class=\"panel-text"); err != nil {
+				return err
+			}
+			if err := write("\""); err != nil {
+				return err
+			}
+			if err := write(">"); err != nil {
+				return err
+			}
+			if err := write("<!--g:text:2:open-->"); err != nil {
+				return err
+			}
+			if err := write(html.EscapeString(fmt.Sprint(model.PanelText))); err != nil {
+				return err
+			}
+			if err := write("<!--g:text:2:close-->"); err != nil {
+				return err
+			}
+			if err := write("</p>"); err != nil {
+				return err
+			}
+			return nil
+		})).Render(ctx, w); err != nil {
+			return err
+		}
 		if err := write("<!--g:if:0:open-->"); err != nil {
 			return err
 		}
-		if model.ShowDashboard {
+		if model.ShowPanel {
 			if err := write("<!--g:if:0:then-->"); err != nil {
 				return err
 			}
-			if err := __gothicDashboardComponent("c0", "", DashboardProps{Title: "Nested dashboard", Items: []string{"alpha", "beta"}}).Render(ctx, w); err != nil {
+			if err := __gothicPanelComponent("c1", "", PanelProps{Title: "Branch panel"}, gothic.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+				write := func(s string) error {
+					_, err := io.WriteString(w, s)
+					return err
+				}
+				if err := write("<p"); err != nil {
+					return err
+				}
+				if err := write(" class=\"branch-panel-text"); err != nil {
+					return err
+				}
+				if err := write("\""); err != nil {
+					return err
+				}
+				if err := write(">"); err != nil {
+					return err
+				}
+				if err := write("<!--g:text:3:open-->"); err != nil {
+					return err
+				}
+				if err := write(html.EscapeString(fmt.Sprint(model.PanelText))); err != nil {
+					return err
+				}
+				if err := write("<!--g:text:3:close-->"); err != nil {
+					return err
+				}
+				if err := write("</p>"); err != nil {
+					return err
+				}
+				return nil
+			})).Render(ctx, w); err != nil {
 				return err
 			}
 		} else {
@@ -205,6 +361,101 @@ func App(model Model) gothic.Component {
 			}
 		}
 		if err := write("<!--g:if:0:close-->"); err != nil {
+			return err
+		}
+		if err := write("<div"); err != nil {
+			return err
+		}
+		if err := write(" class=\"panel-list"); err != nil {
+			return err
+		}
+		if err := write("\""); err != nil {
+			return err
+		}
+		if err := write(">"); err != nil {
+			return err
+		}
+		if err := write("<!--g:each:0:open-->"); err != nil {
+			return err
+		}
+		for i, item := range model.PanelItems {
+			if err := __gothicPanelComponent("c2", fmt.Sprint(i), PanelProps{Title: item}, gothic.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+				write := func(s string) error {
+					_, err := io.WriteString(w, s)
+					return err
+				}
+				if err := write("<p"); err != nil {
+					return err
+				}
+				if err := write(" class=\"list-panel-text"); err != nil {
+					return err
+				}
+				if err := write("\""); err != nil {
+					return err
+				}
+				if err := write(">"); err != nil {
+					return err
+				}
+				if err := write("<!--g:text:4:open-->"); err != nil {
+					return err
+				}
+				if err := write(html.EscapeString(fmt.Sprint(item))); err != nil {
+					return err
+				}
+				if err := write("<!--g:text:4:close-->"); err != nil {
+					return err
+				}
+				if err := write(":"); err != nil {
+					return err
+				}
+				if err := write("<!--g:text:5:open-->"); err != nil {
+					return err
+				}
+				if err := write(html.EscapeString(fmt.Sprint(" "))); err != nil {
+					return err
+				}
+				if err := write("<!--g:text:5:close-->"); err != nil {
+					return err
+				}
+				if err := write("<!--g:text:6:open-->"); err != nil {
+					return err
+				}
+				if err := write(html.EscapeString(fmt.Sprint(model.PanelText))); err != nil {
+					return err
+				}
+				if err := write("<!--g:text:6:close-->"); err != nil {
+					return err
+				}
+				if err := write("</p>"); err != nil {
+					return err
+				}
+				return nil
+			})).Render(ctx, w); err != nil {
+				return err
+			}
+		}
+		if err := write("<!--g:each:0:close-->"); err != nil {
+			return err
+		}
+		if err := write("</div>"); err != nil {
+			return err
+		}
+		if err := write("<!--g:if:1:open-->"); err != nil {
+			return err
+		}
+		if model.ShowDashboard {
+			if err := write("<!--g:if:1:then-->"); err != nil {
+				return err
+			}
+			if err := __gothicDashboardComponent("c3", "", DashboardProps{Title: "Nested dashboard", Items: []string{"alpha", "beta"}}).Render(ctx, w); err != nil {
+				return err
+			}
+		} else {
+			if err := write("<!--g:if:1:else-->"); err != nil {
+				return err
+			}
+		}
+		if err := write("<!--g:if:1:close-->"); err != nil {
 			return err
 		}
 		if err := write("</main>"); err != nil {
@@ -363,6 +614,150 @@ func __gothicCounterComponent(id string, key string, props CounterProps) gothic.
 			return err
 		}
 		if err := __gothicCounterView(model, props).Render(ctx, w); err != nil {
+			return err
+		}
+		_, err = io.WriteString(w, "</div>")
+		return err
+	})
+}
+
+func __gothicPanelView(model PanelModel, props PanelProps, children gothic.Component) gothic.Component {
+	return gothic.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		write := func(s string) error {
+			_, err := io.WriteString(w, s)
+			return err
+		}
+		if err := write("<section"); err != nil {
+			return err
+		}
+		if err := write(" class=\"panel"); err != nil {
+			return err
+		}
+		if err := write("\""); err != nil {
+			return err
+		}
+		if err := write(">"); err != nil {
+			return err
+		}
+		if err := write("<h2>"); err != nil {
+			return err
+		}
+		if err := write("<!--g:text:0:open-->"); err != nil {
+			return err
+		}
+		if err := write(html.EscapeString(fmt.Sprint(props.Title))); err != nil {
+			return err
+		}
+		if err := write("<!--g:text:0:close-->"); err != nil {
+			return err
+		}
+		if err := write("</h2>"); err != nil {
+			return err
+		}
+		if err := write("<button data-gothic-on=\"0\""); err != nil {
+			return err
+		}
+		if err := write(" class=\"panel-toggle"); err != nil {
+			return err
+		}
+		if err := write("\""); err != nil {
+			return err
+		}
+		if err := write(">"); err != nil {
+			return err
+		}
+		if err := write("Toggle panel"); err != nil {
+			return err
+		}
+		if err := write("</button>"); err != nil {
+			return err
+		}
+		if err := write("<p"); err != nil {
+			return err
+		}
+		if err := write(" class=\"panel-open"); err != nil {
+			return err
+		}
+		if err := write("\""); err != nil {
+			return err
+		}
+		if err := write(">"); err != nil {
+			return err
+		}
+		if err := write("<!--g:text:1:open-->"); err != nil {
+			return err
+		}
+		if err := write(html.EscapeString(fmt.Sprint(model.Open))); err != nil {
+			return err
+		}
+		if err := write("<!--g:text:1:close-->"); err != nil {
+			return err
+		}
+		if err := write("</p>"); err != nil {
+			return err
+		}
+		if err := write("<div data-gothic-children>"); err != nil {
+			return err
+		}
+		if children != nil {
+			if err := children.Render(ctx, w); err != nil {
+				return err
+			}
+		}
+		if err := write("</div>"); err != nil {
+			return err
+		}
+		if err := write("</section>"); err != nil {
+			return err
+		}
+		return nil
+	})
+}
+
+func __gothicPanelComponent(id string, key string, props PanelProps, children gothic.Component) gothic.Component {
+	return gothic.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+		var model PanelModel
+		model, _ = model.Update(gothic.PropsChanged{Initial: true})
+		stateJSON, err := json.Marshal(model)
+		if err != nil {
+			return err
+		}
+		if _, err := io.WriteString(w, "<div data-gothic-component=\"Panel\" data-gothic-component-id=\""); err != nil {
+			return err
+		}
+		if _, err := io.WriteString(w, id); err != nil {
+			return err
+		}
+		if _, err := io.WriteString(w, "\""); err != nil {
+			return err
+		}
+		if key != "" {
+			if _, err := io.WriteString(w, " data-gothic-key=\""); err != nil {
+				return err
+			}
+			if _, err := io.WriteString(w, html.EscapeString(key)); err != nil {
+				return err
+			}
+			if _, err := io.WriteString(w, "\""); err != nil {
+				return err
+			}
+		}
+		if _, err := io.WriteString(w, ">"); err != nil {
+			return err
+		}
+		if _, err := io.WriteString(w, "<script type=\"application/json\" data-gothic-component-state>"); err != nil {
+			return err
+		}
+		if _, err := w.Write(stateJSON); err != nil {
+			return err
+		}
+		if _, err := io.WriteString(w, "</script>"); err != nil {
+			return err
+		}
+		if err := __gothicPanelView(model, props, children).Render(ctx, w); err != nil {
 			return err
 		}
 		_, err = io.WriteString(w, "</div>")

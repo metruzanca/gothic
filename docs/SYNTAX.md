@@ -119,7 +119,8 @@ them into the caller before generating Go and JavaScript.
 
 ### Children
 
-A pure component accepts children when its props struct embeds `gothic.Children`:
+A component accepts children when its props struct embeds `gothic.Children`.
+Pure and stateful components both support it:
 
 ```templ
 type FieldProps struct {
@@ -141,11 +142,41 @@ view Field(props FieldProps) {
 </Field>
 ```
 
-- Children are expanded in the caller's scope, so they can use the App model,
+- Children are evaluated in the caller's scope, so they can use the App model,
   loop variables, events, conditionals, and stateful components.
 - The component must render `{ props.Children }` exactly once.
 - A named `Children gothic.Children` field works too.
-- Children are available on pure components only.
+
+A stateful component accepts children the same way:
+
+```go
+type PanelProps struct {
+	gothic.Children
+	Title string
+}
+```
+
+```templ
+view Panel(model PanelModel, props PanelProps) {
+	<section class="panel">
+		<h2>{ props.Title }</h2>
+		{ props.Children }
+	</section>
+}
+```
+
+```templ
+<Panel title="Details">
+	<input value={ model.Name } oninput={ NameChanged{Text: event.target.value} } />
+</Panel>
+```
+
+- The child region is rendered by the component, but the child expressions and
+  events stay in the caller's scope.
+- The component refreshes the child region whenever it re-renders, so parent
+  state changes still reach the children.
+- `{ props.Children }` must be in a static position. It cannot sit inside an
+  `if` branch or a `for` loop in a stateful component view.
 
 ### Stateful components
 
@@ -196,8 +227,8 @@ write child state. State starts at the zero value unless seeded from props.
 
 Stateful components can render in static positions, inside `if` branches, and
 as keyed list items. Closing a branch or removing a keyed list item unmounts the
-component, so its state resets when it is created again. Stateful components
-cannot accept children; use a pure component for layout.
+component, so its state resets when it is created again. They can accept
+children through `gothic.Children`, with the limitation described above.
 
 #### Props and Init
 
@@ -720,7 +751,7 @@ Supported:
   view,
 - named tag props mapped case-insensitively,
 - optional pointer props with `nil` and `null` semantics,
-- children through `gothic.Children` on pure components,
+- children through `gothic.Children` on pure and stateful components,
 - components in the same file or separate files in the same package,
 - nested pure and stateful components,
 - stateful components inside conditionals and keyed lists, with unmount,

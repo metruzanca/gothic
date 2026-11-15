@@ -40,21 +40,25 @@ type Options struct {
 
 // Stateful is a stateful component rendered as an island.
 type Stateful struct {
-	Name        string
-	ViewName    string
-	GoName      string
-	MountFunc   string
-	CreateFunc  string
-	ModelType   string
-	ModelJSON   string
-	PropsType   string
-	Props       []parser.Param
-	View        *parser.Template
-	App         *goapp.App
-	External    bool
-	ImportAlias string
-	ImportPath  string
-	ModuleURL   string
+	Name       string
+	ViewName   string
+	GoName     string
+	MountFunc  string
+	CreateFunc string
+	ModelType  string
+	ModelJSON  string
+	PropsType  string
+	Props      []parser.Param
+	// AcceptsChildren is set when the props struct declares gothic.Children.
+	AcceptsChildren bool
+	// RendersChildren is set when the component view renders { props.Children }.
+	RendersChildren bool
+	View            *parser.Template
+	App             *goapp.App
+	External        bool
+	ImportAlias     string
+	ImportPath      string
+	ModuleURL       string
 }
 
 // ComponentName returns the unqualified name used in DOM attributes.
@@ -379,6 +383,7 @@ type templateGen struct {
 	moduleURL     string
 	appRoot       bool
 	allowStateful bool
+	childrenParam string
 	stateful      map[string]*Stateful
 	componentN    int
 	eachN         int
@@ -442,8 +447,13 @@ func (g *templateGen) generateComponentView() (string, error) {
 	if name == "" {
 		name = g.t.Name + "View"
 	}
+	params := paramsOrEmpty(g.t)
+	if g.t.RendersChildren {
+		params = strings.TrimSuffix(params, ")") + ", children gothic.Component)"
+		g.childrenParam = "children"
+	}
 	var b strings.Builder
-	g.writeFuncPrefix(&b, name, paramsOrEmpty(g.t))
+	g.writeFuncPrefix(&b, name, params)
 	if err := g.writeElement(&b, root, true); err != nil {
 		return "", err
 	}
@@ -644,7 +654,12 @@ func (g *templateGen) writeNode(b *strings.Builder, n parser.Node) error {
 	case *parser.If:
 		return g.writeIf(b, n)
 	case *parser.ChildContent:
-		return parser.NodeError(n, "stateful components cannot render children", "stateful components cannot accept children")
+		if g.childrenParam == "" {
+			return parser.NodeError(n, "add gothic.Children to the props struct", "stateful component renders props.Children but does not declare gothic.Children")
+		}
+		g.emitWrite(b, "<div data-gothic-children>")
+		fmt.Fprintf(b, "\t\tif %s != nil {\n\t\t\tif err := %s.Render(ctx, w); err != nil {\n\t\t\t\treturn err\n\t\t\t}\n\t\t}\n", g.childrenParam, g.childrenParam)
+		g.emitWrite(b, "</div>")
 	case *parser.ComponentCall:
 		return g.writeStatefulCall(b, n)
 	default:
@@ -709,7 +724,12 @@ func writeStatefulWrapper(b *strings.Builder, comp *Stateful) {
 		propsSig = ", props " + comp.PropsGoType()
 		viewProps = ", props"
 	}
-	fmt.Fprintf(b, "func %s(id string, key string%s) gothic.Component {\n", comp.GoName, propsSig)
+	childrenSig := ""
+	if comp.RendersChildren {
+		childrenSig = ", children gothic.Component"
+		viewProps += ", children"
+	}
+	fmt.Fprintf(b, "func %s(id string, key string%s%s) gothic.Component {\n", comp.GoName, propsSig, childrenSig)
 	b.WriteString("\treturn gothic.ComponentFunc(func(ctx context.Context, w io.Writer) error {\n")
 	fmt.Fprintf(b, "\t\tvar model %s\n", comp.GoModelType())
 	if comp.App != nil && comp.PropsType != "" {
@@ -825,8 +845,26 @@ func (g *templateGen) writeStatefulCall(b *strings.Builder, call *parser.Compone
 	if comp.PropsType != "" {
 		args = append(args, props)
 	}
-	if len(call.Children) > 0 {
-		return parser.NodeError(call, "stateful components cannot accept children", "stateful component %s does not accept children", call.Name)
+	if comp.AcceptsChildren {
+		if len(call.Children) == 0 {
+			args = append(args, "nil")
+		} else {
+			var cb strings.Builder
+			cb.WriteString("gothic.ComponentFunc(func(ctx context.Context, w io.Writer) error {\n")
+			cb.WriteString("\t\t\twrite := func(s string) error {\n")
+			cb.WriteString("\t\t\t\t_, err := io.WriteString(w, s)\n")
+			cb.WriteString("\t\t\t\treturn err\n")
+			cb.WriteString("\t\t\t}\n")
+			for _, child := range call.Children {
+				if err := g.writeNode(&cb, child); err != nil {
+					return err
+				}
+			}
+			cb.WriteString("\t\t\treturn nil\n\t\t})")
+			args = append(args, cb.String())
+		}
+	} else if len(call.Children) > 0 {
+		return parser.NodeError(call, "add gothic.Children to the component props", "stateful component %s does not accept children", call.Name)
 	}
 	callee := comp.GoName
 	if comp.External {

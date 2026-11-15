@@ -48,6 +48,39 @@ func markChildContent(nodes []Node) bool {
 	return found
 }
 
+// ValidateStaticChildContent rejects { props.Children } inside conditionals or
+// loops. Stateful components place children in one static region.
+func ValidateStaticChildContent(nodes []Node) error {
+	return validateStaticChildContent(nodes, false)
+}
+
+func validateStaticChildContent(nodes []Node, nested bool) error {
+	for _, node := range nodes {
+		switch n := node.(type) {
+		case *ChildContent:
+			if nested {
+				return NodeError(n, "place { props.Children } outside conditionals and loops", "children must render in one static region")
+			}
+		case *Element:
+			if err := validateStaticChildContent(n.Children, nested); err != nil {
+				return err
+			}
+		case *For:
+			if err := validateStaticChildContent(n.Children, true); err != nil {
+				return err
+			}
+		case *If:
+			if err := validateStaticChildContent(n.Then, true); err != nil {
+				return err
+			}
+			if err := validateStaticChildContent(n.Else, true); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 func isChildrenExpr(e ast.Expr) bool {
 	sel, ok := e.(*ast.SelectorExpr)
 	if !ok || sel.Sel.Name != "Children" {
@@ -90,10 +123,13 @@ func ExpandAppWithProps(f *File, components ComponentSet, propsTypes PropsTypes)
 
 func expandTemplate(t *Template, env map[string]ast.Expr, stack []string, components ComponentSet, propsTypes PropsTypes) (*Template, error) {
 	out := &Template{
-		NodePosition: t.NodePosition,
-		Name:         t.Name,
-		Params:       t.Params,
-		ParamList:    append([]Param(nil), t.ParamList...),
+		NodePosition:    t.NodePosition,
+		Name:            t.Name,
+		Params:          t.Params,
+		ParamList:       append([]Param(nil), t.ParamList...),
+		Stateful:        t.Stateful,
+		AcceptsChildren: t.AcceptsChildren,
+		RendersChildren: t.RendersChildren,
 	}
 	for _, child := range t.Children {
 		n, err := expandNode(child, env, stack, components, propsTypes)
@@ -195,14 +231,23 @@ func expandComponentCall(call *ComponentCall, env map[string]ast.Expr, stack []s
 		return nil, fmt.Errorf("unknown component %s", call.Name)
 	}
 	if component.Stateful {
-		if len(call.Children) > 0 {
-			return nil, fmt.Errorf("stateful component %s cannot accept children; use a pure component for layout", call.Name)
-		}
 		props := make([]Prop, len(call.Props))
 		for i, prop := range call.Props {
 			props[i] = Prop{Name: prop.Name, Value: substExpr(prop.Value, env)}
 		}
-		return &ComponentCall{NodePosition: call.NodePosition, Name: call.Name, Key: substExpr(call.Key, env), Props: props}, nil
+		children, err := expandNodes(call.Children, env, stack, components, propsTypes)
+		if err != nil {
+			return nil, err
+		}
+		if len(children) > 0 {
+			if !component.AcceptsChildren {
+				return nil, fmt.Errorf("stateful component %s does not accept children; add gothic.Children to its props struct", call.Name)
+			}
+			if !component.RendersChildren {
+				return nil, fmt.Errorf("stateful component %s declares gothic.Children; render { props.Children } in its view", call.Name)
+			}
+		}
+		return &ComponentCall{NodePosition: call.NodePosition, Name: call.Name, Key: substExpr(call.Key, env), Props: props, Children: children}, nil
 	}
 	for _, name := range stack {
 		if name == call.Name {
