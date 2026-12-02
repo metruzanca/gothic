@@ -156,6 +156,18 @@ support ships as `gothic lsp` plus the
 [guide](docs/guide/01-quickstart.md) covers the whole loop, and
 [SYNTAX.md](docs/SYNTAX.md) is the full reference.
 
+## Editor support
+
+Install the CLI and start the language server:
+
+```sh
+go install github.com/metruzanca/gothic/cmd/gothic@latest
+gothic lsp
+```
+
+The [Zed extension](https://github.com/metruzanca/zed-gothic) bundles syntax
+highlighting and the language server. See [Editor support](docs/EDITORS.md).
+
 ## Credits
 
 The gothic logo mark and wordmark are by [Mackenzie Child](https://mackenziechild.me)
