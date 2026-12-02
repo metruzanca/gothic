@@ -54,6 +54,30 @@ Commit generated files (`*_gothic.go` and `*_gothic.js`) next to their
 `.gth` source. Generated Go uses `//go:embed` for its sibling JavaScript, so
 the generated files must exist at build time.
 
+## Editor repositories
+
+Editor support is split across two sibling repositories:
+
+- [tree-sitter-gothic](https://github.com/metruzanca/tree-sitter-gothic): the
+  tree-sitter grammar for `.gth` files. It is forked from
+  `vrischmann/tree-sitter-templ`.
+- [zed-gothic](https://github.com/metruzanca/zed-gothic): the Zed extension. It
+  pins a grammar revision and launches `gothic lsp`.
+
+The language server lives in this repository at `internal/lsp` and starts with
+`gothic lsp`.
+
+When view syntax changes, update `parser`, `generator`, and the language server
+together. Then update the grammar and its corpus tests. After pushing the
+grammar, bump the pinned revision in `zed-gothic`.
+
+Editor verification, when those repositories are checked out beside this one:
+
+```sh
+(cd ../tree-sitter-gothic && npx tree-sitter test)
+(cd ../zed-gothic && cargo build --target wasm32-wasip1 --release)
+```
+
 ## Releases
 
 Releases are initiated by the user only. See
