@@ -429,3 +429,70 @@ view App(model Model) {
 		}
 	}
 }
+
+func TestCompileDirDoesNotWriteArtifacts(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "app.gth", `package main
+
+type Model struct{}
+
+func (m Model) Init() Cmd { return nil }
+func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
+
+view App(model Model) {
+	<div>Hi</div>
+}
+`)
+	artifacts, err := CompileDir(dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(artifacts) == 0 {
+		t.Fatal("expected artifacts")
+	}
+	for _, artifact := range artifacts {
+		if _, err := os.Stat(artifact.Path); !os.IsNotExist(err) {
+			t.Fatalf("CompileDir wrote %s: %v", artifact.Path, err)
+		}
+	}
+}
+
+func TestCompileDirUsesOverlay(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "app.gth")
+	writeFile(t, dir, "app.gth", `package main
+
+type Model struct{}
+
+func (m Model) Init() Cmd { return nil }
+func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
+
+view App(model Model) {
+	<div>OnDisk</div>
+}
+`)
+	overlay := Overlay{path: []byte(`package main
+
+type Model struct{}
+
+func (m Model) Init() Cmd { return nil }
+func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
+
+view App(model Model) {
+	<div>FromOverlay</div>
+}
+`)}
+	artifacts, err := CompileDir(dir, overlay)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, artifact := range artifacts {
+		if strings.HasSuffix(artifact.Path, "_gothic.go") {
+			if !strings.Contains(string(artifact.Data), "FromOverlay") {
+				t.Fatalf("overlay not used\n\n%s", artifact.Data)
+			}
+			return
+		}
+	}
+	t.Fatal("Go artifact not found")
+}

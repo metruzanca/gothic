@@ -59,6 +59,21 @@ type libraryProp struct {
 	Type string `json:"type"`
 }
 
+// Overlay maps source paths to in-memory contents. Compile checks the overlay
+// before reading a file from disk.
+type Overlay map[string][]byte
+
+// Artifact is one generated file.
+type Artifact struct {
+	Path string
+	Data []byte
+}
+
+type artifactGroup struct {
+	source    string
+	artifacts []Artifact
+}
+
 func Generate(root string, out io.Writer) error {
 	byDir := map[string][]string{}
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
@@ -70,6 +85,10 @@ func Generate(root string, out io.Writer) error {
 		}
 		dir := filepath.Dir(path)
 		byDir[dir] = append(byDir[dir], path)
+		legacy := filepath.Join(dir, strings.TrimSuffix(filepath.Base(path), ".gth")+"_app_gothic.go")
+		if _, err := os.Stat(legacy); err == nil {
+			_ = os.Remove(legacy)
+		}
 		return nil
 	})
 	if err != nil {
@@ -84,11 +103,17 @@ func Generate(root string, out io.Writer) error {
 
 	res := result{}
 	for _, dir := range dirs {
-		written, sources, err := generateDir(dir, byDir[dir], out)
+		groups, sources, err := compileDir(dir, byDir[dir], nil)
 		if err != nil {
 			return err
 		}
-		res.written += written
+		for _, group := range groups {
+			written, err := writeArtifacts(out, group.source, group.artifacts)
+			if err != nil {
+				return err
+			}
+			res.written += written
+		}
 		res.sources += sources
 	}
 	switch {
@@ -102,6 +127,41 @@ func Generate(root string, out io.Writer) error {
 	return nil
 }
 
+// CompileDir compiles every .gth file in dir and returns the generated
+// artifacts without writing them. Overlay supplies in-memory contents for open
+// files keyed by path.
+func CompileDir(dir string, overlay Overlay) ([]Artifact, error) {
+	dir = filepath.Clean(dir)
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	var paths []string
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".gth") {
+			continue
+		}
+		path := filepath.Join(dir, entry.Name())
+		paths = append(paths, path)
+		seen[path] = true
+	}
+	for path := range overlay {
+		if filepath.Dir(path) == dir && strings.HasSuffix(path, ".gth") && !seen[path] {
+			paths = append(paths, path)
+		}
+	}
+	groups, _, err := compileDir(dir, paths, overlay)
+	if err != nil {
+		return nil, err
+	}
+	var artifacts []Artifact
+	for _, group := range groups {
+		artifacts = append(artifacts, group.artifacts...)
+	}
+	return artifacts, nil
+}
+
 type source struct {
 	path    string
 	dir     string
@@ -112,8 +172,17 @@ type source struct {
 	view    *viewparser.File
 }
 
-func loadSource(path string) (*source, error) {
-	src, err := os.ReadFile(path)
+func readSource(path string, overlay Overlay) ([]byte, error) {
+	if overlay != nil {
+		if src, ok := overlay[path]; ok {
+			return src, nil
+		}
+	}
+	return os.ReadFile(path)
+}
+
+func loadSource(path string, overlay Overlay) (*source, error) {
+	src, err := readSource(path, overlay)
 	if err != nil {
 		return nil, err
 	}
@@ -173,19 +242,19 @@ func hasAppView(f *viewparser.File) bool {
 	return false
 }
 
-func generateDir(dir string, paths []string, out io.Writer) (int, int, error) {
+func compileDir(dir string, paths []string, overlay Overlay) ([]artifactGroup, int, error) {
 	if cfg, ok, err := readLibraryConfig(dir); err != nil {
-		return 0, 0, err
+		return nil, 0, err
 	} else if ok {
-		return generateLibraryDir(dir, paths, cfg, out)
+		return generateLibraryDir(dir, paths, cfg, overlay)
 	}
 	sort.Strings(paths)
 	sources := make([]*source, 0, len(paths))
 	var apps []*source
 	for _, path := range paths {
-		s, err := loadSource(path)
+		s, err := loadSource(path, overlay)
 		if err != nil {
-			return 0, 0, err
+			return nil, 0, err
 		}
 		sources = append(sources, s)
 		if s.app != nil {
@@ -193,38 +262,37 @@ func generateDir(dir string, paths []string, out io.Writer) (int, int, error) {
 		}
 	}
 	if len(apps) > 1 {
-		return 0, 0, fmt.Errorf("%s: multiple app files found in one directory", dir)
+		return nil, 0, fmt.Errorf("%s: multiple app files found in one directory", dir)
 	}
 	if len(apps) == 0 {
-		return 0, 0, fmt.Errorf("%s: no app file found", dir)
+		return nil, 0, fmt.Errorf("%s: no app file found", dir)
 	}
 
 	appSource := apps[0]
 	registry := viewparser.ComponentSet{}
 	statefulViews, err := addAppComponents(registry, appSource)
 	if err != nil {
-		return 0, 0, wrapFile(appSource.path, err)
+		return nil, 0, wrapFile(appSource.path, err)
 	}
 
-	written := 0
 	for _, s := range sources {
 		if s == appSource {
 			continue
 		}
 		if s.appFile.Package != appSource.appFile.Package {
-			return 0, 0, fmt.Errorf("%s: package %q does not match app package %q", s.path, s.appFile.Package, appSource.appFile.Package)
+			return nil, 0, fmt.Errorf("%s: package %q does not match app package %q", s.path, s.appFile.Package, appSource.appFile.Package)
 		}
 		if err := packageOnly(s.appFile.GoSource); err != nil {
-			return 0, 0, fmt.Errorf("%s: component files may only contain a package clause and views: %w", s.path, err)
+			return nil, 0, fmt.Errorf("%s: component files may only contain a package clause and views: %w", s.path, err)
 		}
 		if err := addComponents(registry, s.view); err != nil {
-			return 0, 0, wrapFile(s.path, err)
+			return nil, 0, wrapFile(s.path, err)
 		}
 	}
 
 	external, externalPure, externalProps, err := loadExternalComponents(appSource, registry)
 	if err != nil {
-		return 0, 0, wrapFile(appSource.path, err)
+		return nil, 0, wrapFile(appSource.path, err)
 	}
 	for _, ext := range external {
 		registry[ext.Name] = &viewparser.Template{
@@ -237,12 +305,12 @@ func generateDir(dir string, paths []string, out io.Writer) (int, int, error) {
 	}
 	for name, t := range externalPure {
 		if _, exists := registry[name]; exists {
-			return 0, 0, fmt.Errorf("duplicate component %q", name)
+			return nil, 0, fmt.Errorf("duplicate component %q", name)
 		}
 		registry[name] = t
 	}
 	if err := validateRegistry(registry); err != nil {
-		return 0, 0, err
+		return nil, 0, err
 	}
 	propsTypes := propsTypesFromMessages(appSource.app.Messages)
 	for name, spec := range externalProps {
@@ -250,23 +318,22 @@ func generateDir(dir string, paths []string, out io.Writer) (int, int, error) {
 	}
 	expanded, err := viewparser.ExpandAppWithProps(appSource.view, registry, propsTypes)
 	if err != nil {
-		return 0, 0, wrapFile(appSource.path, err)
+		return nil, 0, wrapFile(appSource.path, err)
 	}
 	if err := validateApp(expanded); err != nil {
-		return 0, 0, wrapFile(appSource.path, err)
+		return nil, 0, wrapFile(appSource.path, err)
 	}
 	stateful, err := buildStateful(appSource, statefulViews, registry)
 	if err != nil {
-		return 0, 0, wrapFile(appSource.path, err)
+		return nil, 0, wrapFile(appSource.path, err)
 	}
 	stateful = append(stateful, external...)
 	propsTypeNames := usedPropsTypes(registry, stateful)
-	n, err := generateApp(appSource, expanded, stateful, propsTypeNames, out)
+	artifacts, err := generateApp(appSource, expanded, stateful, propsTypeNames)
 	if err != nil {
-		return 0, 0, err
+		return nil, 0, err
 	}
-	written += n
-	return written, len(sources), nil
+	return []artifactGroup{{source: appSource.path, artifacts: artifacts}}, len(sources), nil
 }
 
 func addAppComponents(registry viewparser.ComponentSet, s *source) ([]*viewparser.Template, error) {
@@ -606,7 +673,7 @@ func readLibraryConfig(dir string) (libraryConfig, bool, error) {
 	return cfg, true, nil
 }
 
-func generateLibraryDir(dir string, paths []string, cfg libraryConfig, out io.Writer) (int, int, error) {
+func generateLibraryDir(dir string, paths []string, cfg libraryConfig, overlay Overlay) ([]artifactGroup, int, error) {
 	sort.Strings(paths)
 	type libFile struct {
 		path    string
@@ -616,17 +683,17 @@ func generateLibraryDir(dir string, paths []string, cfg libraryConfig, out io.Wr
 	}
 	files := make([]libFile, 0, len(paths))
 	for _, path := range paths {
-		src, err := os.ReadFile(path)
+		src, err := readSource(path, overlay)
 		if err != nil {
-			return 0, 0, err
+			return nil, 0, err
 		}
 		appFile, err := viewparser.ParseApp(path, src)
 		if err != nil {
-			return 0, 0, err
+			return nil, 0, err
 		}
 		app, err := goapp.ParseComponents(path, appFile.GoSource)
 		if err != nil {
-			return 0, 0, err
+			return nil, 0, err
 		}
 		files = append(files, libFile{path: path, prelude: appFile.GoSource, views: appFile.View.Templates, app: app})
 	}
@@ -662,10 +729,10 @@ func generateLibraryDir(dir string, paths []string, cfg libraryConfig, out io.Wr
 			}
 			if app == nil {
 				if _, exists := pure[t.Name]; exists {
-					return 0, 0, fmt.Errorf("duplicate library component %q", t.Name)
+					return nil, 0, fmt.Errorf("duplicate library component %q", t.Name)
 				}
 				if len(t.Children) != 1 {
-					return 0, 0, fmt.Errorf("library component %s must have one root element", t.Name)
+					return nil, 0, fmt.Errorf("library component %s must have one root element", t.Name)
 				}
 				pure[t.Name] = t
 				continue
@@ -683,51 +750,51 @@ func generateLibraryDir(dir string, paths []string, cfg libraryConfig, out io.Wr
 	for _, sv := range statefulViews {
 		t := sv.t
 		if seenStateful[t.Name] {
-			return 0, 0, fmt.Errorf("duplicate library component %q", t.Name)
+			return nil, 0, fmt.Errorf("duplicate library component %q", t.Name)
 		}
 		seenStateful[t.Name] = true
 		if _, exists := pure[t.Name]; exists {
-			return 0, 0, fmt.Errorf("library component %q is both pure and stateful", t.Name)
+			return nil, 0, fmt.Errorf("library component %q is both pure and stateful", t.Name)
 		}
 		comp := sv.app.Components[t.ParamList[0].Type]
 		if comp.Init == nil || comp.Update == nil {
-			return 0, 0, fmt.Errorf("library component %s: model %s needs Init and Update", t.Name, t.ParamList[0].Type)
+			return nil, 0, fmt.Errorf("library component %s: model %s needs Init and Update", t.Name, t.ParamList[0].Type)
 		}
 		compApp := sv.app.ComponentApp(t.ParamList[0].Type)
 		modelJSON, err := zeroModelJSON(sv.app.Messages[t.ParamList[0].Type])
 		if err != nil {
-			return 0, 0, fmt.Errorf("library component %s: %w", t.Name, err)
+			return nil, 0, fmt.Errorf("library component %s: %w", t.Name, err)
 		}
 		propsType, props, acceptsChildren, err := statefulProps(t, sv.app.Messages)
 		if err != nil {
-			return 0, 0, err
+			return nil, 0, err
 		}
 		if err := validateComponentLoad(t, compApp, propsType); err != nil {
-			return 0, 0, err
+			return nil, 0, err
 		}
 		rendersChildren := viewparser.MarkChildContent(t)
 		if acceptsChildren && !rendersChildren {
-			return 0, 0, fmt.Errorf("library component %s declares gothic.Children; render { props.Children } in its view", t.Name)
+			return nil, 0, fmt.Errorf("library component %s declares gothic.Children; render { props.Children } in its view", t.Name)
 		}
 		if rendersChildren && !acceptsChildren {
-			return 0, 0, fmt.Errorf("library component %s renders props.Children but its props struct does not declare gothic.Children", t.Name)
+			return nil, 0, fmt.Errorf("library component %s renders props.Children but its props struct does not declare gothic.Children", t.Name)
 		}
 		t.AcceptsChildren = acceptsChildren
 		t.RendersChildren = rendersChildren
 		expanded, err := viewparser.ExpandTemplateWithProps(t, pure, propsTypes)
 		if err != nil {
-			return 0, 0, fmt.Errorf("library component %s: %w", t.Name, err)
+			return nil, 0, fmt.Errorf("library component %s: %w", t.Name, err)
 		}
 		if rendersChildren {
 			if err := viewparser.ValidateStaticChildContent(expanded.Children); err != nil {
-				return 0, 0, fmt.Errorf("library component %s: %w", t.Name, err)
+				return nil, 0, fmt.Errorf("library component %s: %w", t.Name, err)
 			}
 		}
 		if len(expanded.Children) != 1 {
-			return 0, 0, fmt.Errorf("library component %s must have one root element", t.Name)
+			return nil, 0, fmt.Errorf("library component %s must have one root element", t.Name)
 		}
 		if _, ok := expanded.Children[0].(*viewparser.Element); !ok {
-			return 0, 0, fmt.Errorf("library component %s root must be an element", t.Name)
+			return nil, 0, fmt.Errorf("library component %s root must be an element", t.Name)
 		}
 		name := t.Name
 		stateful = append(stateful, &generator.Stateful{
@@ -762,7 +829,7 @@ func generateLibraryDir(dir string, paths []string, cfg libraryConfig, out io.Wr
 		Stateful:   stateful,
 	})
 	if err != nil {
-		return 0, 0, err
+		return nil, 0, err
 	}
 	jsSrc, err := appjs.GenerateComponents(stateful, appjs.Options{
 		FileName:    filepath.Join(dir, "library.gth"),
@@ -771,7 +838,7 @@ func generateLibraryDir(dir string, paths []string, cfg libraryConfig, out io.Wr
 		PropsTypes:  usedPropsTypes(pure, stateful),
 	})
 	if err != nil {
-		return 0, 0, err
+		return nil, 0, err
 	}
 	manifest := libraryManifest{Package: cfg.Package, Alias: cfg.Alias, Module: cfg.ModuleURL}
 	for _, comp := range stateful {
@@ -786,18 +853,15 @@ func generateLibraryDir(dir string, paths []string, cfg libraryConfig, out io.Wr
 	}
 	manifestBytes, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {
-		return 0, 0, err
+		return nil, 0, err
 	}
 	manifestBytes = append(manifestBytes, '\n')
-	n, err := writeArtifacts(out, filepath.Join(dir, "library.gth"), []artifact{
-		{filepath.Join(dir, cfg.GoFile), goSrc},
-		{filepath.Join(dir, cfg.ModuleFile), jsSrc},
-		{filepath.Join(dir, cfg.Manifest), manifestBytes},
-	})
-	if err != nil {
-		return 0, 0, err
+	artifacts := []Artifact{
+		{Path: filepath.Join(dir, cfg.GoFile), Data: goSrc},
+		{Path: filepath.Join(dir, cfg.ModuleFile), Data: jsSrc},
+		{Path: filepath.Join(dir, cfg.Manifest), Data: manifestBytes},
 	}
-	return n, len(paths), nil
+	return []artifactGroup{{source: filepath.Join(dir, "library.gth"), artifacts: artifacts}}, len(paths), nil
 }
 
 func loadExternalComponents(s *source, appRegistry viewparser.ComponentSet) ([]*generator.Stateful, viewparser.ComponentSet, viewparser.PropsTypes, error) {
@@ -930,7 +994,7 @@ func componentDirectives(src []byte) []string {
 	return paths
 }
 
-func generateApp(s *source, expanded *viewparser.File, stateful []*generator.Stateful, propsTypes map[string]bool, out io.Writer) (int, error) {
+func generateApp(s *source, expanded *viewparser.File, stateful []*generator.Stateful, propsTypes map[string]bool) ([]Artifact, error) {
 	goSrc, err := generator.GenerateSingle(expanded, s.app, generator.Options{
 		FileName:   s.path,
 		ModuleBase: s.base,
@@ -938,7 +1002,7 @@ func generateApp(s *source, expanded *viewparser.File, stateful []*generator.Sta
 		Stateful:   stateful,
 	})
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	jsSrc, err := appjs.Generate(expanded, s.app, appjs.Options{
 		FileName:            s.path,
@@ -948,11 +1012,11 @@ func generateApp(s *source, expanded *viewparser.File, stateful []*generator.Sta
 		PropsTypes:          propsTypes,
 	})
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	artifacts := []artifact{
-		{filepath.Join(s.dir, s.base+"_gothic.go"), goSrc},
-		{filepath.Join(s.dir, s.base+"_gothic.js"), jsSrc},
+	artifacts := []Artifact{
+		{Path: filepath.Join(s.dir, s.base+"_gothic.go"), Data: goSrc},
+		{Path: filepath.Join(s.dir, s.base+"_gothic.js"), Data: jsSrc},
 	}
 	localStateful := make([]*generator.Stateful, 0, len(stateful))
 	for _, comp := range stateful {
@@ -974,15 +1038,11 @@ func generateApp(s *source, expanded *viewparser.File, stateful []*generator.Sta
 			PropsTypes:     propsTypes,
 		})
 		if err != nil {
-			return 0, err
+			return nil, err
 		}
-		artifacts = append(artifacts, artifact{filepath.Join(s.dir, generator.ComponentsModuleFileName(s.base)), compSrc})
+		artifacts = append(artifacts, Artifact{Path: filepath.Join(s.dir, generator.ComponentsModuleFileName(s.base)), Data: compSrc})
 	}
-	legacy := filepath.Join(s.dir, s.base+"_app_gothic.go")
-	if _, err := os.Stat(legacy); err == nil {
-		_ = os.Remove(legacy)
-	}
-	return writeArtifacts(out, s.path, artifacts)
+	return artifacts, nil
 }
 
 func packageOnly(src []byte) error {
@@ -997,24 +1057,19 @@ func packageOnly(src []byte) error {
 	return nil
 }
 
-type artifact struct {
-	name string
-	data []byte
-}
-
-func writeArtifacts(out io.Writer, source string, artifacts []artifact) (int, error) {
+func writeArtifacts(out io.Writer, source string, artifacts []Artifact) (int, error) {
 	fmt.Fprintf(out, "gothic: %s\n", source)
 	written := 0
 	for _, a := range artifacts {
-		changed, err := writeIfChanged(a.name, a.data)
+		changed, err := writeIfChanged(a.Path, a.Data)
 		if err != nil {
 			return written, err
 		}
 		if changed {
 			written++
-			fmt.Fprintf(out, "  -> %s\n", a.name)
+			fmt.Fprintf(out, "  -> %s\n", a.Path)
 		} else {
-			fmt.Fprintf(out, "  = %s (unchanged)\n", a.name)
+			fmt.Fprintf(out, "  = %s (unchanged)\n", a.Path)
 		}
 	}
 	return written, nil
