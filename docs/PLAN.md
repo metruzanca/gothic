@@ -316,7 +316,7 @@ Not supported yet:
 - wildcard or optional route segments and reverse URL building,
 - a no-JS fallback for MVU apps,
 - `gothic:json` manifests and content hashing,
-- formatter, LSP, and source maps,
+- formatter and source maps,
 
 ## Next steps
 
@@ -326,7 +326,7 @@ These will be planned in detail after the proof of concept is evaluated:
 2. Typed procedure argument validation and a no-JS fallback for MVU apps.
 3. `go/packages` for type information and stronger validation.
 4. Manifest, content hashing, and production serving.
-5. Formatter, LSP, and source maps.
+5. Formatter and source maps.
 6. Selective vendoring of templ's HTML and whitespace handling with tests.
 
 ## Risks

@@ -149,7 +149,10 @@ rendering, hydration, the update loop, typed procedures, pure and stateful
 components, conditionals, keyed lists, routing, an installable UI kit, and
 server-rendered documents with OpenGraph metadata. Browser interop ships as the
 separate `browser` module, long-list windowing as the separate `virtual` module,
-and sessions and auth as the separate `session` and `auth` modules. The
+and sessions and auth as the separate `session` and `auth` modules. Editor
+support ships as `gothic lsp` plus the
+[tree-sitter grammar](https://github.com/metruzanca/tree-sitter-gothic) and the
+[Zed extension](https://github.com/metruzanca/zed-gothic). The
 [guide](docs/guide/01-quickstart.md) covers the whole loop, and
 [SYNTAX.md](docs/SYNTAX.md) is the full reference.
 
@@ -175,6 +178,7 @@ Reference:
 
 - [Modules](docs/MODULES.md)
 - [Syntax](docs/SYNTAX.md)
+- [Editor support](docs/EDITORS.md)
 - [Known limitations](docs/KNOWN_LIMITATIONS.md)
 - [Roadmap](docs/PLAN.md)
 - [Pitch](docs/PITCH.md)

@@ -188,7 +188,7 @@ Nested modules have their own tests:
 - message serialization is JSON,
 - no `go/packages` type information yet,
 - no source maps or JavaScript minification,
-- no formatter or LSP,
+- no formatter, and the LSP is syntax-based,
 - client Go subset is smaller than server Go.
 
 These are implementation limits, not design promises. The compiler is the place

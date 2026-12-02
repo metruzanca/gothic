@@ -819,7 +819,7 @@ Not supported yet:
 - wildcard or optional route segments and reverse URL building,
 - message serialization beyond JSON,
 - `go/packages` type information,
-- formatter, LSP, and source maps.
+- formatter and source maps.
 
 Page-scoped state, procedure namespaces, keep-alive, and external `Load` limits
 are collected in [Known limitations](KNOWN_LIMITATIONS.md).

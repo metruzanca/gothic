@@ -150,7 +150,7 @@ gothic grows its own bootstrap compiler and may vendor small, attributed pieces 
 1. Wildcard or optional route segments and reverse URL building.
 2. Typed procedure argument validation and the no-JS form fallback.
 3. `go/packages` type information for stronger compiler checks.
-4. Manifest, content hashing, formatter, LSP, and source maps.
+4. Manifest, content hashing, formatter, and source maps.
 
 ## Why this can work
 
