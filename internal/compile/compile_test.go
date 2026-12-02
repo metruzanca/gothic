@@ -1,4 +1,4 @@
-package main
+package compile
 
 import (
 	"bytes"
@@ -28,7 +28,7 @@ view App(model Model) {
 	}
 
 	var out bytes.Buffer
-	if err := generate(dir, &out); err != nil {
+	if err := Generate(dir, &out); err != nil {
 		t.Fatal(err)
 	}
 	got := out.String()
@@ -44,7 +44,7 @@ view App(model Model) {
 	}
 
 	out.Reset()
-	if err := generate(dir, &out); err != nil {
+	if err := Generate(dir, &out); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "1 source file(s) up to date") {
@@ -76,7 +76,7 @@ view Card(props CardProps) {
 `)
 
 	var out bytes.Buffer
-	if err := generate(dir, &out); err != nil {
+	if err := Generate(dir, &out); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "card_gothic.go")); !os.IsNotExist(err) {
@@ -108,7 +108,7 @@ view Card(props CardProps) {
 	}
 
 	out.Reset()
-	if err := generate(dir, &out); err != nil {
+	if err := Generate(dir, &out); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "2 source file(s) up to date") {
@@ -135,7 +135,7 @@ view App(model Model) { <div><Card /></div> }
 view Card() { <p>two</p> }
 `)
 	var out bytes.Buffer
-	err := generate(dir, &out)
+	err := Generate(dir, &out)
 	if err == nil || !strings.Contains(err.Error(), "duplicate component") {
 		t.Fatalf("error = %v", err)
 	}
@@ -154,7 +154,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 view App(model Model) { <div><Missing /></div> }
 `)
 	var out bytes.Buffer
-	err := generate(dir, &out)
+	err := Generate(dir, &out)
 	if err == nil || !strings.Contains(err.Error(), "unknown component") {
 		t.Fatalf("error = %v", err)
 	}
@@ -179,7 +179,7 @@ var X = 1
 view Card() { <p>card</p> }
 `)
 	var out bytes.Buffer
-	err := generate(dir, &out)
+	err := Generate(dir, &out)
 	if err == nil || !strings.Contains(err.Error(), "component files may only contain") {
 		t.Fatalf("error = %v", err)
 	}
@@ -194,7 +194,7 @@ func writeFile(t *testing.T, dir, name, src string) {
 
 func TestGenerateReportsNoSources(t *testing.T) {
 	var out bytes.Buffer
-	if err := generate(t.TempDir(), &out); err != nil {
+	if err := Generate(t.TempDir(), &out); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "no .gth files found") {
@@ -240,7 +240,7 @@ view App(model Model) {
 }
 `)
 	var out bytes.Buffer
-	if err := generate(dir, &out); err != nil {
+	if err := Generate(dir, &out); err != nil {
 		t.Fatal(err)
 	}
 	goSrc, err := os.ReadFile(filepath.Join(dir, "app_gothic.go"))
@@ -307,7 +307,7 @@ view App(model Model) {
 	</div>
 }
 `)
-	err := generate(dir, &bytes.Buffer{})
+	err := Generate(dir, &bytes.Buffer{})
 	if err == nil {
 		t.Fatal("expected an error")
 	}
@@ -332,7 +332,7 @@ view App() {
 	<div></div>
 }
 `)
-	err := generate(dir, &bytes.Buffer{})
+	err := Generate(dir, &bytes.Buffer{})
 	if err == nil {
 		t.Fatal("expected an error")
 	}
@@ -391,7 +391,7 @@ view App(model Model) {
 }
 `)
 	var out bytes.Buffer
-	if err := generate(dir, &out); err != nil {
+	if err := Generate(dir, &out); err != nil {
 		t.Fatal(err)
 	}
 	goSrc, err := os.ReadFile(filepath.Join(dir, "app_gothic.go"))
