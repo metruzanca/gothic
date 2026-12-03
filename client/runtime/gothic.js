@@ -413,6 +413,101 @@ export function readState(id) {
   }
 }
 
+const devPrefix = "gothic:dev:";
+const devPendingKey = devPrefix + "pending";
+const devPendingTTL = 15000;
+
+function devActive() {
+  return typeof window !== "undefined" && !!window.__gothicDev;
+}
+
+function devPending() {
+  if (!devActive()) return false;
+  try {
+    const at = Number(sessionStorage.getItem(devPendingKey) || 0);
+    return at > 0 && Date.now() - at < devPendingTTL;
+  } catch (_) {
+    return false;
+  }
+}
+
+function devRead(key) {
+  try {
+    return sessionStorage.getItem(devPrefix + key);
+  } catch (_) {
+    return null;
+  }
+}
+
+function devWrite(key, value) {
+  try {
+    sessionStorage.setItem(devPrefix + key, value);
+  } catch (_) {}
+}
+
+function devComponentKey(root) {
+  if (!root || !root.getAttribute) return "";
+  const type = root.getAttribute("data-gothic-component") || "";
+  const id = root.getAttribute("data-gothic-component-id") || "";
+  if (!type || !id) return "";
+  return "component:" + type + ":" + id;
+}
+
+// mergeDevState restores saved values over the fresh server model. Keys that
+// only exist on the server survive, so a new model field gets its zero value.
+export function mergeDevState(current, saved) {
+  if (saved == null) return current;
+  if (Array.isArray(current) && Array.isArray(saved)) {
+    return saved.map((item, i) => mergeDevState(current[i], item));
+  }
+  if (current && saved && typeof current === "object" && typeof saved === "object") {
+    const out = { ...current };
+    for (const key of Object.keys(saved)) out[key] = mergeDevState(current[key], saved[key]);
+    return out;
+  }
+  return saved;
+}
+
+export function readDevState(id) {
+  if (!devPending()) return null;
+  const raw = devRead("model:" + id);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch (_) {
+    return null;
+  }
+}
+
+export function writeDevState(id, model) {
+  if (!devActive()) return;
+  try {
+    devWrite("model:" + id, JSON.stringify(model));
+  } catch (_) {}
+}
+
+export function readDevComponentState(root) {
+  if (!devPending()) return null;
+  const key = devComponentKey(root);
+  if (!key) return null;
+  const raw = devRead(key);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch (_) {
+    return null;
+  }
+}
+
+export function writeDevComponentState(root, model) {
+  if (!devActive()) return;
+  const key = devComponentKey(root);
+  if (!key) return;
+  try {
+    devWrite(key, JSON.stringify(model));
+  } catch (_) {}
+}
+
 export function attr(root, marker, value, skipComponents = true) {
   const key = `data-gothic-attr-${marker}`;
   const selector = `[${key}]`;

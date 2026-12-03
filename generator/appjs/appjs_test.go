@@ -135,7 +135,7 @@ func TestGenerate(t *testing.T) {
 	}
 	src := string(out)
 	for _, want := range []string{
-		`import { attr, classToggle, entries, focus, ifBlock, len, list, on, px, readState, scroll, rpc, routeParams, text, virtualRowsWindow, virtualVariableWindow, virtualWindow } from "/_gothic/runtime.js";`,
+		`import { attr, classToggle, entries, focus, ifBlock, len, list, on, px, readState, scroll, rpc, routeParams, text, virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState } from "/_gothic/runtime.js";`,
 		`const Ping = (...args) => rpc("Ping", ...args);`,
 		`on(root, "0", "click", (event) => dispatch({tag: "PingClicked"}));`,
 		`const renderList0 = list(root, "0", (m, __i0) => {`,
@@ -2156,7 +2156,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 	src := string(out)
 	for _, want := range []string{
 		`"height:" + px(model.Top)`,
-		`import { attr, classToggle, entries, focus, ifBlock, len, list, on, px, readState, scroll, rpc, routeParams, text, virtualRowsWindow, virtualVariableWindow, virtualWindow }`,
+		`import { attr, classToggle, entries, focus, ifBlock, len, list, on, px, readState, scroll, rpc, routeParams, text, virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState }`,
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("generated JS missing %q\n\n%s", want, src)
@@ -2231,7 +2231,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 	for _, want := range []string{
 		`const win = virtualWindow(m.Top, 36, 432, 5000);`,
 		`m.Top = win.Top;`,
-		`virtualWindow } from "/_gothic/runtime.js"`,
+		`virtualWindow, mergeDevState, readDevState, writeDevState } from "/_gothic/runtime.js"`,
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("generated JS missing %q\n\n%s", want, src)
@@ -2401,7 +2401,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 	src := string(out)
 	for _, want := range []string{
 		`const win = virtualVariableWindow(m.Heights, 40, m.Top, 432, 5000);`,
-		`virtualVariableWindow, virtualWindow } from "/_gothic/runtime.js"`,
+		`virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState } from "/_gothic/runtime.js"`,
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("generated JS missing %q\n\n%s", want, src)
@@ -2446,7 +2446,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 	src := string(out)
 	for _, want := range []string{
 		`const win = virtualRowsWindow(m.Heights, 0, 40, m.Top, 432, 5000);`,
-		`virtualRowsWindow, virtualVariableWindow, virtualWindow } from "/_gothic/runtime.js"`,
+		`virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState } from "/_gothic/runtime.js"`,
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("generated JS missing %q\n\n%s", want, src)
