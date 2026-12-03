@@ -143,7 +143,13 @@ func WriteDocument(w io.Writer, r *http.Request, doc Document, body Component) e
 			return err
 		}
 	}
-	_, err := io.WriteString(w, "\n</body>\n</html>\n")
+	var footer strings.Builder
+	footer.WriteString("\n")
+	if DevMode() {
+		writeDevScripts(&footer, r)
+	}
+	footer.WriteString("</body>\n</html>\n")
+	_, err := io.WriteString(w, footer.String())
 	return err
 }
 

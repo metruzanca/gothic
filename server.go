@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	devclient "github.com/metruzanca/gothic/client/dev"
 	runtimeclient "github.com/metruzanca/gothic/client/runtime"
 )
 
@@ -102,6 +103,9 @@ func NewServer(opts ...Option) *Server {
 
 func (s *Server) buildMiddleware() []func(http.Handler) http.Handler {
 	var chain []func(http.Handler) http.Handler
+	if DevMode() {
+		chain = append(chain, devNoStore)
+	}
 	if s.useDefaultMiddleware {
 		chain = append(chain, withRequestID)
 		if len(s.trustedProxies) > 0 {
@@ -252,6 +256,10 @@ func (s *Server) dispatchLocal(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case path == RuntimePath:
 		serveJS(w, runtimeclient.RuntimeJS)
+	case DevMode() && path == DevClientPath:
+		serveJS(w, devclient.DevJS)
+	case DevMode() && path == DevStatusPath:
+		serveDevStatus(w)
 	case strings.HasPrefix(path, ModulesPrefix):
 		data, ok := lookupModule(path)
 		if !ok {

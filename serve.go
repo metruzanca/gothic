@@ -45,6 +45,7 @@ func (s *Server) Serve(ln net.Listener) error {
 	s.setServer(srv)
 	defer s.clearServer(srv)
 	log.Printf("gothic: listening on %s", displayURL(ln.Addr().String()))
+	writeDevReady(ln.Addr().String())
 	return srv.Serve(ln)
 }
 
@@ -57,6 +58,7 @@ func (s *Server) ServeTLS(ln net.Listener, certFile, keyFile string) error {
 	s.setServer(srv)
 	defer s.clearServer(srv)
 	log.Printf("gothic: listening on %s", displayURL(ln.Addr().String()))
+	writeDevReady(ln.Addr().String())
 	return srv.ServeTLS(ln, certFile, keyFile)
 }
 
