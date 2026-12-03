@@ -132,6 +132,13 @@ func main() {
 The full example adds an in-memory store so messages survive reloads, plus
 tests: [examples/guestbook](examples/guestbook).
 
+## Development
+
+`gothic dev .` watches sources, regenerates, rebuilds, and soft-reloads the
+browser. The page keeps its model, form values, focus, scroll, and stateful
+component state. Generator and build errors appear in a browser overlay while
+the previous build keeps serving.
+
 ## UI kit
 
 The optional UI kit is a separately versioned Go module:

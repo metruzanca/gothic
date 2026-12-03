@@ -96,6 +96,31 @@ go run .
 Open <http://localhost:8080> and click the button. The count updates without a
 page reload.
 
+### Hot reload during development
+
+`gothic dev` runs the generate, build, and restart loop for you:
+
+```sh
+gothic dev .
+```
+
+It watches `.gth` and Go files, regenerates the artifacts, rebuilds the app, and
+reloads the browser when the new build is ready. The page keeps its model, form
+values, focus, scroll position, and stateful component state across the reload.
+
+The supervisor runs the app as a child process with `GOTHIC_DEV=1`. The page
+polls `/_gothic/dev/status`, shows generator and build errors in an overlay, and
+reloads when the build id changes. The dev client and dev routes are not served
+unless `GOTHIC_DEV=1`.
+
+The app keeps its own listen address, so `PORT` and `:8080` work as usual. Use
+`-watch ../ui` to watch extra directories, such as a component library.
+
+> **Note**: `gothic dev` performs a full page reload with state rehydration, not
+> an in-place module patch. `Init` runs again and in-flight commands are lost.
+> Ephemeral browser state that is not in the model or a form element is also
+> lost.
+
 ### Health checks
 
 Health checks are opt-in. Add them when you deploy:
