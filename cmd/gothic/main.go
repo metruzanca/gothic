@@ -24,6 +24,10 @@ func main() {
 		if err := compile.Generate(root, os.Stdout); err != nil {
 			fail(err)
 		}
+	case "dev":
+		if err := runDev(context.Background(), os.Args[2:]); err != nil {
+			fail(err)
+		}
 	case "lsp":
 		if err := lsp.Run(context.Background(), os.Stdin, os.Stdout); err != nil {
 			fail(err)
@@ -34,7 +38,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: gothic <generate [path]|lsp>")
+	fmt.Fprintln(os.Stderr, "usage: gothic <generate [path]|dev [path]|lsp>")
 	os.Exit(2)
 }
 
