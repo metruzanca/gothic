@@ -99,6 +99,24 @@ func TestScanSkipsGeneratedAndDatabases(t *testing.T) {
 	}
 }
 
+func TestNoteChangesNeedsGenerate(t *testing.T) {
+	d := &dev{}
+	d.noteChanges([]string{"main.go"})
+	if d.needGenerate {
+		t.Fatal("Go-only change should not require generation")
+	}
+	d.noteChanges([]string{"app.gth"})
+	if !d.needGenerate {
+		t.Fatal("gth change should require generation")
+	}
+
+	d = &dev{}
+	d.noteChanges([]string{"ui/gothic.json"})
+	if !d.needGenerate {
+		t.Fatal("library config change should require generation")
+	}
+}
+
 func TestNewBuildIDUnique(t *testing.T) {
 	first := newBuildID()
 	time.Sleep(time.Microsecond)

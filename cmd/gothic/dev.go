@@ -174,7 +174,7 @@ func (d *dev) run(ctx context.Context) error {
 
 func (d *dev) noteChanges(paths []string) {
 	for _, path := range paths {
-		if strings.HasSuffix(path, ".gth") {
+		if strings.HasSuffix(path, ".gth") || filepath.Base(path) == "gothic.json" {
 			d.needGenerate = true
 			return
 		}
