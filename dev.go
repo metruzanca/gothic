@@ -59,8 +59,10 @@ func writeDevReady(addr string) {
 func writeDevScripts(b *strings.Builder, r *http.Request) {
 	fmt.Fprintf(b, "<script>window.__gothicDev=Object.assign(window.__gothicDev||{},{build:%q})</script>\n", os.Getenv("GOTHIC_DEV_BUILD"))
 	src := DevClientPath
-	if base := BasePath(r.Context()); base != "" {
-		src = strings.TrimSuffix(base, "/") + src
+	if r != nil {
+		if base := BasePath(r.Context()); base != "" {
+			src = strings.TrimSuffix(base, "/") + src
+		}
 	}
 	fmt.Fprintf(b, "<script type=\"module\" src=%q></script>\n", src)
 }
