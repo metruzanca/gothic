@@ -4,7 +4,7 @@ go 1.26.0
 
 require (
 	github.com/metruzanca/gothic v0.5.0
-	github.com/metruzanca/gothic/auth v0.1.0
+	github.com/metruzanca/gothic/auth v0.2.0
 	github.com/metruzanca/gothic/session v0.1.0
 	modernc.org/sqlite v1.61.0
 )
