@@ -186,3 +186,35 @@ button.secondary {
 	color: var(--muted);
 	border: 1px solid var(--line);
 }
+
+.provider-hint {
+	margin: 22px 0 10px;
+}
+
+.providers {
+	display: grid;
+	gap: 8px;
+}
+
+.provider,
+.button-link {
+	display: block;
+	padding: 10px 12px;
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	color: var(--fg);
+	text-align: center;
+	text-decoration: none;
+	font-weight: 600;
+}
+
+.provider:hover,
+.button-link:hover {
+	border-color: var(--accent);
+}
+
+.button-link {
+	width: auto;
+	margin: 0;
+	padding: 6px 10px;
+}

@@ -14,6 +14,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -21,6 +22,7 @@ import (
 	"github.com/metruzanca/gothic"
 	"github.com/metruzanca/gothic/auth"
 	"github.com/metruzanca/gothic/auth/gsession"
+	"github.com/metruzanca/gothic/auth/oauth"
 	"github.com/metruzanca/gothic/session"
 	_ "modernc.org/sqlite"
 )
@@ -35,7 +37,9 @@ const (
 var styleCSS []byte
 
 type app struct {
-	auth *auth.Auth
+	auth  *auth.Auth
+	oauth *oauth.Manager
+	store *auth.SQLiteStore
 }
 
 func main() {
@@ -92,18 +96,24 @@ func newServer(db *sql.DB) (*gothic.Server, error) {
 	}
 
 	sessions := session.NewManager(sessionStore, session.WithSecret(secret))
+	source := gsession.New(sessions)
 	authn := auth.New(
 		auth.WithAccounts(store),
 		auth.WithPasswords(store),
+		auth.WithIdentities(store),
 		auth.WithAPIKeys(store),
-		auth.WithSessions(gsession.New(sessions)),
+		auth.WithSessions(source),
 		auth.WithAfterLoginPath("/"),
 		auth.WithAfterLogoutPath("/login"),
 	)
 	if err := seed(authn, store); err != nil {
 		return nil, err
 	}
-	a := &app{auth: authn}
+	oauthn, err := newOAuth(context.Background(), authn, source)
+	if err != nil {
+		return nil, err
+	}
+	a := &app{auth: authn, oauth: oauthn, store: store}
 
 	s := gothic.NewServer(
 		gothic.WithCSRF(
@@ -120,10 +130,15 @@ func newServer(db *sql.DB) (*gothic.Server, error) {
 	s.Get("/register", a.registerPage)
 	s.Post("/register", authn.RegisterHandler)
 	s.Post("/logout", authn.LogoutHandler)
+	for _, name := range oauthn.Providers() {
+		s.Get("/auth/"+name, oauthn.Begin(name))
+		s.Get("/auth/"+name+"/callback", oauthn.Callback(name))
+	}
 
 	protected := s.Router().With(authn.RequireSession)
 	protected.Post("/keys", a.createKey)
 	protected.Post("/keys/revoke", a.revokeKey)
+	protected.Post("/identities/unlink", a.unlinkIdentity)
 	s.Router().With(authn.RequireSessionRedirect("/login")).Get("/", a.home)
 
 	api := s.Router().With(authn.RequireAPIKey, authn.RequireScope(apiScope))
@@ -147,6 +162,46 @@ func seed(authn *auth.Auth, store *auth.SQLiteStore) error {
 	return nil
 }
 
+func newOAuth(ctx context.Context, authn *auth.Auth, sessions auth.SessionSource) (*oauth.Manager, error) {
+	base := strings.TrimRight(os.Getenv("OAUTH_BASE_URL"), "/")
+	if base == "" {
+		base = "http://localhost:8080"
+	}
+	providers := make([]*oauth.Provider, 0, 3)
+	if id, secret := os.Getenv("GITHUB_CLIENT_ID"), os.Getenv("GITHUB_CLIENT_SECRET"); id != "" && secret != "" {
+		providers = append(providers, oauth.GitHub(oauth.Config{
+			ClientID:     id,
+			ClientSecret: secret,
+			RedirectURL:  base + "/auth/github/callback",
+		}))
+	}
+	if id, secret := os.Getenv("DISCORD_CLIENT_ID"), os.Getenv("DISCORD_CLIENT_SECRET"); id != "" && secret != "" {
+		providers = append(providers, oauth.Discord(oauth.Config{
+			ClientID:     id,
+			ClientSecret: secret,
+			RedirectURL:  base + "/auth/discord/callback",
+		}))
+	}
+	if id, secret := os.Getenv("GOOGLE_CLIENT_ID"), os.Getenv("GOOGLE_CLIENT_SECRET"); id != "" && secret != "" {
+		google, err := oauth.Google(ctx, oauth.Config{
+			ClientID:     id,
+			ClientSecret: secret,
+			RedirectURL:  base + "/auth/google/callback",
+		})
+		if err != nil {
+			return nil, err
+		}
+		providers = append(providers, google)
+	}
+	return oauth.New(authn,
+		oauth.WithSessions(sessions),
+		oauth.WithProviders(providers...),
+		oauth.WithAfterLogin("/"),
+		oauth.WithAfterLink("/"),
+		oauth.WithLoginPath("/login"),
+	), nil
+}
+
 func (a *app) loginPage(w http.ResponseWriter, r *http.Request) {
 	if _, ok := a.auth.CurrentAccount(r); ok {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
@@ -162,6 +217,7 @@ func (a *app) loginPage(w http.ResponseWriter, r *http.Request) {
 	body.WriteString(`"><label>Email<input type="email" name="email" autocomplete="username"></label>`)
 	body.WriteString(`<label>Password<input type="password" name="password" autocomplete="current-password"></label>`)
 	body.WriteString(`<button type="submit">Sign in</button></form>`)
+	writeLoginProviders(&body, a.oauth, r.URL.Query().Get("next"))
 	body.WriteString(`<p class="hint">No account? <a href="/register">Create one</a>. Demo: ` + demoEmail + ` / ` + demoPassword + `</p></main>`)
 	writePage(w, r, http.StatusOK, "Sign in", body.String())
 }
@@ -180,6 +236,7 @@ func (a *app) registerPage(w http.ResponseWriter, r *http.Request) {
 	body.WriteString(`<label>Email<input type="email" name="email" autocomplete="username"></label>`)
 	body.WriteString(`<label>Password<input type="password" name="password" autocomplete="new-password"></label>`)
 	body.WriteString(`<button type="submit">Create account</button></form>`)
+	writeLoginProviders(&body, a.oauth, "/")
 	body.WriteString(`<p class="hint">Already registered? <a href="/login">Sign in</a>.</p></main>`)
 	writePage(w, r, http.StatusOK, "Create account", body.String())
 }
@@ -202,12 +259,20 @@ func (a *app) home(w http.ResponseWriter, r *http.Request) {
 	body.WriteString(`</h1><p class="muted">`)
 	body.WriteString(html.EscapeString(account.Email))
 	body.WriteString(`</p>`)
+	writeError(&body, r.URL.Query().Get("error"))
 
 	if raw := popNewKey(r); raw != "" {
 		body.WriteString(`<p class="success">New API key, shown once:</p><code class="secret">`)
 		body.WriteString(html.EscapeString(raw))
 		body.WriteString(`</code><p class="hint">Send it as <code>Authorization: Bearer &lt;key&gt;</code> to <code>/api/account</code>.</p>`)
 	}
+
+	identities, err := a.auth.Identities(r.Context(), account.ID)
+	if err != nil {
+		gothic.WriteError(w, r, gothic.Internal("internal server error", err))
+		return
+	}
+	writeIdentitySection(&body, r, a.oauth, identities)
 
 	body.WriteString(`<h2>API keys</h2>`)
 	if len(keys) == 0 {
@@ -284,6 +349,35 @@ func (a *app) revokeKey(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
+func (a *app) unlinkIdentity(w http.ResponseWriter, r *http.Request) {
+	account, ok := a.auth.CurrentAccount(r)
+	if !ok {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		gothic.WriteError(w, r, gothic.BadRequest("invalid form data"))
+		return
+	}
+	ctx := r.Context()
+	identities, err := a.auth.Identities(ctx, account.ID)
+	if err != nil {
+		gothic.WriteError(w, r, gothic.Internal("cannot list identities", err))
+		return
+	}
+	if len(identities) <= 1 {
+		if _, err := a.store.PasswordHash(ctx, account.ID); err != nil {
+			http.Redirect(w, r, "/?error=last_login", http.StatusSeeOther)
+			return
+		}
+	}
+	if err := a.auth.UnlinkIdentity(ctx, account.ID, r.PostForm.Get("provider"), r.PostForm.Get("subject")); err != nil && !errors.Is(err, auth.ErrNotFound) {
+		gothic.WriteError(w, r, gothic.Internal("cannot unlink identity", err))
+		return
+	}
+	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
 func (a *app) apiAccount(w http.ResponseWriter, r *http.Request) {
 	principal, ok := a.auth.CurrentPrincipal(r)
 	if !ok {
@@ -325,6 +419,77 @@ func popNewKey(r *http.Request) string {
 	return raw
 }
 
+func writeLoginProviders(body *strings.Builder, manager *oauth.Manager, next string) {
+	names := manager.Providers()
+	if len(names) == 0 {
+		return
+	}
+	body.WriteString(`<p class="muted provider-hint">Or continue with</p><div class="providers">`)
+	for _, name := range names {
+		body.WriteString(`<a class="provider" href="/auth/`)
+		body.WriteString(url.PathEscape(name))
+		body.WriteString(`?next=`)
+		body.WriteString(url.QueryEscape(next))
+		body.WriteString(`">`)
+		body.WriteString(html.EscapeString(providerLabel(name)))
+		body.WriteString(`</a>`)
+	}
+	body.WriteString(`</div>`)
+}
+
+func writeIdentitySection(body *strings.Builder, r *http.Request, manager *oauth.Manager, identities []auth.Identity) {
+	names := manager.Providers()
+	if len(names) == 0 && len(identities) == 0 {
+		return
+	}
+	linked := make(map[string]bool, len(identities))
+	body.WriteString(`<h2>Sign-in methods</h2><div class="keys">`)
+	for _, identity := range identities {
+		linked[identity.Provider] = true
+		body.WriteString(`<div class="key"><div><strong>`)
+		body.WriteString(html.EscapeString(providerLabel(identity.Provider)))
+		body.WriteString(`</strong><br><span class="muted">`)
+		label := identity.Email
+		if label == "" {
+			label = identity.Subject
+		}
+		body.WriteString(html.EscapeString(label))
+		body.WriteString(`</span></div><form method="post" action="/identities/unlink">`)
+		writeCSRF(body, r)
+		body.WriteString(`<input type="hidden" name="provider" value="`)
+		body.WriteString(html.EscapeString(identity.Provider))
+		body.WriteString(`"><input type="hidden" name="subject" value="`)
+		body.WriteString(html.EscapeString(identity.Subject))
+		body.WriteString(`"><button class="danger" type="submit">Unlink</button></form></div>`)
+	}
+	for _, name := range names {
+		if linked[name] {
+			continue
+		}
+		body.WriteString(`<div class="key"><div><strong>`)
+		body.WriteString(html.EscapeString(providerLabel(name)))
+		body.WriteString(`</strong><br><span class="muted">Not connected</span></div><a class="button-link" href="/auth/`)
+		body.WriteString(url.PathEscape(name))
+		body.WriteString(`?link=1&next=/">Connect</a></div>`)
+	}
+	body.WriteString(`</div>`)
+}
+
+func providerLabel(name string) string {
+	switch name {
+	case "google":
+		return "Google"
+	case "github":
+		return "GitHub"
+	case "discord":
+		return "Discord"
+	case "":
+		return ""
+	default:
+		return strings.ToUpper(name[:1]) + name[1:]
+	}
+}
+
 func writeError(body *strings.Builder, code string) {
 	message := authErrorMessage(code)
 	if message == "" {
@@ -349,6 +514,18 @@ func authErrorMessage(code string) string {
 		return "The form could not be read."
 	case "rate_limited":
 		return "Too many attempts. Wait a minute and try again."
+	case "account_exists":
+		return "An account with that email already exists. Sign in with your password, then connect the provider from your account page."
+	case "identity_taken":
+		return "That provider is already connected to another account."
+	case "last_login":
+		return "Connect another sign-in method before disconnecting this one."
+	case "oauth_access_denied":
+		return "Sign in was cancelled."
+	case "oauth_state_missing", "oauth_state_invalid", "oauth_state_mismatch":
+		return "The sign-in request expired. Try again."
+	case "oauth_exchange_failed", "oauth_profile_failed", "oauth_login_failed", "oauth_link_failed", "oauth_session_changed":
+		return "The provider could not complete sign in. Try again."
 	default:
 		return ""
 	}
