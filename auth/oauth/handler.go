@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
@@ -97,6 +98,10 @@ func (m *Manager) Callback(name string) http.HandlerFunc {
 		record, err := decodeState(raw)
 		if err != nil || record.Provider != provider.Name {
 			m.fail(w, r, "oauth_state_invalid")
+			return
+		}
+		if time.Since(record.CreatedAt) > stateTTL {
+			m.fail(w, r, "oauth_state_expired")
 			return
 		}
 		if !equalState(record.State, r.URL.Query().Get("state")) {

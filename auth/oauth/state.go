@@ -13,6 +13,8 @@ import (
 
 const stateKey = "gothic_oauth"
 
+const stateTTL = 10 * time.Minute
+
 type stateRecord struct {
 	Provider  string    `json:"provider"`
 	State     string    `json:"state"`

@@ -70,7 +70,8 @@ provider from the account page.
 
 Flow errors redirect to the configured login path with `?error=`:
 
-- `oauth_state_missing`, `oauth_state_invalid`, `oauth_state_mismatch`
+- `oauth_state_missing`, `oauth_state_invalid`, `oauth_state_mismatch`,
+  `oauth_state_expired`
 - `oauth_access_denied`, `oauth_<provider_error>`
 - `oauth_code_missing`, `oauth_exchange_failed`
 - `oauth_id_token_missing`, `oauth_id_token_invalid`, `oauth_nonce_mismatch`

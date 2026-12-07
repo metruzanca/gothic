@@ -522,7 +522,7 @@ func authErrorMessage(code string) string {
 		return "Connect another sign-in method before disconnecting this one."
 	case "oauth_access_denied":
 		return "Sign in was cancelled."
-	case "oauth_state_missing", "oauth_state_invalid", "oauth_state_mismatch":
+	case "oauth_state_missing", "oauth_state_invalid", "oauth_state_mismatch", "oauth_state_expired":
 		return "The sign-in request expired. Try again."
 	case "oauth_exchange_failed", "oauth_profile_failed", "oauth_login_failed", "oauth_link_failed", "oauth_session_changed":
 		return "The provider could not complete sign in. Try again."
