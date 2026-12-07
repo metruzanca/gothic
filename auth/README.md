@@ -1,8 +1,9 @@
 # gothic/auth
 
-Users, argon2id password hashes, session-backed login, and middleware for
-gothic. This is an optional module. It depends on core gothic and
-`github.com/metruzanca/gothic/session`.
+Optional authentication for gothic: accounts, argon2id passwords, server
+sessions, and scoped API keys. The module owns no database and ships no UI. It
+depends on core gothic for HTTP errors and on `gothic/session` through the
+`gsession` adapter.
 
 ```sh
 go get github.com/metruzanca/gothic/auth
@@ -11,79 +12,151 @@ go get github.com/metruzanca/gothic/auth
 ## Use
 
 ```go
-import (
-	"github.com/metruzanca/gothic/auth"
-	"github.com/metruzanca/gothic/session"
+store, err := auth.NewSQLiteStore(db) // creates the gothic_* tables
+sessions := session.NewManager(
+	session.NewSQLStore(db),
+	session.WithSecret(secret),
+	session.WithSecure(true),
+)
+authn := auth.New(
+	auth.WithAccounts(store),
+	auth.WithPasswords(store),
+	auth.WithAPIKeys(store),
+	auth.WithSessions(gsession.New(sessions)),
 )
 
-store, err := auth.NewSQLStore(db)
-sessions := session.NewManager(session.NewSQLStore(db), session.WithSecret(secret))
-manager := auth.NewManager(sessions, store)
-
+s := gothic.NewServer(gothic.WithCSRF(
+	gothic.WithCSRFSecret(secret),
+	gothic.WithCSRFExempt("/api/"),
+))
 s.Use(sessions.Middleware)
-s.Use(manager.Middleware)
+s.Use(authn.LoadSession)
 ```
 
+The app mounts the routes:
+
 ```go
-user, err := manager.CreateUser(ctx, "ada@example.com", "Ada", password)
-user, err = manager.Login(r, "ada@example.com", password)
-err = manager.Logout(r)
-user, ok := manager.CurrentUser(r)
+s.Post("/register", authn.RegisterHandler)
+s.Post("/login", authn.LoginHandler)
+s.Post("/logout", authn.LogoutHandler)
+
+s.Router().With(authn.RequireSessionRedirect("/login")).Get("/", home)
+s.Router().With(authn.RequireAPIKey, authn.RequireScope("account:read")).
+	Get("/api/account", apiAccount)
 ```
 
-`Login` regenerates the session after a successful sign-in. Bad credentials
-return `auth.ErrInvalidCredentials`, and unknown emails run the same password
-check so response time does not reveal whether an account exists.
+The handlers expect a form with `email`, `password`, `name`, and `next`, plus
+the `csrf_token` hidden field. They redirect on success and on validation
+errors (`?error=weak_password`, `?error=email_taken`, and so on). GET pages are
+yours; the package ships no HTML.
 
-## Protecting routes
+## Accounts and credentials
+
+- **Account**: a local user with an optional unique email.
+- **Credential**: a secret that authenticates an account, such as a password or
+  an API key.
+- **Identity**: a link to an external provider, planned for the OAuth release.
 
 ```go
-s.Handle("/private", manager.RequireUser(private))
-s.Handle("/account", manager.RequireUserRedirect("/login")(account))
+account, err := authn.Register(ctx, "ada@example.com", "Ada", "correct horse")
+account, err = authn.Login(r, "ada@example.com", "correct horse")
+err = authn.Logout(r)
+account, ok := authn.CurrentAccount(r)
 ```
 
-`RequireUser` returns 401. `RequireUserRedirect` sends browsers to the login page
-with a `next` query parameter.
+`Register` hashes with argon2id and stores the account and password in one
+operation. `Login` applies the throttle, regenerates the session, and stores
+the account ID. Unknown emails run a dummy hash so response time does not
+reveal whether an account exists.
 
-## Store
+## Guards
 
-- `auth.NewMemoryStore()` keeps users in process memory.
-- `auth.NewSQLStore(db)` creates a `gothic_users` table.
+- `LoadSession` loads the account when a session exists. It never rejects.
+- `RequireSession` rejects anonymous and API key requests with 401.
+- `RequireSessionRedirect(loginPath)` redirects browsers with `?next=`.
+- `RequireAPIKey` accepts `Authorization: Bearer gth_...`.
+- `RequireScope(scope)` rejects API keys without the scope. `*` grants all.
 
-A custom store implements `auth.Store`:
+## API keys
 
 ```go
-type Store interface {
-	UserByEmail(ctx context.Context, email string) (User, string, error)
-	UserByID(ctx context.Context, id string) (User, error)
-	CreateUser(ctx context.Context, email, name, passwordHash string) (User, error)
+raw, key, err := authn.CreateAPIKey(ctx, account.ID, "laptop", []string{"account:read"}, time.Time{})
+keys, err := authn.APIKeys(ctx, account.ID)
+err = authn.RevokeAPIKey(ctx, account.ID, key.ID)
+```
+
+`raw` is returned once. The store keeps only a SHA-256 hash. Keys start with
+`gth_` and are sent as Bearer tokens. A zero `expiresAt` means never. Scopes
+are free-form strings with exact matching plus `*`. `APIKeys` never returns
+hashes.
+
+API routes must be CSRF-exempt when core CSRF is enabled, because Bearer
+clients cannot fetch a token:
+
+```go
+gothic.WithCSRF(gothic.WithCSRFExempt("/api/"))
+```
+
+## Stores
+
+```go
+type AccountStore interface {
+	AccountByID(ctx context.Context, id string) (Account, error)
+	AccountByEmail(ctx context.Context, email string) (Account, error)
+}
+
+type PasswordStore interface {
+	CreateAccountWithPassword(ctx context.Context, in NewAccount, hash string) (Account, error)
+	PasswordHash(ctx context.Context, accountID string) (string, error)
+	SetPassword(ctx context.Context, accountID, hash string) error
+}
+
+type APIKeyStore interface {
+	CreateAPIKey(ctx context.Context, key APIKey) (APIKey, error)
+	APIKeyByHash(ctx context.Context, hash string) (APIKey, error)
+	APIKeysByAccount(ctx context.Context, accountID string) ([]APIKey, error)
+	DeleteAPIKey(ctx context.Context, accountID, keyID string) error
+	TouchAPIKey(ctx context.Context, keyID string, at time.Time) error
 }
 ```
 
-Passwords are hashed with argon2id by `auth.HashPassword` and checked with
-`auth.CheckPassword`. The store returns the hash to the manager.
+- `auth.NewSQLiteStore(db)` creates `gothic_accounts`, `gothic_passwords`, and
+  `gothic_api_keys`. It is a reference adapter, not a database layer.
+- `auth.NewMemoryStore()` is for tests and examples.
+- Other databases implement the interfaces directly. `CreateAccountWithPassword`
+  exists so the first credential is stored atomically; do not split it into two
+  calls.
+
+## Security defaults
+
+- argon2id, 64 MiB, 3 iterations, 2 lanes.
+- Password policy: 8 to 1024 bytes, no composition rules.
+- Login throttle: 5 failures per 15 minutes per email plus client IP, with a
+  15 minute lockout. `MemoryThrottle` is per process; implement `Throttle` for
+  shared deployments.
+- Session IDs regenerate on login and registration.
+- Auth handlers return 500 when the CSRF middleware is missing.
+- Set `session.WithSecure(true)` in production, serve over TLS, and set a stable
+  `SESSION_SECRET`.
+- Behind a proxy, configure `gothic.WithTrustedProxies` so `r.RemoteAddr`
+  carries the client IP, or pass `auth.WithClientIP`.
 
 ## Errors
 
-- `auth.ErrNotFound`
-- `auth.ErrEmailTaken`
-- `auth.ErrInvalidCredentials`
-- `auth.ErrEmptyPassword`
+- `ErrNotFound`
+- `ErrEmailTaken`
+- `ErrInvalidCredentials`
+- `ErrInvalidEmail`
+- `ErrWeakPassword`
+- `ErrNotConfigured`
+- `ErrInvalidAPIKey`
+- `ErrExpiredAPIKey`
 
-## Forms
+`RateLimitError` carries `RetryAfter` and is returned by `Login` when the
+throttle blocks an attempt.
 
-This module does not ship form parsing or validation. Use `net/http`:
+## Not included yet
 
-```go
-if err := r.ParseForm(); err != nil {
-	gothic.WriteError(w, r, gothic.BadRequest("invalid form data"))
-	return
-}
-email := strings.TrimSpace(r.PostForm.Get("email"))
-password := r.PostForm.Get("password")
-```
-
-A dedicated form package is planned.
-
-See `examples/accounts` for a complete login flow with sessions, CSRF, and SQL
-stores.
+OAuth and OIDC, JWT sessions, AT Protocol, email verification, password reset,
+TOTP, WebAuthn, LDAP, roles and policies, and any UI. See `examples/accounts`
+for a complete app.

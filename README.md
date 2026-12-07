@@ -149,6 +149,17 @@ go get github.com/metruzanca/gothic/ui
 
 See [ui/README.md](ui/README.md) and the [Gothicbook demo](examples/gothicbook).
 
+## Auth
+
+The optional auth module handles accounts, argon2id passwords, server sessions,
+and scoped API keys:
+
+```sh
+go get github.com/metruzanca/gothic/auth
+```
+
+See [auth/README.md](auth/README.md) and the [accounts example](examples/accounts).
+
 ## Status
 
 Early, working proof of concept. Every example above runs end to end: server
@@ -156,7 +167,8 @@ rendering, hydration, the update loop, typed procedures, pure and stateful
 components, conditionals, keyed lists, routing, an installable UI kit, and
 server-rendered documents with OpenGraph metadata. Browser interop ships as the
 separate `browser` module, long-list windowing as the separate `virtual` module,
-and sessions and auth as the separate `session` and `auth` modules. Editor
+sessions as the separate `session` module, and accounts, passwords, API keys,
+and guards as the separate `auth` module. Editor
 support ships as `gothic lsp` plus the
 [tree-sitter grammar](https://github.com/metruzanca/tree-sitter-gothic) and the
 [Zed extension](https://github.com/metruzanca/zed-gothic). The

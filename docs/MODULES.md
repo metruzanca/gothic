@@ -11,7 +11,7 @@ HTTP server. Everything else is optional.
 | Browser | `github.com/metruzanca/gothic/browser` | `browser/vX.Y.Z` | standard library |
 | Virtual | `github.com/metruzanca/gothic/virtual` | `virtual/vX.Y.Z` | standard library |
 | Sessions | `github.com/metruzanca/gothic/session` | `session/vX.Y.Z` | sqlite for tests |
-| Auth | `github.com/metruzanca/gothic/auth` | `auth/vX.Y.Z` | core, sessions |
+| Auth | `github.com/metruzanca/gothic/auth` | `auth/vX.Y.Z` | core, sessions (adapter) |
 
 Current releases:
 
@@ -84,8 +84,11 @@ regeneration, and destruction. This module does not depend on core gothic.
 go get github.com/metruzanca/gothic/auth
 ```
 
-Users, argon2id password hashes, session-backed login and logout, and user
-middleware. It depends on core `gothic` for the error envelope and on `session`.
+Accounts, argon2id password credentials, server-session and API key guards,
+login throttling, and a SQLite reference store. The module owns no database:
+implement `AccountStore`, `PasswordStore`, and `APIKeyStore`, or start from
+`auth.NewSQLiteStore`. The `auth/gsession` adapter connects it to the `session`
+module. It depends on core `gothic` for the error envelope.
 
 ## Test helpers
 
