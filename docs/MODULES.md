@@ -22,7 +22,7 @@ Current releases:
 | Browser | `browser/v0.1.0` |
 | Virtual | `virtual/v0.1.0` |
 | Sessions | `session/v0.1.0` |
-| Auth | `auth/v0.1.0` |
+| Auth | `auth/v0.2.0` |
 
 ## Core
 
