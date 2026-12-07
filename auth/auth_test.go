@@ -2,7 +2,6 @@ package auth_test
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"io"
 	"log/slog"
@@ -10,13 +9,123 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/metruzanca/gothic"
 	"github.com/metruzanca/gothic/auth"
+	"github.com/metruzanca/gothic/auth/gsession"
 	"github.com/metruzanca/gothic/gothicest"
 	"github.com/metruzanca/gothic/session"
-	_ "modernc.org/sqlite"
 )
+
+type env struct {
+	store    *auth.MemoryStore
+	sessions *session.Manager
+	authn    *auth.Auth
+	ts       *gothicest.TestServer
+}
+
+func newEnv(t *testing.T) *env {
+	t.Helper()
+	store := auth.NewMemoryStore()
+	sessions := session.NewManager(session.NewMemoryStore(), session.WithSecret([]byte("test-secret")))
+	authn := auth.New(
+		auth.WithAccounts(store),
+		auth.WithPasswords(store),
+		auth.WithAPIKeys(store),
+		auth.WithSessions(gsession.New(sessions)),
+		auth.WithThrottle(auth.NewMemoryThrottle(
+			auth.WithMaxFailures(3),
+			auth.WithThrottleWindow(time.Minute),
+			auth.WithLockout(time.Minute),
+		)),
+		auth.WithAfterLoginPath("/me"),
+		auth.WithAfterLogoutPath("/login"),
+		auth.WithLoginPath("/login"),
+		auth.WithRegisterPath("/register"),
+	)
+
+	s := gothic.NewServer(
+		gothic.WithLogger(slog.New(slog.DiscardHandler)),
+		gothic.WithCSRF(gothic.WithCSRFSecret([]byte("csrf-secret"))),
+	)
+	s.Use(sessions.Middleware)
+	s.Use(authn.LoadSession)
+	s.Get("/csrf", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, gothic.CSRFToken(r))
+	})
+	s.Get("/login", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, "login page")
+	})
+	s.Get("/register", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, "register page")
+	})
+	s.Post("/register", authn.RegisterHandler)
+	s.Post("/login", authn.LoginHandler)
+	s.Post("/logout", authn.LogoutHandler)
+	s.Handle("/me", authn.RequireSession(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		account, _ := authn.CurrentAccount(r)
+		_, _ = io.WriteString(w, account.Name)
+	})))
+	s.Handle("/private", authn.RequireSessionRedirect("/login")(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, "private")
+	})))
+	s.Handle("/api/me", authn.RequireAPIKey(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		account, _ := authn.CurrentAccount(r)
+		_, _ = io.WriteString(w, account.Name)
+	})))
+	s.Handle("/api/scoped", authn.RequireAPIKey(authn.RequireScope("read")(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, "scoped")
+	}))))
+
+	ts := gothicest.NewTestServer(t, s)
+	ts.Client().CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		return http.ErrUseLastResponse
+	}
+	return &env{store: store, sessions: sessions, authn: authn, ts: ts}
+}
+
+func csrf(t *testing.T, e *env) string {
+	t.Helper()
+	body := e.ts.Body(e.ts.Get("/csrf"))
+	if body == "" {
+		t.Fatal("empty csrf token")
+	}
+	return body
+}
+
+func postForm(t *testing.T, ts *gothicest.TestServer, path string, values url.Values) *http.Response {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodPost, ts.URL+path, strings.NewReader(values.Encode()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	return ts.Do(req)
+}
+
+func register(t *testing.T, e *env, email, name, password string) *http.Response {
+	t.Helper()
+	return postForm(t, e.ts, "/register", url.Values{
+		"email":      {email},
+		"name":       {name},
+		"password":   {password},
+		"csrf_token": {csrf(t, e)},
+	})
+}
+
+func login(t *testing.T, e *env, email, password string, next string) *http.Response {
+	t.Helper()
+	values := url.Values{
+		"email":      {email},
+		"password":   {password},
+		"csrf_token": {csrf(t, e)},
+	}
+	if next != "" {
+		values.Set("next", next)
+	}
+	return postForm(t, e.ts, "/login", values)
+}
 
 func TestPasswordHashing(t *testing.T) {
 	hash, err := auth.HashPassword("correct horse battery staple")
@@ -40,158 +149,239 @@ func TestPasswordHashing(t *testing.T) {
 	}
 }
 
-func authServer(t *testing.T) (*auth.Manager, *gothicest.TestServer) {
-	t.Helper()
-	sessions := session.NewManager(session.NewMemoryStore(), session.WithSecret([]byte("test-secret")))
-	store := auth.NewMemoryStore()
-	manager := auth.NewManager(sessions, store)
-	if _, err := manager.CreateUser(context.Background(), "ada@example.com", "Ada", "secret"); err != nil {
-		t.Fatal(err)
+func TestRegisterLoginLogout(t *testing.T) {
+	e := newEnv(t)
+	res := register(t, e, "ada@example.com", "Ada", "correct horse")
+	body := e.ts.Body(res)
+	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/me" {
+		t.Fatalf("register = %d %q\n%s", res.StatusCode, res.Header.Get("Location"), body)
 	}
-
-	s := gothic.NewServer(gothic.WithLogger(slog.New(slog.DiscardHandler)))
-	s.Use(sessions.Middleware)
-	s.Use(manager.Middleware)
-	s.Post("/login", func(w http.ResponseWriter, r *http.Request) {
-		if err := r.ParseForm(); err != nil {
-			gothic.WriteError(w, r, gothic.BadRequest("invalid form data"))
-			return
-		}
-		user, err := manager.Login(r, r.PostForm.Get("email"), r.PostForm.Get("password"))
-		if err != nil {
-			gothic.WriteError(w, r, gothic.Unauthorized("invalid email or password"))
-			return
-		}
-		_, _ = io.WriteString(w, "welcome "+user.Name)
-	})
-	s.Post("/logout", func(w http.ResponseWriter, r *http.Request) {
-		if err := manager.Logout(r); err != nil {
-			gothic.WriteError(w, r, err)
-			return
-		}
-		_, _ = io.WriteString(w, "bye")
-	})
-	me := manager.RequireUser(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		user, _ := manager.CurrentUser(r)
-		_, _ = io.WriteString(w, user.Name)
-	}))
-	s.Handle("/me", me)
-	redirect := manager.RequireUserRedirect("/login")
-	s.Handle("/private", redirect(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = io.WriteString(w, "private")
-	})))
-	return manager, gothicest.NewTestServer(t, s)
-}
-
-func postForm(t *testing.T, ts *gothicest.TestServer, path string, values url.Values) *http.Response {
-	t.Helper()
-	req, err := http.NewRequest(http.MethodPost, ts.URL+path, strings.NewReader(values.Encode()))
-	if err != nil {
-		t.Fatal(err)
-	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	return ts.Do(req)
-}
-
-func TestLoginFlow(t *testing.T) {
-	_, ts := authServer(t)
-
-	res := postForm(t, ts, "/login", url.Values{"email": {"ada@example.com"}, "password": {"secret"}})
-	body := ts.Body(res)
-	if res.StatusCode != http.StatusOK || body != "welcome Ada" {
-		t.Fatalf("login = %d %q", res.StatusCode, body)
-	}
-	if body := ts.Body(ts.Get("/me")); body != "Ada" {
+	if body := e.ts.Body(e.ts.Get("/me")); body != "Ada" {
 		t.Fatalf("me = %q", body)
 	}
 
-	req := mustRequest(t, http.MethodPost, ts.URL+"/logout", nil, nil)
-	res = ts.Do(req)
-	ts.Body(res)
-	if res.StatusCode != http.StatusOK {
-		t.Fatalf("logout = %d", res.StatusCode)
+	res = postForm(t, e.ts, "/logout", url.Values{"csrf_token": {csrf(t, e)}})
+	body = e.ts.Body(res)
+	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/login" {
+		t.Fatalf("logout = %d %q\n%s", res.StatusCode, res.Header.Get("Location"), body)
 	}
-	if res := ts.Get("/me"); res.StatusCode != http.StatusUnauthorized {
-		ts.Body(res)
-		t.Fatalf("me after logout = %d, want 401", res.StatusCode)
+	res = e.ts.Get("/me")
+	e.ts.Body(res)
+	if res.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("me after logout = %d", res.StatusCode)
+	}
+}
+
+func TestRegisterValidation(t *testing.T) {
+	e := newEnv(t)
+
+	res := register(t, e, "ada@example.com", "Ada", "short")
+	body := e.ts.Body(res)
+	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/register?error=weak_password" {
+		t.Fatalf("weak password = %d %q\n%s", res.StatusCode, res.Header.Get("Location"), body)
+	}
+
+	res = register(t, e, "not-an-email", "Ada", "correct horse")
+	body = e.ts.Body(res)
+	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/register?error=invalid_email" {
+		t.Fatalf("invalid email = %d %q\n%s", res.StatusCode, res.Header.Get("Location"), body)
+	}
+
+	register(t, e, "ada@example.com", "Ada", "correct horse")
+	res = register(t, e, "ada@example.com", "Ada", "correct horse")
+	body = e.ts.Body(res)
+	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/register?error=email_taken" {
+		t.Fatalf("duplicate = %d %q\n%s", res.StatusCode, res.Header.Get("Location"), body)
 	}
 }
 
 func TestLoginRejectsBadCredentials(t *testing.T) {
-	_, ts := authServer(t)
+	e := newEnv(t)
+	register(t, e, "ada@example.com", "Ada", "correct horse")
+	postForm(t, e.ts, "/logout", url.Values{"csrf_token": {csrf(t, e)}})
 
-	res := postForm(t, ts, "/login", url.Values{"email": {"ada@example.com"}, "password": {"wrong"}})
-	ts.Body(res)
-	if res.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("status = %d", res.StatusCode)
+	res := login(t, e, "ada@example.com", "wrong", "")
+	body := e.ts.Body(res)
+	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/login?error=invalid_credentials" {
+		t.Fatalf("wrong password = %d %q\n%s", res.StatusCode, res.Header.Get("Location"), body)
 	}
 
-	res = postForm(t, ts, "/login", url.Values{"email": {"nobody@example.com"}, "password": {"secret"}})
-	ts.Body(res)
-	if res.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("unknown user status = %d", res.StatusCode)
+	res = login(t, e, "nobody@example.com", "correct horse", "")
+	body = e.ts.Body(res)
+	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/login?error=invalid_credentials" {
+		t.Fatalf("unknown user = %d %q\n%s", res.StatusCode, res.Header.Get("Location"), body)
+	}
+
+	res = login(t, e, "ada@example.com", "correct horse", "")
+	e.ts.Body(res)
+	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/me" {
+		t.Fatalf("login = %d %q", res.StatusCode, res.Header.Get("Location"))
+	}
+	if body := e.ts.Body(e.ts.Get("/me")); body != "Ada" {
+		t.Fatalf("me = %q", body)
 	}
 }
 
-func TestRequireUserRedirect(t *testing.T) {
-	_, ts := authServer(t)
-	client := ts.Client()
-	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
-		return http.ErrUseLastResponse
+func TestLoginThrottle(t *testing.T) {
+	e := newEnv(t)
+	register(t, e, "ada@example.com", "Ada", "correct horse")
+	postForm(t, e.ts, "/logout", url.Values{"csrf_token": {csrf(t, e)}})
+
+	for i := 0; i < 3; i++ {
+		res := login(t, e, "ada@example.com", "wrong", "")
+		e.ts.Body(res)
+		if res.StatusCode != http.StatusSeeOther {
+			t.Fatalf("attempt %d = %d", i, res.StatusCode)
+		}
 	}
-	res := ts.Get("/private")
-	ts.Body(res)
+	res := login(t, e, "ada@example.com", "wrong", "")
+	e.ts.Body(res)
+	if res.StatusCode != http.StatusTooManyRequests {
+		t.Fatalf("throttled = %d, want 429", res.StatusCode)
+	}
+	if res.Header.Get("Retry-After") == "" {
+		t.Fatal("missing Retry-After")
+	}
+}
+
+func TestSafeNext(t *testing.T) {
+	e := newEnv(t)
+	register(t, e, "ada@example.com", "Ada", "correct horse")
+	postForm(t, e.ts, "/logout", url.Values{"csrf_token": {csrf(t, e)}})
+
+	for _, next := range []string{"https://evil.example", "//evil.example", `/\\evil.example`} {
+		res := login(t, e, "ada@example.com", "correct horse", next)
+		e.ts.Body(res)
+		if got := res.Header.Get("Location"); got != "/me" {
+			t.Fatalf("next %q = %q, want /me", next, got)
+		}
+	}
+	res := login(t, e, "ada@example.com", "correct horse", "/settings")
+	e.ts.Body(res)
+	if got := res.Header.Get("Location"); got != "/settings" {
+		t.Fatalf("next = %q", got)
+	}
+}
+
+func TestRequireSessionRedirect(t *testing.T) {
+	e := newEnv(t)
+	res := e.ts.Get("/private")
+	e.ts.Body(res)
 	if res.StatusCode != http.StatusSeeOther {
 		t.Fatalf("status = %d", res.StatusCode)
 	}
-	if got := res.Header.Get("Location"); !strings.HasPrefix(got, "/login?next=") {
+	if got := res.Header.Get("Location"); got != "/login?next=%2Fprivate" {
 		t.Fatalf("location = %q", got)
 	}
 }
 
-func TestSQLStore(t *testing.T) {
-	db, err := sql.Open("sqlite", ":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	db.SetMaxOpenConns(1)
-	defer db.Close()
-	store, err := auth.NewSQLStore(db)
-	if err != nil {
-		t.Fatal(err)
-	}
+func TestAPIKey(t *testing.T) {
+	e := newEnv(t)
+	register(t, e, "ada@example.com", "Ada", "correct horse")
 	ctx := context.Background()
-	hash, err := auth.HashPassword("secret")
+	account, err := e.store.AccountByEmail(ctx, "ada@example.com")
 	if err != nil {
 		t.Fatal(err)
 	}
-	user, err := store.CreateUser(ctx, "Ada@Example.com", "Ada", hash)
+
+	raw, key, err := e.authn.CreateAPIKey(ctx, account.ID, "cli", []string{"read"}, time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if user.Email != "ada@example.com" {
-		t.Fatalf("email = %q", user.Email)
+	if !strings.HasPrefix(raw, "gth_") {
+		t.Fatalf("raw = %q", raw)
 	}
-	found, stored, err := store.UserByEmail(ctx, "ADA@example.com")
-	if err != nil || found.ID != user.ID || stored != hash {
-		t.Fatalf("by email = %#v %q %v", found, stored, err)
+	if key.Hash != "" {
+		t.Fatal("CreateAPIKey leaked a hash")
 	}
-	if _, err := store.CreateUser(ctx, "ada@example.com", "Other", hash); !errors.Is(err, auth.ErrEmailTaken) {
-		t.Fatalf("duplicate error = %v", err)
+	keys, err := e.authn.APIKeys(ctx, account.ID)
+	if err != nil || len(keys) != 1 {
+		t.Fatalf("keys = %#v, %v", keys, err)
 	}
-	if _, err := store.UserByID(ctx, "missing"); !errors.Is(err, auth.ErrNotFound) {
-		t.Fatalf("missing error = %v", err)
+	if keys[0].Hash != "" {
+		t.Fatal("APIKeys leaked a hash")
+	}
+
+	get := func(path, token string) *http.Response {
+		req, err := http.NewRequest(http.MethodGet, e.ts.URL+path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", "Bearer "+token)
+		return e.ts.Do(req)
+	}
+
+	res := get("/api/me", raw)
+	body := e.ts.Body(res)
+	if res.StatusCode != http.StatusOK || body != "Ada" {
+		t.Fatalf("api me = %d %q", res.StatusCode, body)
+	}
+	res = get("/api/scoped", raw)
+	e.ts.Body(res)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("scoped = %d", res.StatusCode)
+	}
+
+	writeRaw, _, err := e.authn.CreateAPIKey(ctx, account.ID, "writer", []string{"write"}, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res = get("/api/scoped", writeRaw)
+	e.ts.Body(res)
+	if res.StatusCode != http.StatusForbidden {
+		t.Fatalf("missing scope = %d", res.StatusCode)
+	}
+
+	expiredRaw, _, err := e.authn.CreateAPIKey(ctx, account.ID, "expired", []string{"read"}, time.Now().Add(-time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res = get("/api/me", expiredRaw)
+	e.ts.Body(res)
+	if res.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("expired = %d", res.StatusCode)
+	}
+
+	res = get("/api/me", "not-a-key")
+	e.ts.Body(res)
+	if res.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("bad key = %d", res.StatusCode)
+	}
+
+	if err := e.authn.RevokeAPIKey(ctx, account.ID, key.ID); err != nil {
+		t.Fatal(err)
+	}
+	res = get("/api/me", raw)
+	e.ts.Body(res)
+	if res.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("revoked = %d", res.StatusCode)
 	}
 }
 
-func mustRequest(t *testing.T, method, target string, headers map[string]string, body io.Reader) *http.Request {
-	t.Helper()
-	req, err := http.NewRequest(method, target, body)
+func TestRequireCSRF(t *testing.T) {
+	e := newEnv(t)
+	s := gothic.NewServer(gothic.WithLogger(slog.New(slog.DiscardHandler)))
+	s.Use(e.sessions.Middleware)
+	s.Post("/login", e.authn.LoginHandler)
+	ts := gothicest.NewTestServer(t, s)
+
+	res := postForm(t, ts, "/login", url.Values{
+		"email":    {"ada@example.com"},
+		"password": {"correct horse"},
+	})
+	body := ts.Body(res)
+	if res.StatusCode != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want 500\n%s", res.StatusCode, body)
+	}
+}
+
+func TestCurrentAccountWithoutSession(t *testing.T) {
+	e := newEnv(t)
+	req, err := http.NewRequest(http.MethodGet, e.ts.URL+"/csrf", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for key, value := range headers {
-		req.Header.Set(key, value)
+	if _, ok := e.authn.CurrentAccount(req); ok {
+		t.Fatal("anonymous request had an account")
 	}
-	return req
 }

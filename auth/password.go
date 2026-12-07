@@ -1,14 +1,14 @@
-// Package auth provides password hashing, session-backed login, and user
-// middleware.
 package auth
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/base64"
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 
 	"golang.org/x/crypto/argon2"
 )
@@ -23,6 +23,42 @@ const (
 
 // ErrEmptyPassword is returned when hashing an empty password.
 var ErrEmptyPassword = errors.New("auth: password is empty")
+
+// PasswordPolicy sets the accepted password length. A zero field uses the
+// default. Passwords are measured in bytes.
+type PasswordPolicy struct {
+	MinLength int
+	MaxLength int
+}
+
+// DefaultPasswordPolicy returns the policy used by New.
+func DefaultPasswordPolicy() PasswordPolicy {
+	return PasswordPolicy{MinLength: 8, MaxLength: 1024}
+}
+
+func (p PasswordPolicy) validate(password string) error {
+	minLength := p.MinLength
+	if minLength <= 0 {
+		minLength = 8
+	}
+	maxLength := p.MaxLength
+	if maxLength <= 0 {
+		maxLength = 1024
+	}
+	if len(password) < minLength || len(password) > maxLength {
+		return fmt.Errorf("%w: must be between %d and %d bytes", ErrWeakPassword, minLength, maxLength)
+	}
+	return nil
+}
+
+// PasswordStore stores password credentials. CreateAccountWithPassword
+// creates the account and its first password in one operation so a crash
+// cannot leave an account without a way to sign in.
+type PasswordStore interface {
+	CreateAccountWithPassword(ctx context.Context, in NewAccount, hash string) (Account, error)
+	PasswordHash(ctx context.Context, accountID string) (string, error)
+	SetPassword(ctx context.Context, accountID, hash string) error
+}
 
 // HashPassword hashes password with argon2id and returns a PHC string.
 func HashPassword(password string) (string, error) {
@@ -89,4 +125,20 @@ func decodeHash(encoded string) (hashParams, []byte, []byte, error) {
 	params.iterations = uint32(iterations)
 	params.parallelism = uint8(parallelism)
 	return params, salt, key, nil
+}
+
+var dummy struct {
+	once sync.Once
+	hash string
+}
+
+// dummyHash gives unknown emails the same work as a real password check.
+func dummyHash() string {
+	dummy.once.Do(func() {
+		hash, err := HashPassword("gothic-dummy-password")
+		if err == nil {
+			dummy.hash = hash
+		}
+	})
+	return dummy.hash
 }

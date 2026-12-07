@@ -25,7 +25,11 @@ func newTestServer(t *testing.T) *gothicest.TestServer {
 	return gothicest.NewTestServer(t, s)
 }
 
-var tokenPattern = regexp.MustCompile(`name="csrf_token" value="([^"]+)"`)
+var (
+	tokenPattern  = regexp.MustCompile(`name="csrf_token" value="([^"]+)"`)
+	secretPattern = regexp.MustCompile(`<code class="secret">([^<]+)</code>`)
+	idPattern     = regexp.MustCompile(`name="id" value="([^"]+)"`)
+)
 
 func tokenFrom(t *testing.T, body string) string {
 	t.Helper()
@@ -95,11 +99,41 @@ func TestLoginRejectsWrongPassword(t *testing.T) {
 		"csrf_token": {token},
 	})
 	body := ts.Body(res)
-	if res.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("status = %d, want 401\n%s", res.StatusCode, body)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200\n%s", res.StatusCode, body)
 	}
 	if !strings.Contains(body, "do not match") {
 		t.Fatalf("missing error message\n%s", body)
+	}
+}
+
+func TestRegisterFlow(t *testing.T) {
+	ts := newTestServer(t)
+	token := tokenFrom(t, ts.Body(ts.Get("/register")))
+	res := postForm(t, ts, "/register", url.Values{
+		"email":      {"ada@example.com"},
+		"name":       {"Ada"},
+		"password":   {"correct horse"},
+		"csrf_token": {token},
+	})
+	body := ts.Body(res)
+	if res.StatusCode != http.StatusOK || !strings.Contains(body, "Hello, Ada") {
+		t.Fatalf("register = %d\n%s", res.StatusCode, body)
+	}
+}
+
+func TestRegisterRejectsWeakPassword(t *testing.T) {
+	ts := newTestServer(t)
+	token := tokenFrom(t, ts.Body(ts.Get("/register")))
+	res := postForm(t, ts, "/register", url.Values{
+		"email":      {"ada@example.com"},
+		"name":       {"Ada"},
+		"password":   {"short"},
+		"csrf_token": {token},
+	})
+	body := ts.Body(res)
+	if res.StatusCode != http.StatusOK || !strings.Contains(body, "Use at least 8 characters") {
+		t.Fatalf("register = %d\n%s", res.StatusCode, body)
 	}
 }
 
@@ -117,4 +151,84 @@ func TestProtectedPageRedirects(t *testing.T) {
 	if got := res.Header.Get("Location"); !strings.HasPrefix(got, "/login?next=") {
 		t.Fatalf("location = %q", got)
 	}
+}
+
+func TestAPIKeyFlow(t *testing.T) {
+	ts := newTestServer(t)
+	token := tokenFrom(t, ts.Body(ts.Get("/login")))
+	home := ts.Body(postForm(t, ts, "/login", url.Values{
+		"email":      {demoEmail},
+		"password":   {demoPassword},
+		"csrf_token": {token},
+	}))
+	if !strings.Contains(home, "Hello, Demo") {
+		t.Fatalf("login failed\n%s", home)
+	}
+
+	token = tokenFrom(t, home)
+	home = ts.Body(postForm(t, ts, "/keys", url.Values{
+		"name":       {"cli"},
+		"scopes":     {apiScope},
+		"csrf_token": {token},
+	}))
+	secret := secretPattern.FindStringSubmatch(home)
+	if secret == nil {
+		t.Fatalf("no api key in\n%s", home)
+	}
+	keyID := idPattern.FindStringSubmatch(home)
+	if keyID == nil {
+		t.Fatalf("no key id in\n%s", home)
+	}
+
+	res := apiGet(t, ts, secret[1])
+	body := ts.Body(res)
+	if res.StatusCode != http.StatusOK || !strings.Contains(body, demoEmail) {
+		t.Fatalf("api = %d\n%s", res.StatusCode, body)
+	}
+
+	res = postForm(t, ts, "/keys/revoke", url.Values{
+		"id":         {keyID[1]},
+		"csrf_token": {token},
+	})
+	ts.Body(res)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("revoke = %d", res.StatusCode)
+	}
+	res = apiGet(t, ts, secret[1])
+	ts.Body(res)
+	if res.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("revoked key = %d, want 401", res.StatusCode)
+	}
+
+	token = tokenFrom(t, ts.Body(ts.Get("/")))
+	home = ts.Body(postForm(t, ts, "/keys", url.Values{
+		"name":       {"other"},
+		"scopes":     {"other"},
+		"csrf_token": {token},
+	}))
+	secret = secretPattern.FindStringSubmatch(home)
+	if secret == nil {
+		t.Fatalf("no second api key in\n%s", home)
+	}
+	res = apiGet(t, ts, secret[1])
+	ts.Body(res)
+	if res.StatusCode != http.StatusForbidden {
+		t.Fatalf("wrong scope = %d, want 403", res.StatusCode)
+	}
+
+	res = ts.Get("/api/account")
+	ts.Body(res)
+	if res.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("anonymous api = %d, want 401", res.StatusCode)
+	}
+}
+
+func apiGet(t *testing.T, ts *gothicest.TestServer, key string) *http.Response {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodGet, ts.URL+"/api/account", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+key)
+	return ts.Do(req)
 }

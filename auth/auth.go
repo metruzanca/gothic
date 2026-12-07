@@ -1,176 +1,228 @@
+// Package auth provides optional authentication for gothic applications.
+//
+// An Account is a local user. Passwords and API keys are Credentials that
+// authenticate an account. External providers link to an account through an
+// Identity in later releases.
+//
+// The package owns no database. AccountStore, PasswordStore, and APIKeyStore
+// are small interfaces. SQLiteStore is a reference adapter and MemoryStore is
+// for tests and examples.
 package auth
 
 import (
-	"context"
 	"errors"
+	"fmt"
+	"net"
 	"net/http"
-	"net/url"
-	"strings"
 	"sync"
-
-	"github.com/metruzanca/gothic"
-	"github.com/metruzanca/gothic/session"
+	"time"
 )
 
-// DefaultSessionKey is the session value that holds the user ID.
-const DefaultSessionKey = "gothic_user"
+// DefaultSessionKey is the session value that holds the account ID.
+const DefaultSessionKey = "gothic_account"
 
-// Manager connects a user store to sessions.
-type Manager struct {
-	Sessions   *session.Manager
-	Store      Store
-	SessionKey string
+// Errors returned by this package.
+var (
+	ErrNotFound           = errors.New("auth: not found")
+	ErrEmailTaken         = errors.New("auth: email already registered")
+	ErrInvalidCredentials = errors.New("auth: invalid credentials")
+	ErrInvalidEmail       = errors.New("auth: invalid email")
+	ErrWeakPassword       = errors.New("auth: weak password")
+	ErrNotConfigured      = errors.New("auth: not configured")
+	ErrInvalidAPIKey      = errors.New("auth: invalid api key")
+	ErrExpiredAPIKey      = errors.New("auth: expired api key")
+)
+
+// Method reports how a request was authenticated.
+type Method string
+
+const (
+	// MethodSession means the request carried a signed session cookie.
+	MethodSession Method = "session"
+	// MethodAPIKey means the request carried a bearer API key.
+	MethodAPIKey Method = "api_key"
+)
+
+// Principal is the authenticated account for one request.
+type Principal struct {
+	Account  Account
+	Scopes   []string
+	APIKeyID string
+	Method   Method
 }
 
-// NewManager returns a manager using sessions and store.
-func NewManager(sessions *session.Manager, store Store) *Manager {
-	return &Manager{Sessions: sessions, Store: store, SessionKey: DefaultSessionKey}
+// RateLimitError reports a login attempt that the throttle rejected.
+type RateLimitError struct {
+	RetryAfter time.Duration
 }
 
-type userKey struct{}
+// Error implements error.
+func (e *RateLimitError) Error() string {
+	return fmt.Sprintf("auth: too many attempts, retry in %s", e.RetryAfter.Round(time.Second))
+}
 
-// Middleware loads the current user into the request context. Install it after
-// the session middleware.
-func (m *Manager) Middleware(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if user, ok := m.loadUser(r); ok {
-			r = r.WithContext(context.WithValue(r.Context(), userKey{}, user))
+// Auth connects credentials, guards, and handlers to an account store.
+type Auth struct {
+	accounts  AccountStore
+	passwords PasswordStore
+	apiKeys   APIKeyStore
+	sessions  SessionSource
+	throttle  Throttle
+	policy    PasswordPolicy
+
+	sessionKey      string
+	loginPath       string
+	registerPath    string
+	afterLoginPath  string
+	afterLogoutPath string
+	clientIP        func(*http.Request) string
+
+	touchMu   sync.Mutex
+	lastTouch map[string]time.Time
+}
+
+// Option configures an Auth.
+type Option func(*Auth)
+
+// WithAccounts sets the account store. It is required for login, sessions,
+// and API key authentication.
+func WithAccounts(store AccountStore) Option {
+	return func(a *Auth) { a.accounts = store }
+}
+
+// WithPasswords sets the password store. It is required for registration and
+// password login.
+func WithPasswords(store PasswordStore) Option {
+	return func(a *Auth) { a.passwords = store }
+}
+
+// WithAPIKeys sets the API key store. It is required for API key support.
+func WithAPIKeys(store APIKeyStore) Option {
+	return func(a *Auth) { a.apiKeys = store }
+}
+
+// WithSessions sets the session source. It is required for session login.
+func WithSessions(source SessionSource) Option {
+	return func(a *Auth) { a.sessions = source }
+}
+
+// WithThrottle sets the login throttle. A nil throttle is ignored.
+func WithThrottle(throttle Throttle) Option {
+	return func(a *Auth) {
+		if throttle != nil {
+			a.throttle = throttle
 		}
-		next.ServeHTTP(w, r)
-	})
+	}
 }
 
-// CurrentUser returns the authenticated user, or false when the request is
-// anonymous.
-func (m *Manager) CurrentUser(r *http.Request) (User, bool) {
-	if user, ok := r.Context().Value(userKey{}).(User); ok {
-		return user, true
-	}
-	return m.loadUser(r)
+// WithPasswordPolicy sets the password policy.
+func WithPasswordPolicy(policy PasswordPolicy) Option {
+	return func(a *Auth) { a.policy = policy }
 }
 
-// Login checks the credentials, regenerates the session, and stores the user
-// ID. The session middleware persists and sets the cookie.
-func (m *Manager) Login(r *http.Request, email, password string) (User, error) {
-	if m.Store == nil {
-		return User{}, errors.New("auth: nil store")
-	}
-	user, hash, err := m.Store.UserByEmail(r.Context(), email)
-	if err != nil {
-		if errors.Is(err, ErrNotFound) {
-			// Run the same work for unknown users so the response time does
-			// not reveal whether the email exists.
-			CheckPassword(dummyHash(), password)
-			return User{}, ErrInvalidCredentials
+// WithClientIP overrides how the client IP is read for throttling. The
+// default uses the host in r.RemoteAddr, which core gothic rewrites when
+// trusted proxies are configured.
+func WithClientIP(fn func(*http.Request) string) Option {
+	return func(a *Auth) { a.clientIP = fn }
+}
+
+// WithSessionKey sets the session value that holds the account ID.
+func WithSessionKey(key string) Option {
+	return func(a *Auth) {
+		if key != "" {
+			a.sessionKey = key
 		}
-		return User{}, err
 	}
-	if !CheckPassword(hash, password) {
-		return User{}, ErrInvalidCredentials
-	}
-	sess := m.Sessions.Get(r)
-	if sess == nil {
-		return User{}, errors.New("auth: session middleware is not installed")
-	}
-	sess.Regenerate()
-	sess.Set(m.key(), user.ID)
-	return user, nil
 }
 
-// Logout destroys the session.
-func (m *Manager) Logout(r *http.Request) error {
-	sess := m.Sessions.Get(r)
-	if sess == nil {
-		return errors.New("auth: session middleware is not installed")
-	}
-	sess.Destroy()
-	return nil
-}
-
-// CreateUser hashes password and stores a new user.
-func (m *Manager) CreateUser(ctx context.Context, email, name, password string) (User, error) {
-	if m.Store == nil {
-		return User{}, errors.New("auth: nil store")
-	}
-	email = NormalizeEmail(email)
-	if email == "" {
-		return User{}, errors.New("auth: email is empty")
-	}
-	hash, err := HashPassword(password)
-	if err != nil {
-		return User{}, err
-	}
-	return m.Store.CreateUser(ctx, email, name, hash)
-}
-
-// RequireUser rejects anonymous requests with 401.
-func (m *Manager) RequireUser(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if _, ok := m.CurrentUser(r); !ok {
-			gothic.WriteError(w, r, gothic.Unauthorized("sign in required"))
-			return
+// WithLoginPath sets the path handlers redirect to after a failed login.
+func WithLoginPath(path string) Option {
+	return func(a *Auth) {
+		if path != "" {
+			a.loginPath = path
 		}
-		next.ServeHTTP(w, r)
-	})
-}
-
-// RequireUserRedirect sends anonymous requests to loginPath.
-func (m *Manager) RequireUserRedirect(loginPath string) func(http.Handler) http.Handler {
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if _, ok := m.CurrentUser(r); !ok {
-				target := loginPath
-				if target == "" {
-					target = "/login"
-				}
-				if r.Method == http.MethodGet {
-					target += "?next=" + url.QueryEscape(r.URL.RequestURI())
-				}
-				http.Redirect(w, r, target, http.StatusSeeOther)
-				return
-			}
-			next.ServeHTTP(w, r)
-		})
 	}
 }
 
-func (m *Manager) loadUser(r *http.Request) (User, bool) {
-	if m.Store == nil || m.Sessions == nil {
-		return User{}, false
+// WithRegisterPath sets the path handlers redirect to after a failed
+// registration.
+func WithRegisterPath(path string) Option {
+	return func(a *Auth) {
+		if path != "" {
+			a.registerPath = path
+		}
 	}
-	sess := m.Sessions.Get(r)
-	if sess == nil {
-		return User{}, false
-	}
-	id := strings.TrimSpace(sess.GetString(m.key()))
-	if id == "" {
-		return User{}, false
-	}
-	user, err := m.Store.UserByID(r.Context(), id)
-	if err != nil {
-		return User{}, false
-	}
-	return user, true
 }
 
-func (m *Manager) key() string {
-	if m.SessionKey != "" {
-		return m.SessionKey
+// WithAfterLoginPath sets the default redirect after a successful login or
+// registration when no next path is supplied.
+func WithAfterLoginPath(path string) Option {
+	return func(a *Auth) {
+		if path != "" {
+			a.afterLoginPath = path
+		}
+	}
+}
+
+// WithAfterLogoutPath sets the redirect after logout.
+func WithAfterLogoutPath(path string) Option {
+	return func(a *Auth) {
+		if path != "" {
+			a.afterLogoutPath = path
+		}
+	}
+}
+
+// New returns an Auth with memory throttling and safe defaults.
+func New(opts ...Option) *Auth {
+	a := &Auth{
+		throttle:        NewMemoryThrottle(),
+		policy:          DefaultPasswordPolicy(),
+		sessionKey:      DefaultSessionKey,
+		loginPath:       "/login",
+		registerPath:    "/register",
+		afterLoginPath:  "/",
+		afterLogoutPath: "/",
+		lastTouch:       map[string]time.Time{},
+	}
+	for _, opt := range opts {
+		if opt != nil {
+			opt(a)
+		}
+	}
+	return a
+}
+
+// CurrentPrincipal returns the principal set by LoadSession or RequireAPIKey.
+func (a *Auth) CurrentPrincipal(r *http.Request) (Principal, bool) {
+	principal, ok := r.Context().Value(principalKey{}).(Principal)
+	return principal, ok
+}
+
+// CurrentAccount returns the authenticated account.
+func (a *Auth) CurrentAccount(r *http.Request) (Account, bool) {
+	principal, ok := a.CurrentPrincipal(r)
+	if !ok {
+		return Account{}, false
+	}
+	return principal.Account, true
+}
+
+func (a *Auth) key() string {
+	if a.sessionKey != "" {
+		return a.sessionKey
 	}
 	return DefaultSessionKey
 }
 
-var dummy struct {
-	once sync.Once
-	hash string
-}
-
-func dummyHash() string {
-	dummy.once.Do(func() {
-		hash, err := HashPassword("gothic-dummy-password")
-		if err == nil {
-			dummy.hash = hash
-		}
-	})
-	return dummy.hash
+func (a *Auth) clientIPFor(r *http.Request) string {
+	if a.clientIP != nil {
+		return a.clientIP(r)
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
 }

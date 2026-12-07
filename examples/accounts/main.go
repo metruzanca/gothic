@@ -1,5 +1,5 @@
-// Command accounts is a small session and login example. It uses SQLite for
-// users and sessions, argon2id password hashes, CSRF-protected forms, and
+// Command accounts is a small session and API key example. It uses SQLite for
+// accounts and sessions, argon2id password hashes, CSRF-protected forms, and
 // server-rendered pages with no client JavaScript.
 package main
 
@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	_ "embed"
+	"encoding/json"
 	"errors"
 	"html"
 	"io"
@@ -15,23 +16,26 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/metruzanca/gothic"
 	"github.com/metruzanca/gothic/auth"
+	"github.com/metruzanca/gothic/auth/gsession"
 	"github.com/metruzanca/gothic/session"
 	_ "modernc.org/sqlite"
 )
 
 const (
 	demoEmail    = "demo@example.com"
-	demoPassword = "gothic"
+	demoPassword = "gothic-demo"
+	apiScope     = "account:read"
 )
 
 //go:embed style.css
 var styleCSS []byte
 
 type app struct {
-	auth *auth.Manager
+	auth *auth.Auth
 }
 
 func main() {
@@ -73,7 +77,7 @@ func newServer(db *sql.DB) (*gothic.Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	userStore, err := auth.NewSQLStore(db)
+	store, err := auth.NewSQLiteStore(db)
 	if err != nil {
 		return nil, err
 	}
@@ -88,35 +92,55 @@ func newServer(db *sql.DB) (*gothic.Server, error) {
 	}
 
 	sessions := session.NewManager(sessionStore, session.WithSecret(secret))
-	manager := auth.NewManager(sessions, userStore)
-	if err := seed(manager); err != nil {
+	authn := auth.New(
+		auth.WithAccounts(store),
+		auth.WithPasswords(store),
+		auth.WithAPIKeys(store),
+		auth.WithSessions(gsession.New(sessions)),
+		auth.WithAfterLoginPath("/"),
+		auth.WithAfterLogoutPath("/login"),
+	)
+	if err := seed(authn, store); err != nil {
 		return nil, err
 	}
-	a := &app{auth: manager}
+	a := &app{auth: authn}
 
 	s := gothic.NewServer(
-		gothic.WithCSRF(gothic.WithCSRFSecret(secret)),
+		gothic.WithCSRF(
+			gothic.WithCSRFSecret(secret),
+			gothic.WithCSRFExempt("/api/"),
+		),
 	)
 	s.Asset("/style.css", styleCSS)
 	s.Use(sessions.Middleware)
-	s.Use(manager.Middleware)
+	s.Use(authn.LoadSession)
 
 	s.Get("/login", a.loginPage)
-	s.Post("/login", a.login)
-	s.Post("/logout", a.logout)
-	s.Handle("/", manager.RequireUserRedirect("/login")(http.HandlerFunc(a.home)))
+	s.Post("/login", authn.LoginHandler)
+	s.Get("/register", a.registerPage)
+	s.Post("/register", authn.RegisterHandler)
+	s.Post("/logout", authn.LogoutHandler)
+
+	protected := s.Router().With(authn.RequireSession)
+	protected.Post("/keys", a.createKey)
+	protected.Post("/keys/revoke", a.revokeKey)
+	s.Router().With(authn.RequireSessionRedirect("/login")).Get("/", a.home)
+
+	api := s.Router().With(authn.RequireAPIKey, authn.RequireScope(apiScope))
+	api.Get("/api/account", a.apiAccount)
 	return s, nil
 }
 
-func seed(manager *auth.Manager) error {
-	_, _, err := manager.Store.UserByEmail(context.Background(), demoEmail)
+func seed(authn *auth.Auth, store *auth.SQLiteStore) error {
+	ctx := context.Background()
+	_, err := store.AccountByEmail(ctx, demoEmail)
 	if err == nil {
 		return nil
 	}
 	if !errors.Is(err, auth.ErrNotFound) {
 		return err
 	}
-	if _, err := manager.CreateUser(context.Background(), demoEmail, "Demo", demoPassword); err != nil {
+	if _, err := authn.Register(ctx, demoEmail, "Demo", demoPassword); err != nil {
 		return err
 	}
 	log.Printf("gothic: demo account %s / %s", demoEmail, demoPassword)
@@ -124,82 +148,210 @@ func seed(manager *auth.Manager) error {
 }
 
 func (a *app) loginPage(w http.ResponseWriter, r *http.Request) {
-	if _, ok := a.auth.CurrentUser(r); ok {
+	if _, ok := a.auth.CurrentAccount(r); ok {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
-	next := safeNext(r.URL.Query().Get("next"))
-	a.renderLogin(w, r, http.StatusOK, "", next, "")
+	var body strings.Builder
+	body.WriteString(`<main class="card"><p class="eyebrow">Accounts</p><h1>Sign in</h1>`)
+	writeError(&body, r.URL.Query().Get("error"))
+	body.WriteString(`<form method="post" action="/login">`)
+	writeCSRF(&body, r)
+	body.WriteString(`<input type="hidden" name="next" value="`)
+	body.WriteString(html.EscapeString(r.URL.Query().Get("next")))
+	body.WriteString(`"><label>Email<input type="email" name="email" autocomplete="username"></label>`)
+	body.WriteString(`<label>Password<input type="password" name="password" autocomplete="current-password"></label>`)
+	body.WriteString(`<button type="submit">Sign in</button></form>`)
+	body.WriteString(`<p class="hint">No account? <a href="/register">Create one</a>. Demo: ` + demoEmail + ` / ` + demoPassword + `</p></main>`)
+	writePage(w, r, http.StatusOK, "Sign in", body.String())
 }
 
-func (a *app) login(w http.ResponseWriter, r *http.Request) {
-	if err := r.ParseForm(); err != nil {
-		gothic.WriteError(w, r, gothic.BadRequest("invalid form data"))
+func (a *app) registerPage(w http.ResponseWriter, r *http.Request) {
+	if _, ok := a.auth.CurrentAccount(r); ok {
+		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
-	email := strings.TrimSpace(r.PostForm.Get("email"))
-	password := r.PostForm.Get("password")
-	next := safeNext(strings.TrimSpace(r.PostForm.Get("next")))
-	if email == "" || password == "" {
-		a.renderLogin(w, r, http.StatusBadRequest, email, next, "Enter your email and password.")
-		return
-	}
-	user, err := a.auth.Login(r, email, password)
-	if err != nil {
-		if errors.Is(err, auth.ErrInvalidCredentials) {
-			a.renderLogin(w, r, http.StatusUnauthorized, email, next, "That email and password do not match.")
-			return
-		}
-		gothic.WriteError(w, r, gothic.Internal("internal server error", err))
-		return
-	}
-	log.Printf("gothic: %s signed in", user.Email)
-	http.Redirect(w, r, next, http.StatusSeeOther)
-}
-
-func (a *app) logout(w http.ResponseWriter, r *http.Request) {
-	if err := a.auth.Logout(r); err != nil {
-		gothic.WriteError(w, r, gothic.Internal("internal server error", err))
-		return
-	}
-	http.Redirect(w, r, "/login", http.StatusSeeOther)
+	var body strings.Builder
+	body.WriteString(`<main class="card"><p class="eyebrow">Accounts</p><h1>Create account</h1>`)
+	writeError(&body, r.URL.Query().Get("error"))
+	body.WriteString(`<form method="post" action="/register">`)
+	writeCSRF(&body, r)
+	body.WriteString(`<label>Name<input name="name" autocomplete="name"></label>`)
+	body.WriteString(`<label>Email<input type="email" name="email" autocomplete="username"></label>`)
+	body.WriteString(`<label>Password<input type="password" name="password" autocomplete="new-password"></label>`)
+	body.WriteString(`<button type="submit">Create account</button></form>`)
+	body.WriteString(`<p class="hint">Already registered? <a href="/login">Sign in</a>.</p></main>`)
+	writePage(w, r, http.StatusOK, "Create account", body.String())
 }
 
 func (a *app) home(w http.ResponseWriter, r *http.Request) {
-	user, ok := a.auth.CurrentUser(r)
+	account, ok := a.auth.CurrentAccount(r)
 	if !ok {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
+	keys, err := a.auth.APIKeys(r.Context(), account.ID)
+	if err != nil {
+		gothic.WriteError(w, r, gothic.Internal("internal server error", err))
+		return
+	}
+
 	var body strings.Builder
-	body.WriteString(`<main class="card"><p class="eyebrow">Signed in</p><h1>Hello, `)
-	body.WriteString(html.EscapeString(user.Name))
+	body.WriteString(`<main class="card wide"><p class="eyebrow">Signed in</p><h1>Hello, `)
+	body.WriteString(html.EscapeString(account.Name))
 	body.WriteString(`</h1><p class="muted">`)
-	body.WriteString(html.EscapeString(user.Email))
-	body.WriteString(`</p><form method="post" action="/logout">`)
+	body.WriteString(html.EscapeString(account.Email))
+	body.WriteString(`</p>`)
+
+	if raw := popNewKey(r); raw != "" {
+		body.WriteString(`<p class="success">New API key, shown once:</p><code class="secret">`)
+		body.WriteString(html.EscapeString(raw))
+		body.WriteString(`</code><p class="hint">Send it as <code>Authorization: Bearer &lt;key&gt;</code> to <code>/api/account</code>.</p>`)
+	}
+
+	body.WriteString(`<h2>API keys</h2>`)
+	if len(keys) == 0 {
+		body.WriteString(`<p class="muted">No keys yet.</p>`)
+	} else {
+		body.WriteString(`<div class="keys">`)
+		for _, key := range keys {
+			body.WriteString(`<div class="key"><div><strong>`)
+			body.WriteString(html.EscapeString(key.Name))
+			body.WriteString(`</strong><br><code>`)
+			body.WriteString(html.EscapeString(key.Prefix))
+			body.WriteString(`…</code> <span class="muted">`)
+			body.WriteString(html.EscapeString(strings.Join(key.Scopes, ", ")))
+			body.WriteString(`</span></div><form method="post" action="/keys/revoke">`)
+			writeCSRF(&body, r)
+			body.WriteString(`<input type="hidden" name="id" value="`)
+			body.WriteString(html.EscapeString(key.ID))
+			body.WriteString(`"><button class="danger" type="submit">Revoke</button></form></div>`)
+		}
+		body.WriteString(`</div>`)
+	}
+
+	body.WriteString(`<h2>Create a key</h2><form method="post" action="/keys">`)
 	writeCSRF(&body, r)
-	body.WriteString(`<button type="submit">Sign out</button></form></main>`)
+	body.WriteString(`<label>Name<input name="name" placeholder="laptop"></label>`)
+	body.WriteString(`<label>Scopes<input name="scopes" value="` + apiScope + `"></label>`)
+	body.WriteString(`<button type="submit">Create key</button></form>`)
+	body.WriteString(`<form method="post" action="/logout">`)
+	writeCSRF(&body, r)
+	body.WriteString(`<button class="secondary" type="submit">Sign out</button></form></main>`)
 	writePage(w, r, http.StatusOK, "Account", body.String())
 }
 
-func (a *app) renderLogin(w http.ResponseWriter, r *http.Request, status int, email, next, message string) {
-	var body strings.Builder
-	body.WriteString(`<main class="card"><p class="eyebrow">Accounts</p><h1>Sign in</h1>`)
-	if message != "" {
-		body.WriteString(`<p class="error">`)
-		body.WriteString(html.EscapeString(message))
-		body.WriteString(`</p>`)
+func (a *app) createKey(w http.ResponseWriter, r *http.Request) {
+	account, ok := a.auth.CurrentAccount(r)
+	if !ok {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
 	}
-	body.WriteString(`<form method="post" action="/login">`)
-	writeCSRF(&body, r)
-	body.WriteString(`<input type="hidden" name="next" value="`)
-	body.WriteString(html.EscapeString(next))
-	body.WriteString(`"><label>Email<input type="email" name="email" autocomplete="username" value="`)
-	body.WriteString(html.EscapeString(email))
-	body.WriteString(`"></label><label>Password<input type="password" name="password" autocomplete="current-password"></label>`)
-	body.WriteString(`<button type="submit">Sign in</button></form>`)
-	body.WriteString(`<p class="hint">Demo account: ` + demoEmail + ` / ` + demoPassword + `</p></main>`)
-	writePage(w, r, status, "Sign in", body.String())
+	if err := r.ParseForm(); err != nil {
+		gothic.WriteError(w, r, gothic.BadRequest("invalid form data"))
+		return
+	}
+	name := strings.TrimSpace(r.PostForm.Get("name"))
+	if name == "" {
+		name = "default"
+	}
+	scopes := splitScopes(r.PostForm.Get("scopes"))
+	raw, _, err := a.auth.CreateAPIKey(r.Context(), account.ID, name, scopes, time.Time{})
+	if err != nil {
+		gothic.WriteError(w, r, gothic.Internal("cannot create api key", err))
+		return
+	}
+	if sess := session.Get(r); sess != nil {
+		sess.Set("new_api_key", raw)
+	}
+	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
+func (a *app) revokeKey(w http.ResponseWriter, r *http.Request) {
+	account, ok := a.auth.CurrentAccount(r)
+	if !ok {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		gothic.WriteError(w, r, gothic.BadRequest("invalid form data"))
+		return
+	}
+	if err := a.auth.RevokeAPIKey(r.Context(), account.ID, r.PostForm.Get("id")); err != nil && !errors.Is(err, auth.ErrNotFound) {
+		gothic.WriteError(w, r, gothic.Internal("cannot revoke api key", err))
+		return
+	}
+	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
+func (a *app) apiAccount(w http.ResponseWriter, r *http.Request) {
+	principal, ok := a.auth.CurrentPrincipal(r)
+	if !ok {
+		gothic.WriteError(w, r, gothic.Unauthorized("api key required"))
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"id":     principal.Account.ID,
+		"email":  principal.Account.Email,
+		"name":   principal.Account.Name,
+		"scopes": principal.Scopes,
+	})
+}
+
+func splitScopes(value string) []string {
+	parts := strings.Split(value, ",")
+	scopes := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if scope := strings.TrimSpace(part); scope != "" {
+			scopes = append(scopes, scope)
+		}
+	}
+	if len(scopes) == 0 {
+		return []string{apiScope}
+	}
+	return scopes
+}
+
+func popNewKey(r *http.Request) string {
+	sess := session.Get(r)
+	if sess == nil {
+		return ""
+	}
+	raw := sess.GetString("new_api_key")
+	if raw != "" {
+		sess.Delete("new_api_key")
+	}
+	return raw
+}
+
+func writeError(body *strings.Builder, code string) {
+	message := authErrorMessage(code)
+	if message == "" {
+		return
+	}
+	body.WriteString(`<p class="error">`)
+	body.WriteString(html.EscapeString(message))
+	body.WriteString(`</p>`)
+}
+
+func authErrorMessage(code string) string {
+	switch code {
+	case "invalid_credentials":
+		return "That email and password do not match."
+	case "email_taken":
+		return "That email is already registered."
+	case "weak_password":
+		return "Use at least 8 characters."
+	case "invalid_email":
+		return "Enter a valid email address."
+	case "invalid_form":
+		return "The form could not be read."
+	case "rate_limited":
+		return "Too many attempts. Wait a minute and try again."
+	default:
+		return ""
+	}
 }
 
 func writeCSRF(body *strings.Builder, r *http.Request) {
@@ -213,19 +365,11 @@ func writePage(w http.ResponseWriter, r *http.Request, status int, title, body s
 	w.WriteHeader(status)
 	doc := gothic.Document{
 		Title:       title,
-		Description: "Session, CSRF, and password example for gothic.",
+		Description: "Session, API key, and password example for gothic.",
 		Styles:      []string{"/style.css"},
 	}
 	_ = gothic.WriteDocument(w, r, doc, gothic.ComponentFunc(func(ctx context.Context, w io.Writer) error {
 		_, err := io.WriteString(w, body)
 		return err
 	}))
-}
-
-// safeNext only allows same-origin absolute paths.
-func safeNext(next string) string {
-	if next == "" || !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") {
-		return "/"
-	}
-	return next
 }
