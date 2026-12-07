@@ -308,7 +308,8 @@ These ship as separate Go modules:
 - [`session`](../../session/README.md): server sessions with signed cookies and
   memory or SQL stores.
 - [`auth`](../../auth/README.md): accounts, argon2id passwords, session and
-  API key guards, login throttling, and a SQLite reference store.
+  API key guards, login throttling, OAuth/OIDC providers, and a SQLite
+  reference store.
 - [`browser`](05-browser.md): curated browser APIs.
 - [`virtual`](06-long-lists.md): long-list windowing.
 - [`ui`](../../ui/README.md): the component kit.
@@ -318,5 +319,5 @@ planned.
 
 ## Not included yet
 
-OAuth and OIDC, JWT, OpenAPI, protobuf, gRPC, mail, and background jobs. All of
-those are additive to the surface above.
+JWT, OpenAPI, protobuf, gRPC, mail, and background jobs. All of those are
+additive to the surface above.

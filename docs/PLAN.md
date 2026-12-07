@@ -203,13 +203,13 @@ from the server and reconciled. There is no virtual DOM.
 | `health.go` | Opt-in liveness and readiness endpoints. |
 | `csrf.go` | Signed double-submit CSRF protection. |
 | `session/` | Server sessions, shipped as its own module. |
-| `auth/` | Accounts, argon2id passwords, session and API key guards, login throttling, and a SQLite reference store, shipped as its own module. |
+| `auth/` | Accounts, argon2id passwords, session and API key guards, login throttling, OAuth/OIDC providers, explicit identity linking, and a SQLite reference store, shipped as its own module. |
 | `gothicest/` | `NewTestServer` for app tests. |
 | `document.go` | HTML document, metadata, icons, stylesheets, and previews. |
 | `examples/guestbook/` | The introductory app: state, a typed procedure, a list, and a component. |
 | `examples/components/` | The pure-component demo. |
 | `examples/todo/` | The SQLite todo demo. |
-| `examples/accounts/` | Sessions, CSRF, and login with password hashes, in its own module. |
+| `examples/accounts/` | Sessions, CSRF, password login, API keys, and OAuth linking, in its own module. |
 | `ui/` | Headless, independently versioned UI kit module. |
 | `examples/gothicbook/` | The UI kit design system demo. |
 | `examples/router/` | Path-based URL state, route links, and browser interop. |
@@ -296,7 +296,8 @@ Optional modules:
 
 - `session`: server sessions with signed cookies and memory or SQL stores.
 - `auth`: accounts, argon2id passwords, session and API key guards, login
-  throttling, and a SQLite reference store.
+  throttling, OAuth/OIDC providers, explicit identity linking, and a SQLite
+  reference store.
 - `browser`: curated browser APIs.
 - `virtual`: long-list windowing.
 - `ui`: the component kit.

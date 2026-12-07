@@ -1,9 +1,10 @@
 # gothic/auth
 
 Optional authentication for gothic: accounts, argon2id passwords, server
-sessions, and scoped API keys. The module owns no database and ships no UI. It
-depends on core gothic for HTTP errors and on `gothic/session` through the
-`gsession` adapter.
+sessions, scoped API keys, and OAuth 2.0 or OpenID Connect providers. The module
+owns no database and ships no UI. It depends on core gothic for HTTP errors, on
+`gothic/session` through the `gsession` adapter, and on `golang.org/x/oauth2` and
+`github.com/coreos/go-oidc/v3` for the `auth/oauth` subpackage.
 
 ```sh
 go get github.com/metruzanca/gothic/auth
@@ -55,7 +56,7 @@ yours; the package ships no HTML.
 - **Account**: a local user with an optional unique email.
 - **Credential**: a secret that authenticates an account, such as a password or
   an API key.
-- **Identity**: a link to an external provider, planned for the OAuth release.
+- **Identity**: a link to an external provider, keyed by provider and subject.
 
 ```go
 account, err := authn.Register(ctx, "ada@example.com", "Ada", "correct horse")
@@ -97,6 +98,64 @@ clients cannot fetch a token:
 gothic.WithCSRF(gothic.WithCSRFExempt("/api/"))
 ```
 
+## OAuth and OIDC
+
+`auth/oauth` runs the authorization code flow with state, PKCE, and an OIDC
+nonce. Provider tokens are discarded after the profile fetch.
+
+```go
+authn := auth.New(
+	auth.WithAccounts(store),
+	auth.WithPasswords(store),
+	auth.WithIdentities(store),
+	auth.WithSessions(gsession.New(sessions)),
+)
+oauthn := oauth.New(authn,
+	oauth.WithSessions(gsession.New(sessions)),
+	oauth.WithProvider(oauth.GitHub(oauth.Config{
+		ClientID:     id,
+		ClientSecret: secret,
+		RedirectURL:  "https://app.example.com/auth/github/callback",
+	})),
+	oauth.WithAfterLogin("/"),
+	oauth.WithAfterLink("/account"),
+)
+
+s.Get("/auth/github", oauthn.Begin("github"))
+s.Get("/auth/github/callback", oauthn.Callback("github"))
+```
+
+Google and generic OIDC use discovery, so their constructors return an error:
+
+```go
+google, err := oauth.Google(ctx, oauth.Config{ /* ... */ })
+provider, err := oauth.OIDC(ctx, oauth.OIDCConfig{
+	Issuer:       "https://issuer.example.com",
+	ClientID:     id,
+	ClientSecret: secret,
+	RedirectURL:  redirect,
+})
+```
+
+Presets are `oauth.Google`, `oauth.GitHub`, `oauth.Discord`, and `oauth.OIDC`.
+Default scopes are `openid email profile` for OIDC, `read:user user:email` for
+GitHub, and `identify email` for Discord.
+
+Behavior:
+
+- An existing `(provider, subject)` identity signs in its account.
+- A new identity creates an account. The account email is set only when the
+  provider reports a verified email; the claim still lives on the identity.
+- If the email already belongs to an account, the callback redirects with
+  `?error=account_exists`. It never auto-links. Sign in with the existing
+  method, then connect the provider from the account page.
+- `?link=1` on `Begin` links the identity to the signed-in account. The callback
+  redirects with `?error=identity_taken` when the identity belongs elsewhere.
+
+Transient flow state lives in the gothic session under `gothic_oauth`, so one
+flow runs at a time per session. The callback is a GET; the state value protects
+it. Provider errors redirect to the login path with `?error=oauth_<code>`.
+
 ## Stores
 
 ```go
@@ -111,6 +170,14 @@ type PasswordStore interface {
 	SetPassword(ctx context.Context, accountID, hash string) error
 }
 
+type IdentityStore interface {
+	CreateAccountWithIdentity(ctx context.Context, in NewAccount, identity Identity) (Account, error)
+	IdentityByProviderSubject(ctx context.Context, provider, subject string) (Identity, error)
+	IdentitiesByAccount(ctx context.Context, accountID string) ([]Identity, error)
+	LinkIdentity(ctx context.Context, accountID string, identity Identity) (Identity, error)
+	UnlinkIdentity(ctx context.Context, accountID, provider, subject string) error
+}
+
 type APIKeyStore interface {
 	CreateAPIKey(ctx context.Context, key APIKey) (APIKey, error)
 	APIKeyByHash(ctx context.Context, hash string) (APIKey, error)
@@ -120,8 +187,9 @@ type APIKeyStore interface {
 }
 ```
 
-- `auth.NewSQLiteStore(db)` creates `gothic_accounts`, `gothic_passwords`, and
-  `gothic_api_keys`. It is a reference adapter, not a database layer.
+- `auth.NewSQLiteStore(db)` creates `gothic_accounts`, `gothic_passwords`,
+  `gothic_identities`, and `gothic_api_keys`. It is a reference adapter, not a
+  database layer.
 - `auth.NewMemoryStore()` is for tests and examples.
 - Other databases implement the interfaces directly. `CreateAccountWithPassword`
   exists so the first credential is stored atomically; do not split it into two
@@ -151,12 +219,13 @@ type APIKeyStore interface {
 - `ErrNotConfigured`
 - `ErrInvalidAPIKey`
 - `ErrExpiredAPIKey`
+- `ErrIdentityTaken`
 
 `RateLimitError` carries `RetryAfter` and is returned by `Login` when the
 throttle blocks an attempt.
 
 ## Not included yet
 
-OAuth and OIDC, JWT sessions, AT Protocol, email verification, password reset,
-TOTP, WebAuthn, LDAP, roles and policies, and any UI. See `examples/accounts`
-for a complete app.
+JWT sessions, AT Protocol, email verification, password reset, TOTP, WebAuthn,
+LDAP, roles and policies, and any UI. See `examples/accounts` for a complete
+app.

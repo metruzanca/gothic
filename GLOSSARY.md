@@ -258,6 +258,10 @@ _Avoid_: User, member, login
 A link from an Account to an external Provider, keyed by provider and subject.
 _Avoid_: Social login, provider account, profile
 
+**Link**:
+The explicit act of attaching an Identity to the signed-in Account.
+_Avoid_: Connect account, merge accounts, auto-link
+
 **Credential**:
 A secret that authenticates an Account, such as a password or an API key.
 _Avoid_: Login, token, secret
