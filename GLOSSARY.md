@@ -247,3 +247,41 @@ _Avoid_: Dialect, client language, mini Go
 A Go value that writes HTML to an `io.Writer`, represented in code by
 `gothic.Component`.
 _Avoid_: Component, view, template
+
+## Authentication
+
+**Account**:
+A local user of one application, with an optional unique email.
+_Avoid_: User, member, login
+
+**Identity**:
+A link from an Account to an external Provider, keyed by provider and subject.
+_Avoid_: Social login, provider account, profile
+
+**Credential**:
+A secret that authenticates an Account, such as a password or an API key.
+_Avoid_: Login, token, secret
+
+**API key**:
+A scoped Credential for programmatic requests, sent as a Bearer token.
+_Avoid_: Token (alone), access key
+
+**Guard**:
+Middleware that establishes the Principal for a request from one transport.
+_Avoid_: Strategy, auth middleware
+
+**Principal**:
+The Account authenticated for one request, with its scopes and method.
+_Avoid_: Current user, session user
+
+**Provider**:
+An external identity service such as Google, GitHub, or Bluesky.
+_Avoid_: IdP, identity source, auth provider
+
+**Server session**:
+Server-side state referenced by a signed cookie that keeps a browser signed in.
+_Avoid_: Cookie, login state, auth session
+
+**Store**:
+A storage implementation of the auth interfaces, such as SQLiteStore.
+_Avoid_: Provider, repository, adapter
