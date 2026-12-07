@@ -16,6 +16,7 @@ type MemoryStore struct {
 	accounts     map[string]Account
 	byEmail      map[string]string
 	passwords    map[string]string
+	identities   map[string]Identity
 	apiKeys      map[string]APIKey
 	apiKeyByHash map[string]string
 }
@@ -26,6 +27,7 @@ func NewMemoryStore() *MemoryStore {
 		accounts:     map[string]Account{},
 		byEmail:      map[string]string{},
 		passwords:    map[string]string{},
+		identities:   map[string]Identity{},
 		apiKeys:      map[string]APIKey{},
 		apiKeyByHash: map[string]string{},
 	}
@@ -78,8 +80,20 @@ func (s *MemoryStore) CreateAccountWithPassword(ctx context.Context, in NewAccou
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, ok := s.byEmail[email]; ok {
-		return Account{}, ErrEmailTaken
+	account, err := s.createAccountLocked(NewAccount{Email: email, Name: in.Name})
+	if err != nil {
+		return Account{}, err
+	}
+	s.passwords[account.ID] = hash
+	return account, nil
+}
+
+func (s *MemoryStore) createAccountLocked(in NewAccount) (Account, error) {
+	email := NormalizeEmail(in.Email)
+	if email != "" {
+		if _, ok := s.byEmail[email]; ok {
+			return Account{}, ErrEmailTaken
+		}
 	}
 	account := Account{
 		ID:        newID(),
@@ -88,8 +102,9 @@ func (s *MemoryStore) CreateAccountWithPassword(ctx context.Context, in NewAccou
 		CreatedAt: time.Now(),
 	}
 	s.accounts[account.ID] = account
-	s.byEmail[email] = account.ID
-	s.passwords[account.ID] = hash
+	if email != "" {
+		s.byEmail[email] = account.ID
+	}
 	return account, nil
 }
 
@@ -118,6 +133,106 @@ func (s *MemoryStore) SetPassword(ctx context.Context, accountID, hash string) e
 		return ErrNotFound
 	}
 	s.passwords[accountID] = hash
+	return nil
+}
+
+// CreateAccountWithIdentity implements IdentityStore.
+func (s *MemoryStore) CreateAccountWithIdentity(ctx context.Context, in NewAccount, identity Identity) (Account, error) {
+	if err := ctx.Err(); err != nil {
+		return Account{}, err
+	}
+	identity, err := normalizeIdentity(identity)
+	if err != nil {
+		return Account{}, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.identities[identityKey(identity.Provider, identity.Subject)]; ok {
+		return Account{}, ErrIdentityTaken
+	}
+	account, err := s.createAccountLocked(in)
+	if err != nil {
+		return Account{}, err
+	}
+	identity.AccountID = account.ID
+	identity.CreatedAt = account.CreatedAt
+	s.identities[identityKey(identity.Provider, identity.Subject)] = identity
+	return account, nil
+}
+
+// IdentityByProviderSubject implements IdentityStore.
+func (s *MemoryStore) IdentityByProviderSubject(ctx context.Context, provider, subject string) (Identity, error) {
+	if err := ctx.Err(); err != nil {
+		return Identity{}, err
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	identity, ok := s.identities[identityKey(provider, subject)]
+	if !ok {
+		return Identity{}, ErrNotFound
+	}
+	return identity, nil
+}
+
+// IdentitiesByAccount implements IdentityStore.
+func (s *MemoryStore) IdentitiesByAccount(ctx context.Context, accountID string) ([]Identity, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	identities := make([]Identity, 0)
+	for _, identity := range s.identities {
+		if identity.AccountID == accountID {
+			identities = append(identities, identity)
+		}
+	}
+	sort.Slice(identities, func(i, j int) bool {
+		if identities[i].CreatedAt.Equal(identities[j].CreatedAt) {
+			return identityKey(identities[i].Provider, identities[i].Subject) < identityKey(identities[j].Provider, identities[j].Subject)
+		}
+		return identities[i].CreatedAt.Before(identities[j].CreatedAt)
+	})
+	return identities, nil
+}
+
+// LinkIdentity implements IdentityStore.
+func (s *MemoryStore) LinkIdentity(ctx context.Context, accountID string, identity Identity) (Identity, error) {
+	if err := ctx.Err(); err != nil {
+		return Identity{}, err
+	}
+	identity, err := normalizeIdentity(identity)
+	if err != nil {
+		return Identity{}, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.accounts[accountID]; !ok {
+		return Identity{}, ErrNotFound
+	}
+	key := identityKey(identity.Provider, identity.Subject)
+	if _, ok := s.identities[key]; ok {
+		return Identity{}, ErrIdentityTaken
+	}
+	identity.AccountID = accountID
+	identity.CreatedAt = time.Now()
+	s.identities[key] = identity
+	return identity, nil
+}
+
+// UnlinkIdentity implements IdentityStore.
+func (s *MemoryStore) UnlinkIdentity(ctx context.Context, accountID, provider, subject string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	key := identityKey(provider, subject)
+	identity, ok := s.identities[key]
+	if !ok || identity.AccountID != accountID {
+		return ErrNotFound
+	}
+	delete(s.identities, key)
 	return nil
 }
 

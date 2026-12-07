@@ -31,6 +31,7 @@ var (
 	ErrNotConfigured      = errors.New("auth: not configured")
 	ErrInvalidAPIKey      = errors.New("auth: invalid api key")
 	ErrExpiredAPIKey      = errors.New("auth: expired api key")
+	ErrIdentityTaken      = errors.New("auth: identity already linked")
 )
 
 // Method reports how a request was authenticated.
@@ -63,12 +64,13 @@ func (e *RateLimitError) Error() string {
 
 // Auth connects credentials, guards, and handlers to an account store.
 type Auth struct {
-	accounts  AccountStore
-	passwords PasswordStore
-	apiKeys   APIKeyStore
-	sessions  SessionSource
-	throttle  Throttle
-	policy    PasswordPolicy
+	accounts   AccountStore
+	passwords  PasswordStore
+	identities IdentityStore
+	apiKeys    APIKeyStore
+	sessions   SessionSource
+	throttle   Throttle
+	policy     PasswordPolicy
 
 	sessionKey      string
 	loginPath       string
@@ -99,6 +101,12 @@ func WithPasswords(store PasswordStore) Option {
 // WithAPIKeys sets the API key store. It is required for API key support.
 func WithAPIKeys(store APIKeyStore) Option {
 	return func(a *Auth) { a.apiKeys = store }
+}
+
+// WithIdentities sets the identity store. It is required for external
+// providers and account linking.
+func WithIdentities(store IdentityStore) Option {
+	return func(a *Auth) { a.identities = store }
 }
 
 // WithSessions sets the session source. It is required for session login.

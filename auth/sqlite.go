@@ -22,6 +22,18 @@ var sqliteSchema = []string{
 		hash       TEXT NOT NULL,
 		updated_at INTEGER NOT NULL
 	)`,
+	`CREATE TABLE IF NOT EXISTS gothic_identities (
+		provider       TEXT NOT NULL,
+		subject        TEXT NOT NULL,
+		account_id     TEXT NOT NULL REFERENCES gothic_accounts(id) ON DELETE CASCADE,
+		email          TEXT NOT NULL DEFAULT '',
+		email_verified INTEGER NOT NULL DEFAULT 0,
+		name           TEXT NOT NULL DEFAULT '',
+		avatar_url     TEXT NOT NULL DEFAULT '',
+		created_at     INTEGER NOT NULL,
+		PRIMARY KEY (provider, subject)
+	)`,
+	`CREATE INDEX IF NOT EXISTS gothic_identities_account ON gothic_identities(account_id)`,
 	`CREATE TABLE IF NOT EXISTS gothic_api_keys (
 		id           TEXT PRIMARY KEY,
 		account_id   TEXT NOT NULL REFERENCES gothic_accounts(id) ON DELETE CASCADE,
@@ -91,7 +103,7 @@ func (s *SQLiteStore) CreateAccountWithPassword(ctx context.Context, in NewAccou
 	defer tx.Rollback()
 	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO gothic_accounts (id, email, name, created_at) VALUES (?, ?, ?, ?)`,
-		account.ID, account.Email, account.Name, account.CreatedAt.Unix(),
+		account.ID, nullableEmail(account.Email), account.Name, account.CreatedAt.Unix(),
 	); err != nil {
 		if isUniqueViolation(err) {
 			return Account{}, ErrEmailTaken
@@ -143,6 +155,133 @@ func (s *SQLiteStore) SetPassword(ctx context.Context, accountID, hash string) e
 		accountID, hash, time.Now().Unix(),
 	)
 	return err
+}
+
+// CreateAccountWithIdentity implements IdentityStore.
+func (s *SQLiteStore) CreateAccountWithIdentity(ctx context.Context, in NewAccount, identity Identity) (Account, error) {
+	identity, err := normalizeIdentity(identity)
+	if err != nil {
+		return Account{}, err
+	}
+	account := Account{
+		ID:        newID(),
+		Email:     NormalizeEmail(in.Email),
+		Name:      strings.TrimSpace(in.Name),
+		CreatedAt: time.Now(),
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Account{}, err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO gothic_accounts (id, email, name, created_at) VALUES (?, ?, ?, ?)`,
+		account.ID, nullableEmail(account.Email), account.Name, account.CreatedAt.Unix(),
+	); err != nil {
+		if isUniqueViolation(err) {
+			return Account{}, ErrEmailTaken
+		}
+		return Account{}, err
+	}
+	identity.AccountID = account.ID
+	identity.CreatedAt = account.CreatedAt
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO gothic_identities (provider, subject, account_id, email, email_verified, name, avatar_url, created_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		identity.Provider, identity.Subject, identity.AccountID, identity.Email,
+		boolInt(identity.EmailVerified), identity.Name, identity.AvatarURL, identity.CreatedAt.Unix(),
+	); err != nil {
+		if isUniqueViolation(err) {
+			return Account{}, ErrIdentityTaken
+		}
+		return Account{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Account{}, err
+	}
+	return account, nil
+}
+
+// IdentityByProviderSubject implements IdentityStore.
+func (s *SQLiteStore) IdentityByProviderSubject(ctx context.Context, provider, subject string) (Identity, error) {
+	return scanIdentity(s.db.QueryRowContext(ctx,
+		`SELECT provider, subject, account_id, email, email_verified, name, avatar_url, created_at
+		 FROM gothic_identities WHERE provider = ? AND subject = ?`, provider, subject,
+	))
+}
+
+// IdentitiesByAccount implements IdentityStore.
+func (s *SQLiteStore) IdentitiesByAccount(ctx context.Context, accountID string) ([]Identity, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT provider, subject, account_id, email, email_verified, name, avatar_url, created_at
+		 FROM gothic_identities WHERE account_id = ? ORDER BY created_at ASC, provider ASC`, accountID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	identities := make([]Identity, 0)
+	for rows.Next() {
+		identity, err := scanIdentity(rows)
+		if err != nil {
+			return nil, err
+		}
+		identities = append(identities, identity)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return identities, nil
+}
+
+// LinkIdentity implements IdentityStore.
+func (s *SQLiteStore) LinkIdentity(ctx context.Context, accountID string, identity Identity) (Identity, error) {
+	identity, err := normalizeIdentity(identity)
+	if err != nil {
+		return Identity{}, err
+	}
+	var exists int
+	if err := s.db.QueryRowContext(ctx,
+		`SELECT 1 FROM gothic_accounts WHERE id = ?`, accountID,
+	).Scan(&exists); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return Identity{}, ErrNotFound
+		}
+		return Identity{}, err
+	}
+	identity.AccountID = accountID
+	identity.CreatedAt = time.Now()
+	if _, err := s.db.ExecContext(ctx,
+		`INSERT INTO gothic_identities (provider, subject, account_id, email, email_verified, name, avatar_url, created_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		identity.Provider, identity.Subject, identity.AccountID, identity.Email,
+		boolInt(identity.EmailVerified), identity.Name, identity.AvatarURL, identity.CreatedAt.Unix(),
+	); err != nil {
+		if isUniqueViolation(err) {
+			return Identity{}, ErrIdentityTaken
+		}
+		return Identity{}, err
+	}
+	return identity, nil
+}
+
+// UnlinkIdentity implements IdentityStore.
+func (s *SQLiteStore) UnlinkIdentity(ctx context.Context, accountID, provider, subject string) error {
+	result, err := s.db.ExecContext(ctx,
+		`DELETE FROM gothic_identities WHERE account_id = ? AND provider = ? AND subject = ?`,
+		accountID, provider, subject,
+	)
+	if err != nil {
+		return err
+	}
+	removed, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if removed == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 // CreateAPIKey implements APIKeyStore.
@@ -244,6 +383,23 @@ func scanAccount(row rowScanner) (Account, error) {
 	return account, nil
 }
 
+func scanIdentity(row rowScanner) (Identity, error) {
+	var (
+		identity Identity
+		verified int
+		created  int64
+	)
+	if err := row.Scan(&identity.Provider, &identity.Subject, &identity.AccountID, &identity.Email, &verified, &identity.Name, &identity.AvatarURL, &created); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return Identity{}, ErrNotFound
+		}
+		return Identity{}, err
+	}
+	identity.EmailVerified = verified != 0
+	identity.CreatedAt = time.Unix(created, 0)
+	return identity, nil
+}
+
 func scanAPIKey(row rowScanner) (APIKey, error) {
 	var (
 		key       APIKey
@@ -278,6 +434,20 @@ func nullableTime(t time.Time) any {
 		return nil
 	}
 	return t.Unix()
+}
+
+func nullableEmail(email string) any {
+	if email == "" {
+		return nil
+	}
+	return email
+}
+
+func boolInt(value bool) int {
+	if value {
+		return 1
+	}
+	return 0
 }
 
 func isUniqueViolation(err error) bool {

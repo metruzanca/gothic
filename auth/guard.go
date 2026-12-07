@@ -16,6 +16,7 @@ import (
 type Session interface {
 	GetString(key string) string
 	Set(key string, value any)
+	Delete(key string)
 	Regenerate()
 	Destroy()
 }

@@ -32,6 +32,7 @@ func newEnv(t *testing.T) *env {
 	authn := auth.New(
 		auth.WithAccounts(store),
 		auth.WithPasswords(store),
+		auth.WithIdentities(store),
 		auth.WithAPIKeys(store),
 		auth.WithSessions(gsession.New(sessions)),
 		auth.WithThrottle(auth.NewMemoryThrottle(
@@ -63,6 +64,21 @@ func newEnv(t *testing.T) *env {
 	s.Post("/register", authn.RegisterHandler)
 	s.Post("/login", authn.LoginHandler)
 	s.Post("/logout", authn.LogoutHandler)
+	s.Get("/test/identity", func(w http.ResponseWriter, r *http.Request) {
+		identity := auth.Identity{
+			Provider:      r.URL.Query().Get("provider"),
+			Subject:       r.URL.Query().Get("subject"),
+			Email:         r.URL.Query().Get("email"),
+			EmailVerified: r.URL.Query().Get("verified") == "1",
+			Name:          r.URL.Query().Get("name"),
+		}
+		account, err := authn.LoginWithIdentity(r, identity)
+		if err != nil {
+			gothic.WriteError(w, r, gothic.BadRequest(err.Error()))
+			return
+		}
+		_, _ = io.WriteString(w, account.Name)
+	})
 	s.Handle("/me", authn.RequireSession(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		account, _ := authn.CurrentAccount(r)
 		_, _ = io.WriteString(w, account.Name)
