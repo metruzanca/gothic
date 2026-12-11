@@ -213,9 +213,9 @@ func init() {
 	gothic.RegisterModule("/_gothic/modules/app_gothic.js", appJS)
 }
 
-// RegisterProcedures mounts the declared procedures on s.
-func RegisterProcedures(s *gothic.Server, impl Procedures) {
-	s.RegisterProcedure("Post", func(ctx context.Context, body []byte) (any, error) {
+// RegisterProcedures registers the declared procedures with reg.
+func RegisterProcedures(reg gothic.ProcedureRegistrar, impl Procedures) {
+	reg.RegisterProcedure("Post", func(ctx context.Context, body []byte) (any, error) {
 		var arg0 string
 		if err := gothic.UnmarshalArgs(body, &arg0); err != nil {
 			return nil, err

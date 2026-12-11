@@ -906,9 +906,9 @@ func init() {
 	gothic.RegisterModule("/_gothic/modules/app_components_gothic.js", appComponentsJS)
 }
 
-// RegisterProcedures mounts the declared procedures on s.
-func RegisterProcedures(s *gothic.Server, impl Procedures) {
-	s.RegisterProcedure("Greeting", func(ctx context.Context, body []byte) (any, error) {
+// RegisterProcedures registers the declared procedures with reg.
+func RegisterProcedures(reg gothic.ProcedureRegistrar, impl Procedures) {
+	reg.RegisterProcedure("Greeting", func(ctx context.Context, body []byte) (any, error) {
 		var arg0 string
 		if err := gothic.UnmarshalArgs(body, &arg0); err != nil {
 			return nil, err
@@ -923,8 +923,8 @@ func Greeting(name string) (string, error) {
 }
 
 // RegisterComponentLoaders registers server loaders for stateful components.
-func RegisterComponentLoaders(s *gothic.Server) {
-	s.RegisterProcedure("__gothic_load_CounterPage", func(ctx context.Context, body []byte) (any, error) {
+func RegisterComponentLoaders(reg gothic.ProcedureRegistrar) {
+	reg.RegisterProcedure("__gothic_load_CounterPage", func(ctx context.Context, body []byte) (any, error) {
 		var model CounterModel
 		loaded, err := model.Load(ctx, gothic.Request(ctx))
 		if err != nil {

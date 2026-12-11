@@ -91,7 +91,7 @@ func TestGenerateAppView(t *testing.T) {
 		`func (m Model) View() gothic.Component`,
 		`stateJSON, err := json.Marshal(model)`,
 		`for _, m := range model.Messages`,
-		`func RegisterProcedures(s *gothic.Server, impl Procedures)`,
+		`func RegisterProcedures(reg gothic.ProcedureRegistrar, impl Procedures)`,
 		`func Ping() (string, error)`,
 	} {
 		if !strings.Contains(src, want) {
@@ -578,7 +578,7 @@ func (m WidgetModel) Load(ctx context.Context, r *http.Request, props WidgetProp
 	for _, want := range []string{
 		`model, err := model.Load(ctx, gothic.Request(ctx), props)`,
 		`if err != nil {`,
-		`func RegisterComponentLoaders(s *gothic.Server) {`,
+		`func RegisterComponentLoaders(reg gothic.ProcedureRegistrar) {`,
 		`"__gothic_load_Widget"`,
 		`loaded, err := model.Load(ctx, gothic.Request(ctx), props)`,
 	} {

@@ -2342,9 +2342,9 @@ func init() {
 	gothic.RegisterModule("/_gothic/modules/app_gothic.js", appJS)
 }
 
-// RegisterProcedures mounts the declared procedures on s.
-func RegisterProcedures(s *gothic.Server, impl Procedures) {
-	s.RegisterProcedure("Increment", func(ctx context.Context, body []byte) (any, error) {
+// RegisterProcedures registers the declared procedures with reg.
+func RegisterProcedures(reg gothic.ProcedureRegistrar, impl Procedures) {
+	reg.RegisterProcedure("Increment", func(ctx context.Context, body []byte) (any, error) {
 		return impl.Increment(ctx)
 	})
 }

@@ -26,9 +26,6 @@ const (
 	RPCPrefix       = frameworkPrefix + "/rpc/"
 )
 
-// ProcedureFunc handles a server procedure call.
-type ProcedureFunc func(ctx context.Context, body []byte) (any, error)
-
 // Server is the gothic HTTP server. It wraps a chi router, serves the client
 // runtime and generated modules, dispatches procedure calls, and runs the
 // global middleware chain.

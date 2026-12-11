@@ -884,10 +884,10 @@ func (g *templateGen) writeStatefulCall(b *strings.Builder, call *parser.Compone
 
 func writeAppRegistrar(b *strings.Builder, app *goapp.App) {
 	iface := app.ProceduresType
-	fmt.Fprintf(b, "// Register%s mounts the declared procedures on s.\n", iface)
-	fmt.Fprintf(b, "func Register%s(s *gothic.Server, impl %s) {\n", iface, iface)
+	fmt.Fprintf(b, "// Register%s registers the declared procedures with reg.\n", iface)
+	fmt.Fprintf(b, "func Register%s(reg gothic.ProcedureRegistrar, impl %s) {\n", iface, iface)
 	for _, p := range app.Procedures {
-		fmt.Fprintf(b, "\ts.RegisterProcedure(%s, func(ctx context.Context, body []byte) (any, error) {\n", strconv.Quote(p.Name))
+		fmt.Fprintf(b, "\treg.RegisterProcedure(%s, func(ctx context.Context, body []byte) (any, error) {\n", strconv.Quote(p.Name))
 		if len(p.Params) > 0 {
 			refs := make([]string, len(p.Params))
 			for i, param := range p.Params {
@@ -939,9 +939,9 @@ func writeComponentLoaders(b *strings.Builder, components []*Stateful) {
 		return
 	}
 	b.WriteString("// RegisterComponentLoaders registers server loaders for stateful components.\n")
-	b.WriteString("func RegisterComponentLoaders(s *gothic.Server) {\n")
+	b.WriteString("func RegisterComponentLoaders(reg gothic.ProcedureRegistrar) {\n")
 	for _, comp := range loads {
-		fmt.Fprintf(b, "\ts.RegisterProcedure(%q, func(ctx context.Context, body []byte) (any, error) {\n", "__gothic_load_"+comp.Name)
+		fmt.Fprintf(b, "\treg.RegisterProcedure(%q, func(ctx context.Context, body []byte) (any, error) {\n", "__gothic_load_"+comp.Name)
 		fmt.Fprintf(b, "\t\tvar model %s\n", comp.GoModelType())
 		args := "ctx, gothic.Request(ctx)"
 		if comp.PropsType != "" {

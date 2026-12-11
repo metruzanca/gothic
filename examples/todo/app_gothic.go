@@ -816,12 +816,12 @@ func init() {
 	gothic.RegisterModule("/_gothic/modules/app_gothic.js", appJS)
 }
 
-// RegisterProcedures mounts the declared procedures on s.
-func RegisterProcedures(s *gothic.Server, impl Procedures) {
-	s.RegisterProcedure("ListTodos", func(ctx context.Context, body []byte) (any, error) {
+// RegisterProcedures registers the declared procedures with reg.
+func RegisterProcedures(reg gothic.ProcedureRegistrar, impl Procedures) {
+	reg.RegisterProcedure("ListTodos", func(ctx context.Context, body []byte) (any, error) {
 		return impl.ListTodos(ctx)
 	})
-	s.RegisterProcedure("AddTodo", func(ctx context.Context, body []byte) (any, error) {
+	reg.RegisterProcedure("AddTodo", func(ctx context.Context, body []byte) (any, error) {
 		var arg0 string
 		if err := gothic.UnmarshalArgs(body, &arg0); err != nil {
 			return nil, err
@@ -831,7 +831,7 @@ func RegisterProcedures(s *gothic.Server, impl Procedures) {
 		}
 		return nil, nil
 	})
-	s.RegisterProcedure("SetTodoTitle", func(ctx context.Context, body []byte) (any, error) {
+	reg.RegisterProcedure("SetTodoTitle", func(ctx context.Context, body []byte) (any, error) {
 		var arg0 int64
 		var arg1 string
 		if err := gothic.UnmarshalArgs(body, &arg0, &arg1); err != nil {
@@ -842,7 +842,7 @@ func RegisterProcedures(s *gothic.Server, impl Procedures) {
 		}
 		return nil, nil
 	})
-	s.RegisterProcedure("ToggleTodo", func(ctx context.Context, body []byte) (any, error) {
+	reg.RegisterProcedure("ToggleTodo", func(ctx context.Context, body []byte) (any, error) {
 		var arg0 int64
 		if err := gothic.UnmarshalArgs(body, &arg0); err != nil {
 			return nil, err
@@ -852,7 +852,7 @@ func RegisterProcedures(s *gothic.Server, impl Procedures) {
 		}
 		return nil, nil
 	})
-	s.RegisterProcedure("SetAllCompleted", func(ctx context.Context, body []byte) (any, error) {
+	reg.RegisterProcedure("SetAllCompleted", func(ctx context.Context, body []byte) (any, error) {
 		var arg0 bool
 		if err := gothic.UnmarshalArgs(body, &arg0); err != nil {
 			return nil, err
@@ -862,7 +862,7 @@ func RegisterProcedures(s *gothic.Server, impl Procedures) {
 		}
 		return nil, nil
 	})
-	s.RegisterProcedure("DeleteTodo", func(ctx context.Context, body []byte) (any, error) {
+	reg.RegisterProcedure("DeleteTodo", func(ctx context.Context, body []byte) (any, error) {
 		var arg0 int64
 		if err := gothic.UnmarshalArgs(body, &arg0); err != nil {
 			return nil, err
@@ -872,7 +872,7 @@ func RegisterProcedures(s *gothic.Server, impl Procedures) {
 		}
 		return nil, nil
 	})
-	s.RegisterProcedure("ClearCompleted", func(ctx context.Context, body []byte) (any, error) {
+	reg.RegisterProcedure("ClearCompleted", func(ctx context.Context, body []byte) (any, error) {
 		if err := impl.ClearCompleted(ctx); err != nil {
 			return nil, err
 		}
