@@ -1669,13 +1669,6 @@ func (g *gen) expr(e ast.Expr, ctx exprCtx) (string, error) {
 			return "", g.exprErr(ctx, "use a string, number, or rune literal", "unsupported literal %s", e.Value)
 		}
 	case *ast.SelectorExpr:
-		if e.Sel.Name == "Error" {
-			x, err := g.expr(e.X, ctx)
-			if err != nil {
-				return "", err
-			}
-			return x + ".message", nil
-		}
 		x, err := g.expr(e.X, ctx)
 		if err != nil {
 			return "", err

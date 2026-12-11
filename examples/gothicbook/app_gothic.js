@@ -184,18 +184,18 @@ function render(model) {
   text(region, "0", " ");
   text(region, "1", model.Count);
   ifBlock(region, "2",
-    model.message != "",
+    model.Error != "",
     () => { const frag = document.createDocumentFragment();
     const e28 = document.createElement("p");
     e28.setAttribute("class", "error");
     e28.appendChild(document.createComment("g:text:2:open"));
-    e28.appendChild(document.createTextNode(String(model.message)));
+    e28.appendChild(document.createTextNode(String(model.Error)));
     e28.appendChild(document.createComment("g:text:2:close"));
   frag.appendChild(e28);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "2", model.message);
+    (region) => {   text(region, "2", model.Error);
  },
     (region) => {  });
  },
@@ -693,12 +693,12 @@ function update(m, msg) {
   case "CountLoaded":
   {
     m.Count = msg.Count;
-    m.message = "";
+    m.Error = "";
     break;
   }
   case "CountFailed":
   {
-    m.message = msg.Message;
+    m.Error = msg.Message;
     break;
   }
   case "NameChanged":

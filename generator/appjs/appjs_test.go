@@ -2648,3 +2648,61 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 		}
 	}
 }
+
+const errorFieldApp = `package app
+
+type Model struct{ Error string }
+
+type DraftChanged struct{ Text string }
+
+func (m Model) Init() Cmd { return nil }
+
+func (m Model) Update(msg Msg) (Model, Cmd) {
+	switch msg := msg.(type) {
+	case DraftChanged:
+		m.Error = msg.Text
+	}
+	return m, nil
+}
+`
+
+const errorFieldView = `package app
+
+view App(model Model) {
+	<div>
+		if model.Error != "" {
+			<p>{ model.Error }</p>
+		}
+	</div>
+}
+`
+
+func TestModelFieldNamedError(t *testing.T) {
+	dir := t.TempDir()
+	appPath := filepath.Join(dir, "app.go")
+	if err := os.WriteFile(appPath, []byte(errorFieldApp), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	app, err := goapp.Parse(appPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	view, err := parser.ParseViews("view.gth", []byte(errorFieldView))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := appjs.Generate(view, app, appjs.Options{FileName: "error_field.gth"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(out)
+	if !strings.Contains(src, `model.Error != ""`) {
+		t.Errorf("model field Error should keep its name\n\n%s", src)
+	}
+	if strings.Contains(src, "model.message") {
+		t.Errorf("model field Error must not lower to .message\n\n%s", src)
+	}
+	if !strings.Contains(src, `m.Error = msg.Text;`) {
+		t.Errorf("update should assign the Error field\n\n%s", src)
+	}
+}
