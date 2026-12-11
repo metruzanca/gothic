@@ -8,6 +8,11 @@ import (
 	runtimeclient "github.com/metruzanca/gothic/client/runtime"
 )
 
+// FrameworkPrefix is the URL prefix for the client runtime, generated modules,
+// and procedure calls. The generated client resolves them from this prefix, so
+// a host must serve Assets where it applies.
+const FrameworkPrefix = frameworkPrefix
+
 // Assets returns a handler that serves the client runtime, the generated
 // modules, and the development client. Mount it at the framework prefix under
 // the app's base path, for example at /_gothic/.
