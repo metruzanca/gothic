@@ -1,7 +1,7 @@
 package gothic
 
 import (
-	"encoding/json"
+	"context"
 	"fmt"
 	"html"
 	"io"
@@ -84,8 +84,33 @@ func WithDocument(doc Document) AppOption {
 }
 
 // WriteDocument writes a full HTML document around body. The document is
-// resolved against r for absolute URLs and defaults.
+// resolved against r for absolute URLs and defaults. Use App.Render when the
+// host owns the shell.
 func WriteDocument(w io.Writer, r *http.Request, doc Document, body Component) error {
+	return writeDocument(w, r, doc, func(ctx context.Context, out io.Writer) error {
+		var head strings.Builder
+		writeClientConfig(&head, clientConfigFor(r))
+		if _, err := io.WriteString(out, head.String()); err != nil {
+			return err
+		}
+		if body != nil {
+			if err := body.Render(ctx, out); err != nil {
+				return err
+			}
+		}
+		if DevMode() {
+			var dev strings.Builder
+			writeDevScripts(&dev, r)
+			if _, err := io.WriteString(out, dev.String()); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// writeDocument writes the HTML shell and delegates the body to render.
+func writeDocument(w io.Writer, r *http.Request, doc Document, render func(context.Context, io.Writer) error) error {
 	doc = resolveDocument(doc, r)
 
 	var b strings.Builder
@@ -132,24 +157,17 @@ func WriteDocument(w io.Writer, r *http.Request, doc Document, body Component) e
 			b.WriteString("\n")
 		}
 	}
-	writeRuntimeConfig(&b, r)
 	b.WriteString("</head>\n<body>\n")
 
 	if _, err := io.WriteString(w, b.String()); err != nil {
 		return err
 	}
-	if body != nil {
-		if err := body.Render(WithRequest(r.Context(), r), w); err != nil {
+	if render != nil {
+		if err := render(requestContext(r), w); err != nil {
 			return err
 		}
 	}
-	var footer strings.Builder
-	footer.WriteString("\n")
-	if DevMode() {
-		writeDevScripts(&footer, r)
-	}
-	footer.WriteString("</body>\n</html>\n")
-	_, err := io.WriteString(w, footer.String())
+	_, err := io.WriteString(w, "\n</body>\n</html>\n")
 	return err
 }
 
@@ -266,27 +284,4 @@ func headerValue(r *http.Request, key string) string {
 
 func escape(value string) string {
 	return html.EscapeString(value)
-}
-
-// writeRuntimeConfig exposes the mount base path and the CSRF token to the
-// client runtime. It runs before the generated module script.
-func writeRuntimeConfig(b *strings.Builder, r *http.Request) {
-	if r == nil {
-		return
-	}
-	payload := map[string]string{}
-	if base := BasePath(r.Context()); base != "" {
-		payload["base"] = base
-	}
-	if token := CSRFToken(r); token != "" {
-		payload["csrf"] = token
-	}
-	if len(payload) == 0 {
-		return
-	}
-	data, err := json.Marshal(payload)
-	if err != nil {
-		return
-	}
-	fmt.Fprintf(b, "<script>window.__gothic=Object.assign(window.__gothic||{},%s)</script>\n", data)
 }

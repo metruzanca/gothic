@@ -258,7 +258,7 @@ export async function rpc(name, ...args) {
   const headers = { "Content-Type": "application/json" };
   const config = globalThis.__gothic;
   if (config && config.csrf) {
-    headers["X-Gothic-Csrf"] = config.csrf;
+    headers[config.csrfHeader || "X-Gothic-Csrf"] = config.csrf;
   }
   const res = await fetch(new URL(`_gothic/rpc/${encodeURIComponent(name)}`, appBase), {
     method: "POST",

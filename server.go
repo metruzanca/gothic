@@ -184,14 +184,8 @@ func (s *Server) MountApp(pattern string, app *App, opts ...AppOption) {
 	mountPath := s.routePath(pattern)
 	handler := func(w http.ResponseWriter, r *http.Request) {
 		req := r.WithContext(WithBasePath(r.Context(), s.basePath))
-		view, err := app.view(req)
-		if err != nil {
-			s.logError(req, err)
-			WriteError(w, req, Internal("internal server error", err))
-			return
-		}
 		var page bytes.Buffer
-		if err := WriteDocument(&page, req, doc, view); err != nil {
+		if err := app.RenderDocument(&page, req, doc); err != nil {
 			s.logError(req, err)
 			WriteError(w, req, Internal("internal server error", err))
 			return
