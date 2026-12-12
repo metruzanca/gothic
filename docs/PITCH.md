@@ -1,5 +1,11 @@
 # gothic
 
+> gothic is the UI layer. The server, sessions, auth, and examples live in
+> [Cathedral](https://github.com/metruzanca/cathedral), and the Laravel Go
+> integration lives in
+> [laravel-gothic](https://github.com/metruzanca/laravel-gothic). Sections below
+> that mention a built-in server describe the host.
+
 **One language. Server-rendered HTML. Surgical client-side DOM updates. No JavaScript tax.**
 
 ## The gap

@@ -123,20 +123,12 @@ the same shape.
 | `client/runtime/` | Embedded runtime helpers for text, lists, branches, attrs, events, and RPC |
 | `cmd/gothic/` | The `gothic generate` CLI |
 | `gothic.go` | `Model`, `Msg`, `Cmd`, `PropsChanged`, `Children`, and the app registry |
-| `server.go` | chi server, procedures, the global middleware chain, and `MountApp` |
-| `scope.go` | Scoped apps, base paths, and route prefixing |
-| `middleware.go` | Request IDs, panic recovery, access logs, and trusted proxies |
-| `serve.go` | `http.Server` timeouts, TLS, and graceful shutdown |
-| `option.go` | Server options |
-| `asset.go` | Embedded assets with ETags and range support |
-| `error.go` | Typed HTTP errors with status, code, and fields |
-| `http.go` | JSON helpers and error responses |
-| `health.go` | Opt-in liveness and readiness endpoints |
-| `csrf.go` | Signed double-submit CSRF protection |
-| `session/` | Server sessions, shipped as its own module |
-| `auth/` | argon2id passwords, session login, and user middleware, shipped as its own module |
-| `gothicest/` | `NewTestServer` for app tests |
-| `document.go` | HTML document, metadata, icons, stylesheets, and previews |
+| `markup.go` | Markup and document rendering, client config, base paths |
+| `assets.go` | Runtime, module, and dev client handler |
+| `procedure.go` | The procedure contract hosts register |
+| `error.go` | Typed errors procedures return to the client |
+| `http.go` | JSON content type and body limit shared with hosts |
+| `document.go` | HTML document, metadata, icons, and stylesheets |
 | `route/` | Path pattern matching shared by the server and client |
 | `browser/` | Curated browser APIs, shipped as its own module |
 | `virtual/` | Long-list window math, shipped as its own module |
@@ -162,9 +154,7 @@ go build ./...
 go vet ./...
 go test -count=1 ./...
 node --check client/runtime/gothic.js
-node --check examples/guestbook/app_gothic.js
-node --check examples/router/app_gothic.js
-node --check virtual/example/app_gothic.js
+node --check client/dev/dev.js
 ```
 
 Nested modules have their own tests:
@@ -173,13 +163,9 @@ Nested modules have their own tests:
 (cd ui && go test ./...)
 (cd browser && go test ./...)
 (cd virtual && go test ./...)
-(cd virtual/example && go test ./...)
-(cd session && go test ./...)
-(cd auth && go test ./...)
-(cd examples/accounts && go test ./...)
-(cd examples/gothicbook && go test ./...)
-(cd examples/router && go test ./...)
 ```
+
+Cathedral runs the server, session, auth, and example tests.
 
 ## Current limits
 
@@ -199,6 +185,6 @@ to fix them.
 You have finished the guide. Where to go next depends on what you are building:
 
 - Read the [syntax reference](../SYNTAX.md) for the full grammar.
-- Browse the [examples](../../examples) for working apps.
+- Browse [Cathedral's examples](https://github.com/metruzanca/cathedral/tree/main/examples) for working apps.
 - Check the [roadmap](../PLAN.md) for what is planned.
 - Read the [pitch](../PITCH.md) for the design goals.

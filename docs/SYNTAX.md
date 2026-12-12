@@ -64,14 +64,17 @@ type Model interface {
 - `Init` returns an optional command.
 - `View` is generated from the `App` view.
 
-`main.go` mounts the app:
+`main.go` renders the app and registers its procedures:
 
 ```go
-s := gothic.NewServer()
-RegisterProcedures(s, procedures{})
-s.MountApp("/", gothic.NewApp(Model{}))
-s.ListenAndServe(":8080")
+app := gothic.NewApp(Model{})
+RegisterProcedures(registrar, procedures{})
+err := app.RenderDocument(w, r, gothic.Document{})
 ```
+
+The host provides `registrar` and the HTTP handler. See
+[Cathedral](https://github.com/metruzanca/cathedral) and
+[laravel-gothic](https://github.com/metruzanca/laravel-gothic).
 
 ## Views
 
@@ -549,35 +552,34 @@ browser.Back()
 These are client-only and valid in `Init`, `Update`, or commands. They require a
 `LocationChanged` message.
 
-`MountApp` registers a catch-all below the pattern, so deep links reach the app.
-Use a request-scoped model to render the right state:
+The host routes every path below the app to the same renderer. Use a
+request-scoped model to render the right state for a deep link:
 
 ```go
-s.MountApp("/", gothic.NewAppFunc(func(r *http.Request) Model {
+app := gothic.NewAppFunc(func(r *http.Request) Model {
 	return NewModel(r.URL.Path)
-}))
+})
+err := app.RenderDocument(w, r, gothic.Document{})
 ```
 
 See [Routing and documents](guide/04-routing.md) for a full walkthrough.
 
 ## Documents
 
-`MountApp` renders a full HTML document. The zero `Document` gets a title of
-`Gothic App`, no icons, and no image. Set server-wide defaults with
-`SetDocument`, then override them for a mount with `WithDocument`:
+`App.RenderDocument` renders a full HTML document. The zero `Document` gets a
+title of `Gothic App`, no icons, and no image. Pass the document to the render
+call:
 
 ```go
-s := gothic.NewServer()
-s.SetDocument(gothic.Document{SiteName: "Gothic"})
-s.MountApp("/", gothic.NewApp(NewModel()),
-	gothic.WithDocument(gothic.Document{
-		Title:       "Gothicbook",
-		Description: "A tiny design system demo.",
-		Image:       "/og.png",
-		Icons:       []gothic.Icon{{Href: "/favicon.svg"}},
-		Styles:      []string{"/style.css"},
-	}),
-)
+app := gothic.NewApp(NewModel())
+err := app.RenderDocument(w, r, gothic.Document{
+	SiteName:    "Gothic",
+	Title:       "Gothicbook",
+	Description: "A tiny design system demo.",
+	Image:       "/og.png",
+	Icons:       []gothic.Icon{{Href: "/favicon.svg"}},
+	Styles:      []string{"/style.css"},
+})
 ```
 
 - `WithDocument` replaces the server document for that mount. Zero fields fall

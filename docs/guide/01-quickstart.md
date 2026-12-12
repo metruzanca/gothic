@@ -3,10 +3,16 @@
 Welcome to the gothic quickstart! This chapter gets a working app on screen and
 walks through the whole loop: a model, a view, messages, and a server call.
 
-Gothic is a full-stack Go framework. You write ordinary Go for your application
-and a `.gth` view for your HTML. One build produces a Go binary that renders the
-first page and serves the JavaScript that takes over in the browser. There is no
-npm, no bundler, and no WebAssembly.
+Gothic is a UI layer for Go web apps. You write ordinary Go for your application
+and a `.gth` view for your HTML. One build renders the first page and produces
+the JavaScript that takes over in the browser. There is no npm, no bundler, and
+no WebAssembly.
+
+This chapter uses a tiny `net/http` host so every piece is visible. Real apps
+usually start from [Cathedral](https://github.com/metruzanca/cathedral), which
+adds sessions, auth, middleware, and examples, or from
+[laravel-gothic](https://github.com/metruzanca/laravel-gothic) inside a Laravel
+Go application.
 
 ## Create a project
 
@@ -75,16 +81,28 @@ package main
 
 import (
 	"log"
+	"net/http"
 
 	"github.com/metruzanca/gothic"
 )
 
 func main() {
-	s := gothic.NewServer()
-	s.MountApp("/", gothic.NewApp(Model{}))
-	log.Fatal(s.ListenAndServe(":8080"))
+	app := gothic.NewApp(Model{})
+	mux := http.NewServeMux()
+	mux.Handle("GET /_gothic/{path...}", gothic.Assets())
+	mux.HandleFunc("GET /{path...}", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		if err := app.RenderDocument(w, r, gothic.DefaultDocument()); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
+	})
+	log.Fatal(http.ListenAndServe(":8080", mux))
 }
 ```
+
+`gothic.Assets` serves the client runtime and generated modules.
+`App.RenderDocument` renders the app with a full HTML shell. When your host
+owns the shell, call `App.Render` and place its output inside your own layout.
 
 Generate, build, and run:
 
@@ -121,21 +139,11 @@ The app keeps its own listen address, so `PORT` and `:8080` work as usual. Use
 > Ephemeral browser state that is not in the model or a form element is also
 > lost.
 
-### Health checks
+### Host concerns
 
-Health checks are opt-in. Add them when you deploy:
-
-```go
-s := gothic.NewServer(
-	gothic.WithHealth(gothic.HealthPath),
-	gothic.WithReadiness(gothic.ReadyPath, func(ctx context.Context) error {
-		return nil
-	}),
-)
-```
-
-The readiness check receives a request-scoped context with a five second
-deadline. Leave the options out if you do not want the endpoints.
+Health checks, readiness, sessions, CSRF, auth, and middleware belong to the
+host. Cathedral provides them, and laravel-gothic uses Laravel's. gothic itself
+serves only the app, its runtime, its modules, and the procedure contract.
 
 ## What just happened
 
@@ -275,17 +283,22 @@ func (procedures) Ping(ctx context.Context) (string, error) {
 	return "pong", nil
 }
 
-func main() {
-	s := gothic.NewServer()
-	RegisterProcedures(s, procedures{})
-	s.MountApp("/", gothic.NewApp(Model{}))
-	log.Fatal(s.ListenAndServe(":8080"))
+RegisterProcedures(registrar, procedures{})
+```
+
+`RegisterProcedures` is generated from the interface. It takes a
+`gothic.ProcedureRegistrar`, which the host implements:
+
+```go
+type ProcedureRegistrar interface {
+	RegisterProcedure(name string, fn gothic.ProcedureFunc)
 }
 ```
 
-`RegisterProcedures` is generated from the interface. There is no route to
-write, no JSON to decode, and no client stub to maintain. The command calls
-`Ping()` directly and receives a typed result or an error.
+The generated Go stub decodes the JSON arguments, calls your method, and returns
+the result or an error. There is no route to write, no JSON to decode, and no
+client stub to maintain. Cathedral and laravel-gothic provide registrars; use
+one of them, or implement the interface in your own host.
 
 > **Note**: procedures run on the server. `Update`, commands, and views compile
 > to both Go and JavaScript, but a procedure call only exists on the client. The

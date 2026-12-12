@@ -1,10 +1,16 @@
-# gothic: a fullstack Go framework for Bubble Tea-style web apps
+# gothic: a UI layer for Bubble Tea-style Go web apps
 
 > Status: proof of concept. The current model is Model-View-Update inspired by
 > [Bubble Tea](https://github.com/charmbracelet/bubbletea). Application logic is
 > ordinary Go. Views are `.gth` files and can be composed from pure and
-> stateful components. An optional UI kit ships separately. The phase roadmap
-> will be rewritten after the proof of concept stabilizes.
+> stateful components. An optional UI kit ships separately.
+>
+> Scope: gothic is the UI layer. The chi server, middleware, CSRF, health
+> checks, HTTP helpers, sessions, auth, test server, and runnable examples moved
+> to [Cathedral](https://github.com/metruzanca/cathedral). The Laravel Go
+> integration lives in
+> [laravel-gothic](https://github.com/metruzanca/laravel-gothic). Everything
+> below about servers, sessions, and auth describes the host, not this module.
 >
 > Current limits are collected in
 > [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md).
@@ -132,9 +138,9 @@ separate `.gth` file in the same package.
 
 ```go
 // main.go
-s := gothic.NewServer()
-RegisterProcedures(s, procedures{})
-s.MountApp("/", gothic.NewApp(NewModel()))
+app := gothic.NewApp(NewModel())
+RegisterProcedures(registrar, procedures{})
+err := app.RenderDocument(w, r, gothic.Document{})
 ```
 
 See [SYNTAX.md](SYNTAX.md) for the current grammar and limits.
@@ -192,29 +198,12 @@ from the server and reconciled. There is no virtual DOM.
 | `route/` | Path pattern matching shared by the server and client. |
 | `dom/` | Pixel and DOM attribute formatting shared by the server and client. |
 | `virtual/` | Headless list windowing, shipped as its own module. |
-| `server.go` | chi server, procedures, the global middleware chain, and `MountApp`. |
-| `scope.go` | Scoped apps, base paths, and route prefixing. |
-| `middleware.go` | Request IDs, panic recovery, access logs, and trusted proxies. |
-| `serve.go` | `http.Server` timeouts, TLS, and graceful shutdown. |
-| `option.go` | Server options. |
-| `asset.go` | Embedded assets with ETags and range support. |
 | `error.go` | Typed HTTP errors with status, code, and fields. |
 | `http.go` | JSON helpers and error responses. |
-| `health.go` | Opt-in liveness and readiness endpoints. |
-| `csrf.go` | Signed double-submit CSRF protection. |
 | `session/` | Server sessions, shipped as its own module. |
 | `auth/` | Accounts, argon2id passwords, session and API key guards, login throttling, OAuth/OIDC providers, explicit identity linking, and a SQLite reference store, shipped as its own module. |
-| `gothicest/` | `NewTestServer` for app tests. |
 | `document.go` | HTML document, metadata, icons, stylesheets, and previews. |
-| `examples/guestbook/` | The introductory app: state, a typed procedure, a list, and a component. |
-| `examples/components/` | The pure-component demo. |
-| `examples/todo/` | The SQLite todo demo. |
-| `examples/accounts/` | Sessions, CSRF, password login, API keys, and OAuth linking, in its own module. |
 | `ui/` | Headless, independently versioned UI kit module. |
-| `examples/gothicbook/` | The UI kit design system demo. |
-| `examples/router/` | Path-based URL state, route links, and browser interop. |
-| `examples/pages/` | Page-scoped state, component server loaders, and page procedures. |
-| `virtual/example/` | A 5,000 row list built with the headless window helper. |
 
 The CLI detects an app file when the `.gth` file has a valid Go prelude with
 a `Model` type and a view whose start line begins with `view`.

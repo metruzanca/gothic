@@ -1,8 +1,0 @@
-package main
-
-view HistoryItem(props HistoryItemProps) {
-	<li class="history">
-		{ props.Text }
-		<button class="repeat" onclick={ RepeatClicked{Text: props.Text} }>repeat</button>
-	</li>
-}

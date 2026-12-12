@@ -101,14 +101,14 @@ A deep link needs the server to render the right state before hydration. Use
 `NewAppFunc` to build the model from the request:
 
 ```go
-s.MountApp("/", gothic.NewAppFunc(func(r *http.Request) Model {
+app := gothic.NewAppFunc(func(r *http.Request) Model {
 	return NewModel(r.URL.Path)
-}))
+})
+err := app.RenderDocument(w, r, gothic.Document{})
 ```
 
-`MountApp` also registers a catch-all below the pattern, so paths below the
-mount reach the app. On load, the client dispatches `LocationChanged` and
-updates the model again.
+The host routes every path below the app to this renderer. On load, the client
+dispatches `LocationChanged` and updates the model again.
 
 A typical app matches paths in both places:
 
@@ -152,36 +152,25 @@ These are client-only and valid in `Init`, `Update`, or commands. They require a
 
 ## Documents
 
-`MountApp` renders a full HTML document: doctype, `lang`, charset, viewport,
-title, description, icons, stylesheets, and OpenGraph tags.
+`App.RenderDocument` renders a full HTML document: doctype, `lang`, charset,
+viewport, title, description, icons, stylesheets, and OpenGraph tags. When the
+host owns the shell, `App.Render` writes only the app markup.
 
-The zero `Document` gets a title of `Gothic App`, no icons, and no image. Set
-server-wide defaults with `SetDocument`:
+The zero `Document` gets a title of `Gothic App`, no icons, and no image. Pass a
+document to the render call:
 
 ```go
-s := gothic.NewServer()
-s.SetDocument(gothic.Document{
-	SiteName: "Gothic",
-	Styles:   []string{"/style.css"},
+app := gothic.NewApp(NewModel())
+err := app.RenderDocument(w, r, gothic.Document{
+	Title:       "Gothicbook",
+	Description: "A tiny design system demo.",
+	Image:       "/og.png",
+	Icons:       []gothic.Icon{{Href: "/favicon.svg"}},
+	Styles:      []string{"/style.css"},
 })
 ```
 
-Override them for one mount with `WithDocument`:
-
-```go
-s.MountApp("/", gothic.NewApp(NewModel()),
-	gothic.WithDocument(gothic.Document{
-		Title:       "Gothicbook",
-		Description: "A tiny design system demo.",
-		Image:       "/og.png",
-		Icons:       []gothic.Icon{{Href: "/favicon.svg"}},
-		Styles:      []string{"/style.css"},
-	}),
-)
-```
-
-- `WithDocument` replaces the server document for that mount. Zero fields fall
-  back to the built-in defaults.
+- Zero `Document` fields fall back to the built-in defaults.
 - Leave `Image` empty to omit `og:image`. Leave `Icons` nil to omit icons.
 - Relative `og:image` and `og:url` values become absolute using the request host
   and forwarding headers.

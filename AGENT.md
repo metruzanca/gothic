@@ -15,6 +15,18 @@
 - Example: components take a props struct. Individual-prop components are not
   supported and must not be reintroduced.
 
+## Scope
+
+gothic is the UI layer: the parser, generator, client runtime, components,
+hydration, documents, `route`, `dom`, the CLI, the language server, and the
+mountable render and asset handlers. It owns no router, server, session, auth,
+or middleware.
+
+The chi server, middleware, CSRF, health checks, HTTP helpers, `gothicest`,
+sessions, auth, and the runnable examples live in
+[cathedral](https://github.com/metruzanca/cathedral). Do not add server code
+back to this module.
+
 ## Verification
 
 Before committing, run:
@@ -26,9 +38,6 @@ go vet ./...
 go test -count=1 ./...
 node --check client/runtime/gothic.js
 node --check client/dev/dev.js
-node --check examples/guestbook/app_gothic.js
-node --check examples/router/app_gothic.js
-node --check virtual/example/app_gothic.js
 ```
 
 For the nested modules, also run:
@@ -37,23 +46,14 @@ For the nested modules, also run:
 (cd ui && go test ./...)
 (cd browser && go test ./...)
 (cd virtual && go test ./...)
-(cd virtual/example && go test ./...)
-(cd session && go test ./...)
-(cd auth && go test ./...)
-(cd examples/accounts && go test ./...)
-(cd examples/gothicbook && go test ./...)
-(cd examples/router && go test ./...)
 ```
 
-Regenerate `.gth` artifacts with `go generate ./examples/guestbook`,
-`go run ./cmd/gothic generate ./ui`, or
-`go run ./cmd/gothic generate ./examples/gothicbook` when source changes affect
-the generated files. The router example regenerates from inside its own module
-with `go generate ./...`.
+Regenerate `.gth` artifacts with `go run ./cmd/gothic generate ./ui` when source
+changes affect the generated files.
 
-Commit generated files (`*_gothic.go` and `*_gothic.js`) next to their
-`.gth` source. Generated Go uses `//go:embed` for its sibling JavaScript, so
-the generated files must exist at build time.
+Commit generated files (`*_gothic.go` and `*_gothic.js`) next to their `.gth`
+source. Generated Go uses `//go:embed` for its sibling JavaScript, so the
+generated files must exist at build time.
 
 ## Editor repositories
 

@@ -38,9 +38,6 @@ func clientConfigFor(r *http.Request) ClientConfig {
 		if cfg.BasePath == "" {
 			cfg.BasePath = BasePath(r.Context())
 		}
-		if cfg.CSRFToken == "" {
-			cfg.CSRFToken = CSRFToken(r)
-		}
 	}
 	if cfg.CSRFHeader == "" {
 		cfg.CSRFHeader = DefaultCSRFHeader

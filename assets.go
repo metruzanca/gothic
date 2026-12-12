@@ -8,10 +8,21 @@ import (
 	runtimeclient "github.com/metruzanca/gothic/client/runtime"
 )
 
-// FrameworkPrefix is the URL prefix for the client runtime, generated modules,
-// and procedure calls. The generated client resolves them from this prefix, so
-// a host must serve Assets where it applies.
-const FrameworkPrefix = frameworkPrefix
+// Framework paths. The generated client resolves them relative to the
+// runtime, so a host must serve Assets at this prefix.
+const (
+	frameworkPrefix = "/_gothic"
+
+	// FrameworkPrefix is the URL prefix for the client runtime, generated
+	// modules, and procedure calls.
+	FrameworkPrefix = frameworkPrefix
+
+	// RuntimePath is where the client runtime is served.
+	RuntimePath = frameworkPrefix + "/runtime.js"
+
+	// ModulesPrefix is where generated modules are served.
+	ModulesPrefix = frameworkPrefix + "/modules/"
+)
 
 // Assets returns a handler that serves the client runtime, the generated
 // modules, and the development client. Mount it at the framework prefix under
@@ -49,4 +60,11 @@ func Assets() http.Handler {
 			http.NotFound(w, r)
 		}
 	})
+}
+
+// serveJS writes a JavaScript module response.
+func serveJS(w http.ResponseWriter, data []byte) {
+	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(data)
 }

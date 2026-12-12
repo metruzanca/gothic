@@ -106,7 +106,7 @@ measurement. The example uses fixed rows.
 
 ## Full example
 
-`virtual/example` is a 5,000 row app with two lists. It shows:
+Cathedral's `examples/virtual` is a 5,000 row app with two lists. It shows:
 
 - a window computed in `NewModel` so SSR matches the first paint,
 - a scroll message for each list,
@@ -117,7 +117,7 @@ measurement. The example uses fixed rows.
 Run it:
 
 ```sh
-cd virtual/example
+cd examples/virtual
 go run .
 ```
 
@@ -134,4 +134,4 @@ You have the full guide. The last chapter explains what the compiler emits and
 how the runtime works:
 
 - [Architecture](07-architecture.md)
-- [Virtual example](../../virtual/example)
+- [Virtual example](https://github.com/metruzanca/cathedral/tree/main/examples/virtual)
