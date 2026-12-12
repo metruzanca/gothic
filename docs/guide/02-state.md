@@ -158,7 +158,7 @@ func callAdd(text string) gothic.Msg {
 On the server, implement the interface and register it:
 
 ```go
-RegisterProcedures(s, procedures{})
+RegisterProcedures(registrar, procedures{})
 ```
 
 Procedures are declared once by the App. Stateful components can call them,

@@ -1,19 +1,15 @@
 # gothic: a UI layer for Bubble Tea-style Go web apps
 
-> Status: proof of concept. The current model is Model-View-Update inspired by
+> Status: proof of concept. The model is Model-View-Update inspired by
 > [Bubble Tea](https://github.com/charmbracelet/bubbletea). Application logic is
 > ordinary Go. Views are `.gth` files and can be composed from pure and
 > stateful components. An optional UI kit ships separately.
 >
 > Scope: gothic is the UI layer. The chi server, middleware, CSRF, health
-> checks, HTTP helpers, sessions, auth, test server, and runnable examples moved
-> to [Cathedral](https://github.com/metruzanca/cathedral). The Laravel Go
+> checks, HTTP helpers, sessions, auth, test server, and runnable examples live
+> in [Cathedral](https://github.com/metruzanca/cathedral). The Laravel Go
 > integration lives in
-> [laravel-gothic](https://github.com/metruzanca/laravel-gothic). Everything
-> below about servers, sessions, and auth describes the host, not this module.
->
-> Current limits are collected in
-> [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md).
+> [laravel-gothic](https://github.com/metruzanca/laravel-gothic).
 
 ## Overview
 
@@ -30,8 +26,10 @@ The goals:
 - Keep server rendering and hydration.
 - Avoid a virtual DOM.
 - Avoid npm, bundlers, and WebAssembly on the happy path.
+- Stay host-agnostic: render a fragment, serve assets, and let the host route
+  and authenticate.
 
-## Why not a hard fork
+## Why not a hard fork of templ
 
 The original plan called for a hard fork of templ. That is no longer the chosen
 path.
@@ -46,8 +44,8 @@ path.
 
 gothic keeps a bootstrap compiler and may vendor small, attributed pieces of
 templ code under MIT where they save real work, especially HTML escaping,
-whitespace, and raw-text element handling. Revisit the fork only if templ source compatibility
-or a full LSP is required sooner than gothic can build it.
+whitespace, and raw-text element handling. Revisit the fork only if templ source
+compatibility or a full LSP is required sooner than gothic can build it.
 
 ## Application model
 
@@ -71,77 +69,17 @@ type Model interface {
 - `Init` returns an optional command.
 - The `.gth` view is the source of `View()`. The generator emits the method.
 
-The application is split into ordinary Go and a view:
+A component can live in the app file or in a separate `.gth` file in the same
+package.
 
 ```go
-// pingpong.gth (Go prelude)
-type Model struct {
-	Messages []string
-	Status   string
-}
-
-type PingClicked struct{}
-type PongReceived struct{ Text string }
-type PingFailed struct{ Message string }
-
-type Procedures interface {
-	gothic.RPCService
-	Ping(ctx context.Context) (string, error)
-}
-
-func (m Model) Init() gothic.Cmd { return nil }
-
-func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
-	switch msg := msg.(type) {
-	case PingClicked:
-		m.Messages = append(m.Messages, "ping")
-		return m, callPing
-	case PongReceived:
-		m.Messages = append(m.Messages, msg.Text)
-	case PingFailed:
-		m.Messages = append(m.Messages, msg.Message)
-	}
-	return m, nil
-}
-
-func callPing() gothic.Msg {
-	pong, err := Ping()
-	if err != nil {
-		return PingFailed{Message: err.Error()}
-	}
-	return PongReceived{Text: pong}
-}
-```
-
-```templ
-// pingpong.gth (views)
-view Status(text string) {
-	<p class="status">{ text }</p>
-}
-
-view App(model Model) {
-	<div class="app">
-		<Status text={ model.Status } />
-		<button onclick={ PingClicked{} }>Ping</button>
-		<ul>
-			for _, m := range model.Messages {
-				<MessageItem message={ m } />
-			}
-		</ul>
-	</div>
-}
-```
-
-Components are pure views. The compiler expands them into `App` before it
-generates Go and JavaScript. A component can live in the app file or in a
-separate `.gth` file in the same package.
-
-```go
-// main.go
+// main.go, in the host
 app := gothic.NewApp(NewModel())
-RegisterProcedures(registrar, procedures{})
 err := app.RenderDocument(w, r, gothic.Document{})
 ```
+
+The host routes requests, owns the session and auth, and registers generated
+procedures through `gothic.ProcedureRegistrar`.
 
 See [SYNTAX.md](SYNTAX.md) for the current grammar and limits.
 
@@ -155,11 +93,11 @@ gothic generate
     |-- pingpong_gothic.js   compiled Init/Update/commands + render + dispatch
     |
 go build / go run
-    |-- serves HTML, the runtime, generated modules, and RPC endpoints
+    |-- the host serves HTML, the runtime, generated modules, and procedure routes
     |-- embeds the runtime and generated modules with go:embed
 ```
 
-No npm is required. The generated JavaScript ships as ES modules from the Go
+No npm is required. The generated JavaScript ships as ES modules from the host
 binary.
 
 ## Runtime loop
@@ -190,27 +128,32 @@ from the server and reconciled. There is no virtual DOM.
 | `parser/` | Splits the Go prelude from the views, parses markup and Go expressions, and expands components. |
 | `goapp/` | Extracts `Model`, messages, `Init`, `Update`, commands, and the procedure interface from the Go prelude. |
 | `generator/` | Emits Go SSR code, the generated `View` method, registrars, and client stubs. |
-| `generator/appjs/` | Compiles the supported Go app subset and the view into a JavaScript module. |
+| `generator/appjs/` | Compiles the supported Go subset and the view into a JavaScript module. |
 | `client/runtime/` | Embedded runtime helpers: `list`, `ifBlock`, `text`, `attr`, `classToggle`, `focus`, `on`, `readState`, `rpc`. |
-| `cmd/gothic/` | The `gothic generate` CLI. |
-| `gothic.go` | `RPCService`, `Msg`, `Cmd`, `Model`, `App`, `Component`, request-scoped app models, and module registry. |
-| `browser/` | Curated client-only browser interop, shipped as its own module. |
-| `route/` | Path pattern matching shared by the server and client. |
+| `client/dev/` | The development overlay client. |
+| `cmd/gothic/` | The `gothic generate`, `gothic dev`, and `gothic lsp` CLI. |
+| `internal/lsp/` | The language server. |
+| `internal/compile/` | The shared compile pipeline. |
+| `gothic.go` | `RPCService`, `Msg`, `Cmd`, `Model`, `App`, `Component`, request-scoped app models, and the module registry. |
+| `markup.go` | Markup and document rendering, client config, and base paths. |
+| `document.go` | The HTML document, metadata, icons, and stylesheets. |
+| `assets.go` | The runtime, module, and dev client handler. |
+| `procedure.go` | The procedure contract hosts register. |
+| `error.go` | Typed errors procedures return to the client. |
+| `http.go` | JSON content type and body limit shared with hosts. |
+| `scope.go` | The mount base path shared by the server render and the client. |
+| `dev.go` | Dev mode, the dev client paths, and the dev scripts. |
+| `csrf.go` | The client CSRF header name. |
+| `route/` | Path pattern matching shared by the host and the client. |
 | `dom/` | Pixel and DOM attribute formatting shared by the server and client. |
-| `virtual/` | Headless list windowing, shipped as its own module. |
-| `error.go` | Typed HTTP errors with status, code, and fields. |
-| `http.go` | JSON helpers and error responses. |
-| `session/` | Server sessions, shipped as its own module. |
-| `auth/` | Accounts, argon2id passwords, session and API key guards, login throttling, OAuth/OIDC providers, explicit identity linking, and a SQLite reference store, shipped as its own module. |
-| `document.go` | HTML document, metadata, icons, stylesheets, and previews. |
-| `ui/` | Headless, independently versioned UI kit module. |
+| `browser/` | Curated browser APIs, shipped as its own module. |
+| `virtual/` | Long-list window math, shipped as its own module. |
+| `ui/` | Headless UI kit, shipped as its own module. |
 
-The CLI detects an app file when the `.gth` file has a valid Go prelude with
-a `Model` type and a view whose start line begins with `view`.
+The CLI detects an app file when the `.gth` file has a valid Go prelude with a
+`Model` type and a view whose start line begins with `view`.
 
-## Proof-of-concept scope
-
-Supported now:
+## Supported now
 
 - one application model per package,
 - one `App` view with a single model parameter,
@@ -256,7 +199,7 @@ Supported now:
 - path, query, and hash state through `LocationChanged`,
 - path pattern matching and parameters through the `route` package,
 - `route` links, pushState, replaceState, back, and popstate,
-- request-scoped app models and catch-all mounting for deep links,
+- request-scoped app models,
 - curated browser interop through the `browser` module,
 - component-to-parent action messages through `emit`,
 - App-owned procedures passed to components as action props,
@@ -265,33 +208,10 @@ Supported now:
 - procedure contracts through an interface embedding `gothic.RPCService`,
 - a generated client-only Go stub for each procedure,
 - source-context parse and compiler errors with hints,
-- chi routes for arbitrary HTTP verbs, plus path parameters and sub-routers,
-- global middleware that covers app routes, the runtime, modules, and
-  procedures,
-- request IDs, panic recovery, access logs, and trusted proxy handling,
-- server timeouts, TLS, and graceful shutdown with signal handling,
-- embedded assets with ETag, range, and cache headers,
-- typed procedure errors with status, code, and field messages,
-- JSON and error helpers for REST handlers,
-- a test server with a procedure call helper,
-- scoped apps with isolated procedures, routes, documents, and middleware
-  below a prefix,
-- a base path that generated modules, the runtime, and RPC calls honor,
-- opt-in CSRF protection with header and form tokens,
-- opt-in liveness and readiness endpoints with configurable paths and
-  readiness checks.
+- a mountable markup, document, asset, and procedure surface for any host,
+- a test server in Cathedral for full HTTP tests.
 
-Optional modules:
-
-- `session`: server sessions with signed cookies and memory or SQL stores.
-- `auth`: accounts, argon2id passwords, session and API key guards, login
-  throttling, OAuth/OIDC providers, explicit identity linking, and a SQLite
-  reference store.
-- `browser`: curated browser APIs.
-- `virtual`: long-list windowing.
-- `ui`: the component kit.
-
-Not supported yet:
+## Not supported yet
 
 - component-declared procedures; procedures are declared once by the app,
 - address-of expressions in views,
@@ -308,13 +228,12 @@ Not supported yet:
 - a no-JS fallback for MVU apps,
 - `gothic:json` manifests and content hashing,
 - formatter and source maps,
+- a server-routed page mode for hosts that want Inertia-style page visits.
 
 ## Next steps
 
-These will be planned in detail after the proof of concept is evaluated:
-
-1. Wildcard or optional route segments and reverse URL building.
-2. Typed procedure argument validation and a no-JS fallback for MVU apps.
+1. Typed procedure argument validation, shared with the host.
+2. Wildcard or optional route segments and reverse URL building.
 3. `go/packages` for type information and stronger validation.
 4. Manifest, content hashing, and production serving.
 5. Formatter and source maps.
@@ -322,8 +241,8 @@ These will be planned in detail after the proof of concept is evaluated:
 
 ## Risks
 
-- The Go-to-JavaScript compiler subset grows with every app feature. Map
-  reads, map key order, integer division, and slice aliasing differ from Go.
+- The Go-to-JavaScript compiler subset grows with every app feature. Map reads,
+  map key order, integer division, and slice aliasing differ from Go.
 - Client-only Go stubs for procedures are a prototype shortcut.
 - `Msg = any` gives up compile-time exhaustiveness. Bubble Tea accepts this; we
   can add optional validation later.
@@ -331,8 +250,8 @@ These will be planned in detail after the proof of concept is evaluated:
   markup and components are not callable from Go.
 - Stateful component support is still narrow: no declared procedures, and
   children must render in a static region. Prop change detection is
-  reference-based. Props seed state through `PropsChanged{Initial: true}`, not
-  a constructor. Commands are guarded after unmount, but there is no general
+  reference-based. Props seed state through `PropsChanged{Initial: true}`, not a
+  constructor. Commands are guarded after unmount, but there is no general
   cancellation.
 - The external UI manifest and generated UI module must stay in sync.
 - Conditional branches and keyed list removal rebuild DOM, destroy component
@@ -342,8 +261,6 @@ These will be planned in detail after the proof of concept is evaluated:
 - The `browser` module is deliberately small. Any new browser API is a design
   decision, not an arbitrary escape hatch.
 - The model is serialized whole. Large models may need selective state later.
-  The virtual example demonstrates this: the DOM stays small, but the full list
-  still travels in the state script.
 - Markup correctness is now ours. Selective vendoring and golden tests are the
   mitigation.
 - The client runtime and generated JavaScript are not yet minimized or hashed.

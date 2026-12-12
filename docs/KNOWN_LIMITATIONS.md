@@ -45,10 +45,10 @@ document the naming convention.
 
 - `Load` is supported on app-local components only.
 - External library components cannot define `Load` yet.
-- The app must call the generated `RegisterComponentLoaders(s)` in `main.go`.
+- The app must call the generated `RegisterComponentLoaders(reg)` in `main.go`.
 - `Load` replaces the initial `PropsChanged{Initial: true}` seeding.
-- On server rendering, `Load` needs the request carried by `MountApp` or
-  `WriteDocument`. Rendering a component with a bare `context.Background()`
+- On server rendering, `Load` needs the request carried by the host render call (`App.Render`,
+  `App.RenderDocument`, or `WriteDocument`). Rendering a component with a bare `context.Background()`
   gives `Load` a nil request.
 - If `Load` fails on the client, the initial model is kept and `Init` still
   runs. There is no built-in loading or error view.
@@ -84,4 +84,4 @@ state:
 - no portals,
 - stateful component children must render in one static region.
 
-See [context.plan.md](../context.plan.md) for the design and ordering.
+See [context.plan.md](archive/context.plan.md) for the historical design and ordering.

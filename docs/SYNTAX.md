@@ -344,7 +344,7 @@ func (m PageModel) Load(ctx context.Context, r *http.Request, props PageProps) (
 - `Init` runs after `Load` finishes.
 - If a component defines `Load`, it replaces the initial
   `PropsChanged{Initial: true}` seeding.
-- Call the generated `RegisterComponentLoaders(s)` in `main.go`.
+- Call the generated `RegisterComponentLoaders(reg)` in `main.go`.
 - `Load` is supported on app-local components. External library components
   cannot define it yet.
 
@@ -685,7 +685,7 @@ the client as JSON. The result is `(T, error)` or `error`.
 
 The generator emits:
 
-- a registrar `RegisterProcedures(s, impl)`,
+- a registrar `RegisterProcedures(reg, impl)`,
 - a client-side Go stub used to compile commands,
 - a JavaScript RPC function.
 

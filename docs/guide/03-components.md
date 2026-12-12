@@ -320,7 +320,7 @@ func (m PageModel) Load(ctx context.Context, r *http.Request, props PageProps) (
   client navigation.
 - `Init` runs after `Load` finishes.
 - `Load` replaces initial `PropsChanged{Initial: true}` seeding.
-- Call the generated `RegisterComponentLoaders(s)` in `main.go`.
+- Call the generated `RegisterComponentLoaders(reg)` in `main.go`.
 - `Load` is supported on app-local components. External library components
   cannot define it yet.
 
