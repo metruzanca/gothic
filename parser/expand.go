@@ -109,7 +109,7 @@ func ExpandAppWithProps(f *File, components ComponentSet, propsTypes PropsTypes)
 		app = t
 	}
 	if app == nil {
-		return nil, fmt.Errorf("App view not found")
+		return nil, fmt.Errorf("app view not found")
 	}
 	expanded, err := expandTemplate(app, nil, nil, components, propsTypes)
 	if err != nil {

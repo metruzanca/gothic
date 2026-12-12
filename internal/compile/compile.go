@@ -118,11 +118,11 @@ func Generate(root string, out io.Writer) error {
 	}
 	switch {
 	case res.sources == 0:
-		fmt.Fprintf(out, "gothic: no .gth files found under %s\n", root)
+		_, _ = fmt.Fprintf(out, "gothic: no .gth files found under %s\n", root)
 	case res.written == 0:
-		fmt.Fprintf(out, "gothic: %d source file(s) up to date\n", res.sources)
+		_, _ = fmt.Fprintf(out, "gothic: %d source file(s) up to date\n", res.sources)
 	default:
-		fmt.Fprintf(out, "gothic: wrote %d artifact(s) from %d source file(s)\n", res.written, res.sources)
+		_, _ = fmt.Fprintf(out, "gothic: wrote %d artifact(s) from %d source file(s)\n", res.written, res.sources)
 	}
 	return nil
 }
@@ -425,7 +425,7 @@ func statefulAcceptsChildren(t *viewparser.Template, messages map[string][]goapp
 func addComponents(registry viewparser.ComponentSet, f *viewparser.File) error {
 	for _, t := range f.Templates {
 		if t.Name == "App" {
-			return fmt.Errorf("App view is only allowed in the app file")
+			return fmt.Errorf("app view is only allowed in the app file")
 		}
 		if err := addComponent(registry, t); err != nil {
 			return err
@@ -603,14 +603,6 @@ func buildStateful(s *source, views []*viewparser.Template, registry viewparser.
 		})
 	}
 	return components, nil
-}
-
-func paramsString(params []viewparser.Param) string {
-	parts := make([]string, len(params))
-	for i, p := range params {
-		parts[i] = p.Name + " " + p.Type
-	}
-	return "(" + strings.Join(parts, ", ") + ")"
 }
 
 func viewparserName(name string) string {
@@ -1058,7 +1050,7 @@ func packageOnly(src []byte) error {
 }
 
 func writeArtifacts(out io.Writer, source string, artifacts []Artifact) (int, error) {
-	fmt.Fprintf(out, "gothic: %s\n", source)
+	_, _ = fmt.Fprintf(out, "gothic: %s\n", source)
 	written := 0
 	for _, a := range artifacts {
 		changed, err := writeIfChanged(a.Path, a.Data)
@@ -1067,9 +1059,9 @@ func writeArtifacts(out io.Writer, source string, artifacts []Artifact) (int, er
 		}
 		if changed {
 			written++
-			fmt.Fprintf(out, "  -> %s\n", a.Path)
+			_, _ = fmt.Fprintf(out, "  -> %s\n", a.Path)
 		} else {
-			fmt.Fprintf(out, "  = %s (unchanged)\n", a.Path)
+			_, _ = fmt.Fprintf(out, "  = %s (unchanged)\n", a.Path)
 		}
 	}
 	return written, nil

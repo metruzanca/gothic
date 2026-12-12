@@ -314,15 +314,16 @@ func (g *gen) emitElementBindings(b *strings.Builder, el *parser.Element) error 
 			if err != nil {
 				return err
 			}
-			if a.Name == "focus" {
+			switch a.Name {
+			case "focus":
 				idx := g.focusN
 				g.focusN++
 				g.bindingCalls = append(g.bindingCalls, fmt.Sprintf("%s(root, %s, %s);", g.helper("focus"), jsString(fmt.Sprintf("%d", idx)), expr))
-			} else if a.Name == "scroll" {
+			case "scroll":
 				idx := g.scrollN
 				g.scrollN++
 				g.bindingCalls = append(g.bindingCalls, fmt.Sprintf("%s(root, %s, %s);", g.helper("scroll"), jsString(fmt.Sprintf("%d", idx)), expr))
-			} else {
+			default:
 				idx := g.attrN
 				g.attrN++
 				g.bindingCalls = append(g.bindingCalls, fmt.Sprintf("%s(root, %s, %s);", g.helper("attr"), jsString(fmt.Sprintf("%d", idx)), expr))
@@ -938,17 +939,18 @@ func (g *gen) emitDOM(sb *strings.Builder, el *parser.Element, locals map[string
 			if err != nil {
 				return "", err
 			}
-			if a.Name == "focus" {
+			switch a.Name {
+			case "focus":
 				idx := g.focusN
 				g.focusN++
 				fmt.Fprintf(sb, "  %s.setAttribute(\"data-gothic-focus\", %s);\n", v, jsString(fmt.Sprintf("%d", idx)))
 				*bindings = append(*bindings, itemBinding{kind: "focus", marker: idx, expr: expr})
-			} else if a.Name == "scroll" {
+			case "scroll":
 				idx := g.scrollN
 				g.scrollN++
 				fmt.Fprintf(sb, "  %s.setAttribute(\"data-gothic-scroll\", %s);\n", v, jsString(fmt.Sprintf("%d", idx)))
 				*bindings = append(*bindings, itemBinding{kind: "scroll", marker: idx, expr: expr})
-			} else {
+			default:
 				idx := g.attrN
 				g.attrN++
 				fmt.Fprintf(sb, "  %s.setAttribute(%s, %s);\n", v, jsString(fmt.Sprintf("data-gothic-attr-%d", idx)), jsString(a.Name))
@@ -1311,7 +1313,7 @@ func (g *gen) stmt(b *strings.Builder, s ast.Stmt, ctx *exprCtx, indent int) err
 	case *ast.ReturnStmt:
 		if ctx.inUpdate {
 			if len(s.Results) != 2 {
-				return fmt.Errorf("Update must return (model, cmd)")
+				return fmt.Errorf("update must return (model, cmd)")
 			}
 			a, err := g.expr(s.Results[0], *ctx)
 			if err != nil {
@@ -1364,7 +1366,7 @@ func (g *gen) stmt(b *strings.Builder, s ast.Stmt, ctx *exprCtx, indent int) err
 
 func (g *gen) rangeStmt(b *strings.Builder, s *ast.RangeStmt, ctx *exprCtx, indent int) error {
 	noVars := s.Key == nil && s.Value == nil
-	if s.Tok != token.DEFINE && s.Tok != token.ASSIGN && !(noVars && s.Tok == token.ILLEGAL) {
+	if s.Tok != token.DEFINE && s.Tok != token.ASSIGN && (!noVars || s.Tok != token.ILLEGAL) {
 		return parser.PosError(ctx.pos, "use := or = in the range clause", "unsupported range assignment")
 	}
 	x, err := g.expr(s.X, *ctx)
@@ -2533,11 +2535,4 @@ func jsIdent(name string) string {
 		}
 	}
 	return b.String()
-}
-
-func jsTitle(name string) string {
-	if name == "" {
-		return ""
-	}
-	return strings.ToUpper(name[:1]) + name[1:]
 }

@@ -257,13 +257,11 @@ func (s *Server) publishAll(dir string, diags map[uri.URI][]protocol.Diagnostic)
 	for _, doc := range docs {
 		s.publish(doc.u, doc.version, diags[doc.u])
 	}
-	if diags != nil {
-		for u, list := range diags {
-			if s.isOpen(u) {
-				continue
-			}
-			s.publish(u, 0, list)
+	for u, list := range diags {
+		if s.isOpen(u) {
+			continue
 		}
+		s.publish(u, 0, list)
 	}
 }
 

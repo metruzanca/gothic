@@ -1,7 +1,6 @@
 package gothic
 
 import (
-	"errors"
 	"fmt"
 	"net/http"
 )
@@ -100,13 +99,4 @@ func Internal(message string, err error) *Error {
 		message = "internal server error"
 	}
 	return &Error{Status: http.StatusInternalServerError, Code: "internal", Message: message, Err: err}
-}
-
-// asError converts any error to an Error.
-func asError(err error) *Error {
-	var e *Error
-	if errors.As(err, &e) {
-		return e
-	}
-	return &Error{Status: http.StatusInternalServerError, Message: err.Error(), Err: err}
 }

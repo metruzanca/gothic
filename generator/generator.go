@@ -239,9 +239,6 @@ func generateBody(f *parser.File, opts Options) (string, bool, bool, error) {
 		if err != nil {
 			return "", false, false, wrapFile(opts.FileName, err)
 		}
-		if viewGen.usesHTML {
-			usesHTML = true
-		}
 		if viewGen.usesFmt {
 			usesFmt = true
 		}
@@ -524,15 +521,15 @@ func (g *templateGen) writeElement(b *strings.Builder, el *parser.Element, isRoo
 			case "focus":
 				idx := g.focusN
 				g.focusN++
-				static.WriteString(fmt.Sprintf(" data-gothic-focus=\"%d\"", idx))
+				fmt.Fprintf(&static, " data-gothic-focus=\"%d\"", idx)
 			case "scroll":
 				idx := g.scrollN
 				g.scrollN++
-				static.WriteString(fmt.Sprintf(" data-gothic-scroll=\"%d\"", idx))
+				fmt.Fprintf(&static, " data-gothic-scroll=\"%d\"", idx)
 			case "value":
 				idx := g.attrN
 				g.attrN++
-				static.WriteString(fmt.Sprintf(" data-gothic-attr-%d=\"value\"", idx))
+				fmt.Fprintf(&static, " data-gothic-attr-%d=\"value\"", idx)
 				flush()
 				g.emitWrite(b, " value=\"")
 				g.emitEscapedExpr(b, a.Expr)
@@ -540,7 +537,7 @@ func (g *templateGen) writeElement(b *strings.Builder, el *parser.Element, isRoo
 			case "checked", "disabled", "selected", "readonly", "required", "multiple", "autofocus", "hidden", "open", "inert", "novalidate", "formnovalidate":
 				idx := g.attrN
 				g.attrN++
-				static.WriteString(fmt.Sprintf(" data-gothic-attr-%d=%q", idx, a.Name))
+				fmt.Fprintf(&static, " data-gothic-attr-%d=%q", idx, a.Name)
 				flush()
 				fmt.Fprintf(b, "\t\tif %s {\n", goExpr(a.Expr))
 				g.emitWrite(b, " "+a.Name)
@@ -548,7 +545,7 @@ func (g *templateGen) writeElement(b *strings.Builder, el *parser.Element, isRoo
 			default:
 				idx := g.attrN
 				g.attrN++
-				static.WriteString(fmt.Sprintf(" data-gothic-attr-%d=%q", idx, a.Name))
+				fmt.Fprintf(&static, " data-gothic-attr-%d=%q", idx, a.Name)
 				flush()
 				if strings.HasPrefix(a.Name, "aria-") || strings.HasPrefix(a.Name, "data-") {
 					g.usesHTML = true
@@ -569,7 +566,7 @@ func (g *templateGen) writeElement(b *strings.Builder, el *parser.Element, isRoo
 		case *parser.ClassToggleAttr:
 			idx := g.classN
 			g.classN++
-			static.WriteString(fmt.Sprintf(" data-gothic-class-%d=%q", idx, a.Name))
+			fmt.Fprintf(&static, " data-gothic-class-%d=%q", idx, a.Name)
 			classToggles = append(classToggles, classToggle{Name: a.Name, Expr: a.Expr, Marker: idx})
 		case *parser.RouteAttr:
 			if el.Name != "a" {
@@ -1064,9 +1061,6 @@ func GenerateLibrary(opts LibraryOptions) ([]byte, error) {
 		code, err := viewGen.generateComponentView()
 		if err != nil {
 			return nil, wrapFile(opts.FileName, err)
-		}
-		if viewGen.usesHTML {
-			usesHTML = true
 		}
 		if viewGen.usesFmt {
 			usesFmt = true
