@@ -27,18 +27,35 @@ sessions, auth, and the runnable examples live in
 [cathedral](https://github.com/metruzanca/cathedral). Do not add server code
 back to this module.
 
+## Repositories
+
+The project is four repositories plus the editor support:
+
+- [cathedral](https://github.com/metruzanca/cathedral): the reference host,
+  chi server, sessions, auth, test server, and runnable examples.
+- [laravel-gothic](https://github.com/metruzanca/laravel-gothic): the Laravel Go
+  integration and its TodoMVC example.
+- [gothic.run](https://github.com/metruzanca/gothic.run): the documentation
+  site. Its `pages/` directory holds site-owned guides such as
+  `/guides/laravel`.
+- `tree-sitter-gothic` and `zed-gothic`: editor support, described below.
+
 ## Verification
 
 Before committing, run:
 
 ```sh
-gofmt -w .
+mise exec -- golangci-lint fmt
+mise exec -- golangci-lint run ./...
 go build ./...
 go vet ./...
 go test -count=1 ./...
 node --check client/runtime/gothic.js
 node --check client/dev/dev.js
 ```
+
+`mise exec -- golangci-lint fmt` applies gofmt and goimports, so it also fixes
+import order. CI runs the same commands plus a formatter diff check.
 
 For the nested modules, also run:
 
@@ -81,5 +98,4 @@ Editor verification, when those repositories are checked out beside this one:
 
 ## Releases
 
-Releases are initiated by the user only. See
-[docs/RELEASING.md](docs/RELEASING.md) for the module release process.
+See [docs/RELEASING.md](docs/RELEASING.md) for the module release process.
