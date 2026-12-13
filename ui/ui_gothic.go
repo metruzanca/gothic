@@ -1005,7 +1005,7 @@ func Combobox(id string, key string, props ComboboxProps) gothic.Component {
 	return gothic.ComponentFunc(func(ctx context.Context, w io.Writer) error {
 		var model ComboboxModel
 		model, _ = model.Update(gothic.PropsChanged{Initial: true}, props)
-		stateJSON, err := json.Marshal(model)
+		stateJSON, err := json.Marshal(gothic.StateOf(model))
 		if err != nil {
 			return err
 		}
