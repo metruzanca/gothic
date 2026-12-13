@@ -112,7 +112,8 @@ mux.HandleFunc("GET /{path...}", func(w http.ResponseWriter, r *http.Request) {
 
 `App.Render` writes only the app markup, state script, and module script when
 the host owns the HTML shell. `App.RenderDocument` writes a full page with
-`Document` metadata.
+`Document` metadata. `gothic.Handler(app, procedures, doc)` composes the page,
+the assets, and the procedure endpoint on a stdlib mux.
 
 Procedures are registered by the host. Generated code takes a
 `gothic.ProcedureRegistrar`:

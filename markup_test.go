@@ -2,6 +2,7 @@ package gothic
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -182,5 +183,27 @@ func TestAssetsUnknownPathAndMethod(t *testing.T) {
 	Assets().ServeHTTP(w, r)
 	if w.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("POST status = %d, want 405", w.Code)
+	}
+}
+
+type stateModel struct {
+	Visible string
+	Hidden  string
+}
+
+func (m stateModel) GothicState() any {
+	return struct{ Visible string }{Visible: m.Visible}
+}
+
+func TestStateOfUsesGothicState(t *testing.T) {
+	data, err := json.Marshal(StateOf(stateModel{Visible: "shown", Hidden: "server-only"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "shown") {
+		t.Errorf("state missing Visible: %s", data)
+	}
+	if strings.Contains(string(data), "server-only") {
+		t.Errorf("state leaks Hidden: %s", data)
 	}
 }

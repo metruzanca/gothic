@@ -411,7 +411,7 @@ func (g *templateGen) generate() (string, error) {
 	g.writeFuncPrefix(&b, g.t.Name, paramsOrEmpty(g.t))
 
 	if g.appRoot && hasModel {
-		fmt.Fprintf(&b, "\t\tstateJSON, err := json.Marshal(%s)\n", modelName)
+		fmt.Fprintf(&b, "\t\tstateJSON, err := json.Marshal(gothic.StateOf(%s))\n", modelName)
 		b.WriteString("\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n")
 	}
 
@@ -744,7 +744,7 @@ func writeStatefulWrapper(b *strings.Builder, comp *Stateful) {
 			b.WriteString("\t\tmodel, _ = model.Update(gothic.PropsChanged{Initial: true})\n")
 		}
 	}
-	b.WriteString("\t\tstateJSON, err := json.Marshal(model)\n")
+	b.WriteString("\t\tstateJSON, err := json.Marshal(gothic.StateOf(model))\n")
 	b.WriteString("\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n")
 	fmt.Fprintf(b, "\t\tif _, err := io.WriteString(w, %s); err != nil {\n\t\t\treturn err\n\t\t}\n", strconv.Quote("<div data-gothic-component=\""+comp.ComponentName()+"\" data-gothic-component-id=\""))
 	b.WriteString("\t\tif _, err := io.WriteString(w, id); err != nil {\n\t\t\treturn err\n\t\t}\n")

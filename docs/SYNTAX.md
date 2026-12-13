@@ -76,6 +76,24 @@ The host provides `registrar` and the HTTP handler. See
 [Cathedral](https://github.com/metruzanca/cathedral) and
 [laravel-gothic](https://github.com/metruzanca/laravel-gothic).
 
+## State serialization
+
+The model is serialized into the page with `encoding/json`. A field tagged
+`json:"-"` is not sent to the client. For finer control, implement
+`GothicState() any` on the model and return the value the client should
+receive:
+
+```go
+func (m Model) GothicState() any {
+	return struct {
+		Items []Item
+	}{Items: m.Items}
+}
+```
+
+The runtime reads only the returned state. Keep every field the client reads in
+`Update` inside that value.
+
 ## Views
 
 ### App view

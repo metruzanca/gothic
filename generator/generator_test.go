@@ -89,7 +89,7 @@ func TestGenerateAppView(t *testing.T) {
 		`func (m Model) Update`,
 		`func App(model Model) gothic.Component`,
 		`func (m Model) View() gothic.Component`,
-		`stateJSON, err := json.Marshal(model)`,
+		`stateJSON, err := json.Marshal(gothic.StateOf(model))`,
 		`for _, m := range model.Messages`,
 		`func RegisterProcedures(reg gothic.ProcedureRegistrar, impl Procedures)`,
 		`func Ping() (string, error)`,

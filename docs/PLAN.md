@@ -210,6 +210,10 @@ The CLI detects an app file when the `.gth` file has a valid Go prelude with a
 - a generated client-only Go stub for each procedure,
 - source-context parse and compiler errors with hints,
 - a mountable markup, document, asset, and procedure surface for any host,
+- a `gothic.Handler` composition of the page, asset, and RPC handlers,
+- `PageProps` for naming a page and carrying typed props,
+- `GothicState` and `StateOf` for choosing the model fields serialized to the
+  client,
 - content-hashed module URLs, immutable caching, and an import map for
   component modules,
 - a test server in Cathedral for full HTTP tests.
@@ -261,7 +265,7 @@ The CLI detects an app file when the `.gth` file has a valid Go prelude with a
   cancel the work.
 - The `browser` module is deliberately small. Any new browser API is a design
   decision, not an arbitrary escape hatch.
-- The model is serialized whole. Large models may need selective state later.
+- The model is serialized whole unless it implements `GothicState`.
 - Markup correctness is now ours. Selective vendoring and golden tests are the
   mitigation.
 - The client runtime is revalidated rather than hashed, and generated
