@@ -135,7 +135,7 @@ func TestGenerate(t *testing.T) {
 	}
 	src := string(out)
 	for _, want := range []string{
-		`import { attr, classToggle, entries, focus, ifBlock, len, list, on, px, readState, scroll, rpc, routeParams, routeBuild, text, virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState } from "/_gothic/runtime.js";`,
+		`import { attr, classToggle, entries, focus, ifBlock, len, list, on, px, readState, scroll, rpc, routeParams, routeBuild, visitClick, text, virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState } from "/_gothic/runtime.js";`,
 		`const Ping = () => rpc("Ping");`,
 		`on(root, "0", "click", (event) => dispatch({tag: "PingClicked"}));`,
 		`const renderList0 = list(root, "0", (m, __i0) => {`,
@@ -2199,7 +2199,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 	src := string(out)
 	for _, want := range []string{
 		`"height:" + px(model.Top)`,
-		`import { attr, classToggle, entries, focus, ifBlock, len, list, on, px, readState, scroll, rpc, routeParams, routeBuild, text, virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState }`,
+		`import { attr, classToggle, entries, focus, ifBlock, len, list, on, px, readState, scroll, rpc, routeParams, routeBuild, visitClick, text, virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState }`,
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("generated JS missing %q\n\n%s", want, src)
@@ -2747,5 +2747,45 @@ func TestModelFieldNamedError(t *testing.T) {
 	}
 	if !strings.Contains(src, `m.Error = msg.Text;`) {
 		t.Errorf("update should assign the Error field\n\n%s", src)
+	}
+}
+
+func TestGenerateVisitLink(t *testing.T) {
+	view, err := parser.ParseViews("visit.gth", []byte(`package app
+
+view App(model Model) {
+	<a href="/posts/42" visit>Post</a>
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, err := goapp.ParseSource("app.go", []byte(`package app
+
+type Model struct{}
+
+func (m Model) Init() Cmd { return nil }
+
+func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := appjs.Generate(view, app, appjs.Options{
+		FileName:   "visit.gth",
+		RuntimeURL: "/_gothic/runtime.js",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(out)
+	for _, want := range []string{
+		`on(root, "0", "click", visitClick);`,
+		`globalThis.__gothicVisit = true;`,
+		`visitClick`,
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("generated JS missing %q\n\n%s", want, src)
+		}
 	}
 }

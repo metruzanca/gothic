@@ -110,6 +110,20 @@ err := app.RenderDocument(w, r, gothic.Document{})
 The host routes every path below the app to this renderer. On load, the client
 dispatches `LocationChanged` and updates the model again.
 
+## Server page visits
+
+A `route` link changes the location without a request. When the next page needs
+server data, mark the anchor with `visit` instead:
+
+```templ
+<a href="/posts/42" visit>Post</a>
+```
+
+The runtime fetches the page, adopts the server-rendered root, and runs the app
+module with the new state. The browser keeps the history entry, and back and
+forward fetch the page again. The host renders the full page for the URL, so the
+model is request-scoped. Do not put `route` and `visit` on the same link.
+
 A typical app matches paths in both places:
 
 ```go

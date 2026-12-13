@@ -574,6 +574,12 @@ func (g *templateGen) writeElement(b *strings.Builder, el *parser.Element, isRoo
 			}
 			eventMarkers = append(eventMarkers, fmt.Sprintf("%d", g.eventN))
 			g.eventN++
+		case *parser.VisitAttr:
+			if el.Name != "a" {
+				return parser.NodeError(el, "use <a href=\"/path\" visit> for a soft page visit", "visit is only supported on <a>")
+			}
+			eventMarkers = append(eventMarkers, fmt.Sprintf("%d", g.eventN))
+			g.eventN++
 		}
 	}
 

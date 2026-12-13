@@ -279,3 +279,27 @@ view App(model Model) {
 		t.Fatalf("if position = %s:%d:%d", file, line, col)
 	}
 }
+
+func TestParseVisitAttribute(t *testing.T) {
+	src := `package views
+
+view App(model Model) {
+	<div><a href="/posts/42" visit>Post</a></div>
+}
+`
+	f, err := parser.ParseViews("visit.gth", []byte(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := f.Templates[0].Children[0].(*parser.Element)
+	link := root.Children[0].(*parser.Element)
+	found := false
+	for _, attr := range link.Attributes {
+		if _, ok := attr.(*parser.VisitAttr); ok {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("visit attribute not parsed: %#v", link.Attributes)
+	}
+}

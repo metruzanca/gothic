@@ -546,6 +546,20 @@ The client dispatches it on load and on `popstate`. Mark internal anchors with
 
 `route` is only supported on `<a>` elements and only in the App view.
 
+### Server page visits
+
+Mark an anchor with `visit` to fetch the next page and swap the app without a
+full document load:
+
+```templ
+<a href="/posts/42" visit>Post</a>
+```
+
+The runtime fetches the URL, adopts the server-rendered root, and runs the app
+module again with the new state. Back and forward fetch the page again. The host
+must render the full page for the URL. Use `route` for client-side state and
+`visit` for server data, and do not put both on one link.
+
 Path patterns and parameters come from the `route` package:
 
 ```go
@@ -838,7 +852,7 @@ Supported:
 - `Batch` and `Sequence`,
 - procedure arguments,
 - path, query, and hash state through `LocationChanged`,
-- `route` links, `route.Params`, and `route.Build`,
+- `route` links, `visit` links, `route.Params`, and `route.Build`,
 - request-scoped models and catch-all mounting,
 - documents, metadata, icons, stylesheets, and previews,
 - curated browser interop through `browser`,

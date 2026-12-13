@@ -388,6 +388,63 @@ export function routeBuild(pattern, ...pairs) {
   return out.join("/");
 }
 
+export function visitClick(event) {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const el = event.currentTarget;
+  if (!el || !el.hasAttribute("href")) return;
+  if (el.hasAttribute("download")) return;
+  if (el.target && el.target !== "_self") return;
+  const url = new URL(el.href, location.href);
+  if (url.origin !== location.origin) return;
+  event.preventDefault();
+  visit(url.href);
+}
+
+export async function visit(href, push = true) {
+  const target = new URL(href, location.href);
+  if (target.origin !== location.origin) {
+    location.assign(target.href);
+    return;
+  }
+  let doc;
+  try {
+    const res = await fetch(target.href, {
+      headers: { "X-Gothic-Visit": "1" },
+      credentials: "same-origin",
+    });
+    if (!res.ok) {
+      location.assign(target.href);
+      return;
+    }
+    doc = new DOMParser().parseFromString(await res.text(), "text/html");
+  } catch (_) {
+    location.assign(target.href);
+    return;
+  }
+  const next = doc.querySelector("[data-gothic-root]");
+  const current = document.querySelector("[data-gothic-root]");
+  const script = doc.querySelector('script[type="module"][src*="/_gothic/modules/"]');
+  if (!next || !current || !script) {
+    location.assign(target.href);
+    return;
+  }
+  current.replaceWith(document.importNode(next, true));
+  const src = new URL(script.getAttribute("src"), target.href);
+  src.searchParams.set("v", String(Date.now()));
+  const tag = document.createElement("script");
+  tag.type = "module";
+  tag.src = src.href;
+  document.body.appendChild(tag);
+  if (push) history.pushState({ gothicVisit: true }, "", target.href);
+  window.scrollTo(0, 0);
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("popstate", () => {
+    if (globalThis.__gothicVisit) visit(location.href, false);
+  });
+}
+
 function joinRoutePath(prefix, pattern) {
   if (!prefix) return pattern;
   if (!pattern) return prefix;

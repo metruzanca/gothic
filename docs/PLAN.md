@@ -212,6 +212,7 @@ The CLI detects an app file when the `.gth` file has a valid Go prelude with a
 - a mountable markup, document, asset, and procedure surface for any host,
 - a `gothic.Handler` composition of the page, asset, and RPC handlers,
 - `PageProps` for naming a page and carrying typed props,
+- soft server page visits with `<a visit>`, including back and forward,
 - `GothicState` and `StateOf` for choosing the model fields serialized to the
   client,
 - content-hashed module URLs, immutable caching, and an import map for

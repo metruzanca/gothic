@@ -533,6 +533,12 @@ func (p *parser) parseAttribute() (Attribute, error) {
 		}
 		return &RouteAttr{}, nil
 	}
+	if name == "visit" {
+		if p.consume("=") {
+			return nil, p.errh("write a bare visit attribute: <a href=\"/path\" visit>", "visit does not take a value")
+		}
+		return &VisitAttr{}, nil
+	}
 	if name == "key" {
 		if !p.consume("=") {
 			return nil, p.errf("expected = after key")

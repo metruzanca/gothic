@@ -175,3 +175,8 @@ func (*ClassToggleAttr) attr() {}
 type RouteAttr struct{}
 
 func (*RouteAttr) attr() {}
+
+// VisitAttr marks an anchor for a soft server page visit.
+type VisitAttr struct{}
+
+func (*VisitAttr) attr() {}

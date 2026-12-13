@@ -163,6 +163,8 @@ func expandNode(n Node, env map[string]ast.Expr, stack []string, components Comp
 				el.Attributes = append(el.Attributes, &ClassToggleAttr{Name: a.Name, Expr: substExpr(a.Expr, env)})
 			case *RouteAttr:
 				el.Attributes = append(el.Attributes, &RouteAttr{})
+			case *VisitAttr:
+				el.Attributes = append(el.Attributes, &VisitAttr{})
 			}
 		}
 		for _, child := range n.Children {
