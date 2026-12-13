@@ -136,19 +136,25 @@ Procedures are server functions with a typed client stub. Declare the contract
 as an interface that embeds `gothic.RPCService`:
 
 ```go
+type AddTodoArgs struct {
+	Title string
+}
+
 type Procedures interface {
 	gothic.RPCService
-	AddTodo(ctx context.Context, title string) error
+	AddTodo(ctx context.Context, args AddTodoArgs) error
 	ListTodos(ctx context.Context) ([]Todo, error)
 }
 ```
 
-The first parameter must be `context.Context`. The result is either `(T, error)`
-or `error`. The generator emits the registrar and the client stubs:
+The first parameter must be `context.Context`. A procedure takes one argument
+or none, and the argument is a typed Go value. Use a struct when the host should
+validate the fields. The result is either `(T, error)` or `error`. The generator
+emits the registrar and the client stubs:
 
 ```go
-func callAdd(text string) gothic.Msg {
-	if err := AddTodo(text); err != nil {
+func callAdd(title string) gothic.Msg {
+	if err := AddTodo(AddTodoArgs{Title: title}); err != nil {
 		return TodoFailed{Message: err.Error()}
 	}
 	return TodosLoaded{}

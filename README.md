@@ -49,10 +49,12 @@ type PostClicked struct{}
 type Posted struct{ Message Message }
 type PostFailed struct{ Message string }
 
+type PostArgs struct{ Text string }
+
 // Procedures declares the RPC calls available to the client.
 type Procedures interface {
 	gothic.RPCService
-	Post(ctx context.Context, text string) (Message, error)
+	Post(ctx context.Context, args PostArgs) (Message, error)
 }
 
 func (m Model) Init() gothic.Cmd { return nil }
@@ -68,7 +70,7 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		}
 		m.Draft = ""
 		return m, func() gothic.Msg {
-			posted, err := Post(text)
+			posted, err := Post(PostArgs{Text: text})
 			if err != nil {
 				return PostFailed{Message: err.Error()}
 			}

@@ -186,7 +186,7 @@ The CLI detects an app file when the `.gth` file has a valid Go prelude with a
 - commands as functions or closures returning messages,
 - `gothic.Batch` and `gothic.Sequence` command composition,
 - procedure calls inside commands, awaited in JavaScript,
-- procedure arguments decoded from JSON,
+- typed procedure arguments decoded from JSON,
 - direct procedure calls without an `api.` namespace,
 - lists over a model field with server-side adoption,
 - keyed list reconciliation by `key={ expr }`,

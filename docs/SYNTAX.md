@@ -672,16 +672,22 @@ Declare client-callable procedures as an interface that embeds
 `gothic.RPCService`:
 
 ```go
+type AddTodoArgs struct {
+	Text string `json:"text"`
+}
+
 type Procedures interface {
 	gothic.RPCService
 	Ping(ctx context.Context) (string, error)
-	AddTodo(ctx context.Context, text string) error
+	AddTodo(ctx context.Context, args AddTodoArgs) error
 	ListTodos(ctx context.Context) ([]Todo, error)
 }
 ```
 
-The first parameter must be `context.Context`. Remaining parameters are sent by
-the client as JSON. The result is `(T, error)` or `error`.
+The first parameter must be `context.Context`. A procedure takes one argument
+or none. The argument is a typed Go value, sent by the client as JSON. A struct
+argument can carry the host's validation rules. The result is `(T, error)` or
+`error`.
 
 The generator emits:
 
