@@ -215,6 +215,8 @@ The CLI detects an app file when the `.gth` file has a valid Go prelude with a
 - soft server page visits with `<a visit>`, including back and forward,
 - `GothicState` and `StateOf` for choosing the model fields serialized to the
   client,
+- a `go/packages` type check of the generated package, procedure arguments,
+  and `GothicState`,
 - content-hashed module URLs, immutable caching, and an import map for
   component modules,
 - a test server in Cathedral for full HTTP tests.
@@ -240,7 +242,8 @@ The CLI detects an app file when the `.gth` file has a valid Go prelude with a
 
 ## Next steps
 
-1. `go/packages` for type information and stronger validation.
+1. `go/packages` type information inside the view compiler and language
+   server.
 2. A manifest for hosts that copy or preload modules.
 3. Formatter and source maps.
 4. Selective vendoring of templ's HTML and whitespace handling with tests.
@@ -271,6 +274,8 @@ The CLI detects an app file when the `.gth` file has a valid Go prelude with a
   mitigation.
 - The client runtime is revalidated rather than hashed, and generated
   JavaScript is not yet minimized.
+- The type check runs after generation and needs a Go module; an app outside a
+  module skips it.
 - Errors stop at the first failure. Hints are hand-written and need coverage as
   new checks are added.
 

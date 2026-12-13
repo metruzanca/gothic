@@ -19,6 +19,7 @@ import (
 	"github.com/metruzanca/gothic/generator"
 	"github.com/metruzanca/gothic/generator/appjs"
 	"github.com/metruzanca/gothic/goapp"
+	"github.com/metruzanca/gothic/internal/typecheck"
 	viewparser "github.com/metruzanca/gothic/parser"
 )
 
@@ -72,6 +73,7 @@ type Artifact struct {
 type artifactGroup struct {
 	source    string
 	artifacts []Artifact
+	app       *goapp.App
 }
 
 func Generate(root string, out io.Writer) error {
@@ -113,6 +115,9 @@ func Generate(root string, out io.Writer) error {
 				return err
 			}
 			res.written += written
+			if err := typecheck.Dir(dir, group.app); err != nil {
+				return err
+			}
 		}
 		res.sources += sources
 	}
@@ -333,7 +338,7 @@ func compileDir(dir string, paths []string, overlay Overlay) ([]artifactGroup, i
 	if err != nil {
 		return nil, 0, err
 	}
-	return []artifactGroup{{source: appSource.path, artifacts: artifacts}}, len(sources), nil
+	return []artifactGroup{{source: appSource.path, artifacts: artifacts, app: appSource.app}}, len(sources), nil
 }
 
 func addAppComponents(registry viewparser.ComponentSet, s *source) ([]*viewparser.Template, error) {
