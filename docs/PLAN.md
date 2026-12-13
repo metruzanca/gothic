@@ -197,7 +197,8 @@ The CLI detects an app file when the `.gth` file has a valid Go prelude with a
 - dynamic attributes, class toggles, and focus bindings,
 - message-valued event bindings and event values,
 - path, query, and hash state through `LocationChanged`,
-- path pattern matching and parameters through the `route` package,
+- path pattern matching, optional and wildcard segments, and `route.Build`
+  through the `route` package,
 - `route` links, pushState, replaceState, back, and popstate,
 - request-scoped app models,
 - curated browser interop through the `browser` module,
@@ -226,7 +227,7 @@ The CLI detects an app file when the `.gth` file has a valid Go prelude with a
 - `go/packages` type information,
 - typed procedure argument validation,
 - arbitrary browser globals outside the `browser` module,
-- wildcard or optional route segments and reverse URL building,
+- reverse URL building from a pattern outside `route.Build`,
 - a no-JS fallback for MVU apps,
 - `gothic:json` manifests,
 - formatter and source maps,
@@ -234,12 +235,10 @@ The CLI detects an app file when the `.gth` file has a valid Go prelude with a
 
 ## Next steps
 
-1. Typed procedure argument validation, shared with the host.
-2. Wildcard or optional route segments and reverse URL building.
-3. `go/packages` for type information and stronger validation.
-4. Manifest and production serving.
-5. Formatter and source maps.
-6. Selective vendoring of templ's HTML and whitespace handling with tests.
+1. `go/packages` for type information and stronger validation.
+2. A manifest for hosts that copy or preload modules.
+3. Formatter and source maps.
+4. Selective vendoring of templ's HTML and whitespace handling with tests.
 
 ## Risks
 

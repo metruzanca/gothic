@@ -538,8 +538,21 @@ if params != nil {
 ```
 
 `route.Params` returns `map[string]string` or `nil`. Patterns are
-slash-separated, `:` captures one non-empty segment, and the pattern and path
-must have the same number of segments.
+slash-separated. `:name` captures one non-empty segment, `:name?` is an optional
+trailing segment, and `*name` as the final segment captures the rest of the
+path, slashes included.
+
+Build a path from the same pattern with name and value pairs:
+
+```go
+href, err := route.Build("/todos/:id", "id", "42")       // "/todos/42"
+href, err := route.Build("/blog/:slug?", "slug", "")      // "/blog"
+href, err := route.Build("/files/*path", "path", "a/b.txt") // "/files/a/b.txt"
+```
+
+`route.Build` escapes each segment. It returns an error for a missing required
+value or an unknown name. The generated client mirrors both functions, so a
+pattern behaves the same on the server and in the browser.
 
 Programmatic navigation comes from the `browser` module:
 
@@ -807,7 +820,7 @@ Supported:
 - `Batch` and `Sequence`,
 - procedure arguments,
 - path, query, and hash state through `LocationChanged`,
-- `route` links and `route.Params`,
+- `route` links, `route.Params`, and `route.Build`,
 - request-scoped models and catch-all mounting,
 - documents, metadata, icons, stylesheets, and previews,
 - curated browser interop through `browser`,

@@ -135,7 +135,7 @@ func TestGenerate(t *testing.T) {
 	}
 	src := string(out)
 	for _, want := range []string{
-		`import { attr, classToggle, entries, focus, ifBlock, len, list, on, px, readState, scroll, rpc, routeParams, text, virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState } from "/_gothic/runtime.js";`,
+		`import { attr, classToggle, entries, focus, ifBlock, len, list, on, px, readState, scroll, rpc, routeParams, routeBuild, text, virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState } from "/_gothic/runtime.js";`,
 		`const Ping = () => rpc("Ping");`,
 		`on(root, "0", "click", (event) => dispatch({tag: "PingClicked"}));`,
 		`const renderList0 = list(root, "0", (m, __i0) => {`,
@@ -1686,7 +1686,50 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 	}
 }
 
-func TestRejectUnknownRouteFunction(t *testing.T) {
+func TestGenerateRouteBuild(t *testing.T) {
+	view, err := parser.ParseViews("routes.gth", []byte(`package app
+
+view App(model Model) {
+	<div></div>
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, err := goapp.ParseSource("app.go", []byte(`package app
+
+type Model struct{ Path string }
+type Built struct{ Path string }
+type BuildFailed struct{}
+
+func (m Model) Init() Cmd { return nil }
+
+func (m Model) Update(msg Msg) (Model, Cmd) {
+	return m, func() Msg {
+		path, err := route.Build("/todos/:id", "id", "42")
+		if err != nil {
+			return BuildFailed{}
+		}
+		return Built{Path: path}
+	}
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := appjs.Generate(view, app, appjs.Options{
+		FileName:   "routes.gth",
+		RuntimeURL: "/_gothic/runtime.js",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(out), `routeBuild("/todos/:id", "id", "42")`) {
+		t.Errorf("generated JS missing the route build call\n\n%s", out)
+	}
+}
+
+func TestRejectMalformedRouteBuild(t *testing.T) {
 	view, err := parser.ParseViews("routes.gth", []byte(`package app
 
 view App(model Model) {
@@ -1714,7 +1757,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 		FileName:   "routes.gth",
 		RuntimeURL: "/_gothic/runtime.js",
 	})
-	if err == nil || !strings.Contains(err.Error(), "unknown route function Build") {
+	if err == nil || !strings.Contains(err.Error(), "name/value pairs") {
 		t.Fatalf("error = %v", err)
 	}
 }
@@ -2156,7 +2199,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 	src := string(out)
 	for _, want := range []string{
 		`"height:" + px(model.Top)`,
-		`import { attr, classToggle, entries, focus, ifBlock, len, list, on, px, readState, scroll, rpc, routeParams, text, virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState }`,
+		`import { attr, classToggle, entries, focus, ifBlock, len, list, on, px, readState, scroll, rpc, routeParams, routeBuild, text, virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState }`,
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("generated JS missing %q\n\n%s", want, src)

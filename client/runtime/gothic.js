@@ -312,19 +312,80 @@ function routeSegments(value) {
 export function routeParams(pattern, path) {
   const patternParts = routeSegments(pattern);
   const pathParts = routeSegments(path);
-  if (patternParts.length !== pathParts.length) return null;
   const params = {};
+  let pi = 0;
   for (let i = 0; i < patternParts.length; i++) {
     const part = patternParts[i];
-    if (part.startsWith(":")) {
-      const name = part.slice(1);
-      if (name === "" || pathParts[i] === "") return null;
-      params[name] = pathParts[i];
+    if (part.startsWith("*")) {
+      if (i !== patternParts.length - 1) return null;
+      params[part.slice(1)] = pathParts.slice(pi).join("/");
+      pi = pathParts.length;
       continue;
     }
-    if (part !== pathParts[i]) return null;
+    if (part.startsWith(":")) {
+      let name = part.slice(1);
+      const optional = name.endsWith("?");
+      if (optional) name = name.slice(0, -1);
+      if (name === "") return null;
+      if (optional && !allOptional(patternParts.slice(i))) return null;
+      if (pi >= pathParts.length || pathParts[pi] === "") {
+        if (optional) continue;
+        return null;
+      }
+      params[name] = pathParts[pi];
+      pi++;
+      continue;
+    }
+    if (pi >= pathParts.length || part !== pathParts[pi]) return null;
+    pi++;
+  }
+  for (const rest of pathParts.slice(pi)) {
+    if (rest !== "") return null;
   }
   return params;
+}
+
+function allOptional(parts) {
+  return parts.every((part) => part.startsWith(":") && part.endsWith("?"));
+}
+
+export function routeBuild(pattern, ...pairs) {
+  if (pairs.length % 2 !== 0) throw new Error("route.Build needs name and value pairs");
+  const values = {};
+  for (let i = 0; i < pairs.length; i += 2) values[pairs[i]] = pairs[i + 1];
+  const used = {};
+  const out = [];
+  for (const part of String(pattern ?? "").split("/")) {
+    if (part.startsWith("*")) {
+      const name = part.slice(1);
+      const value = values[name];
+      if (!value) continue;
+      used[name] = true;
+      out.push(String(value).split("/").map(encodeURIComponent).join("/"));
+      continue;
+    }
+    if (part.startsWith(":")) {
+      const optional = part.endsWith("?");
+      const name = optional ? part.slice(1, -1) : part.slice(1);
+      if (!(name in values)) {
+        if (optional) continue;
+        throw new Error(`route.Build: missing "${name}"`);
+      }
+      used[name] = true;
+      const value = values[name];
+      if (value === "" || value == null) {
+        if (optional) continue;
+        throw new Error(`route.Build: "${name}" is empty`);
+      }
+      out.push(encodeURIComponent(String(value)));
+      continue;
+    }
+    out.push(part);
+  }
+  for (const name of Object.keys(values)) {
+    if (!used[name]) throw new Error(`route.Build: unknown parameter "${name}"`);
+  }
+  return out.join("/");
 }
 
 function joinRoutePath(prefix, pattern) {
