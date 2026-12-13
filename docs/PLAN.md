@@ -217,6 +217,8 @@ The CLI detects an app file when the `.gth` file has a valid Go prelude with a
   client,
 - a `go/packages` type check of the generated package, procedure arguments,
   and `GothicState`,
+- url-encoded procedure calls for no-JS forms, with host redirects and flashed
+  validation errors,
 - content-hashed module URLs, immutable caching, and an import map for
   component modules,
 - a test server in Cathedral for full HTTP tests.
@@ -235,7 +237,6 @@ The CLI detects an app file when the `.gth` file has a valid Go prelude with a
 - typed procedure argument validation,
 - arbitrary browser globals outside the `browser` module,
 - reverse URL building from a pattern outside `route.Build`,
-- a no-JS fallback for MVU apps,
 - `gothic:json` manifests,
 - formatter and source maps,
 - a server-routed page mode for hosts that want Inertia-style page visits.
@@ -276,6 +277,8 @@ The CLI detects an app file when the `.gth` file has a valid Go prelude with a
   JavaScript is not yet minimized.
 - The type check runs after generation and needs a Go module; an app outside a
   module skips it.
+- Form calls are url-encoded only and need a struct argument; multipart uploads
+  are not handled.
 - Errors stop at the first failure. Hints are hand-written and need coverage as
   new checks are added.
 

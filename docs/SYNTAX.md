@@ -76,6 +76,24 @@ The host provides `registrar` and the HTTP handler. See
 [Cathedral](https://github.com/metruzanca/cathedral) and
 [laravel-gothic](https://github.com/metruzanca/laravel-gothic).
 
+## No-JS forms
+
+A procedure with a struct argument can be called by a normal HTML form. The
+server accepts a url-encoded body and maps each field to the struct field with
+the same JSON name:
+
+```templ
+<form method="post" action="/_gothic/rpc/Add">
+	<input name="text" />
+	<button>Add</button>
+</form>
+```
+
+On success the host redirects to `_redirect`, else the same-origin referer, else
+`/`. Fields whose names start with `_` are reserved for tokens and redirects.
+This is the fallback when hydration fails or JavaScript is off. The client uses
+the same route with JSON.
+
 ## State serialization
 
 The model is serialized into the page with `encoding/json`. A field tagged
@@ -853,6 +871,7 @@ Supported:
 - procedure arguments,
 - path, query, and hash state through `LocationChanged`,
 - `route` links, `visit` links, `route.Params`, and `route.Build`,
+- url-encoded procedure calls for no-JS forms,
 - request-scoped models and catch-all mounting,
 - documents, metadata, icons, stylesheets, and previews,
 - curated browser interop through `browser`,

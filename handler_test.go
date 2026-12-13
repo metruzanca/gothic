@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -95,5 +96,40 @@ func TestHandlerComposesPageAssetsAndProcedures(t *testing.T) {
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"result":"hi!"`) {
 		t.Fatalf("rpc status = %d, body = %s", w.Code, w.Body.String())
+	}
+}
+
+type formTextArgs struct {
+	Text string `json:"text"`
+}
+
+func formEchoProcedure() Procedure {
+	return Procedure{
+		Name: "FormEcho",
+		Bind: func(body []byte) (any, error) {
+			var args formTextArgs
+			if err := UnmarshalArg(body, &args); err != nil {
+				return nil, err
+			}
+			return &args, nil
+		},
+		Run: func(ctx context.Context, args any) (any, error) {
+			return args.(*formTextArgs).Text, nil
+		},
+	}
+}
+
+func TestRPCFormRedirect(t *testing.T) {
+	h := RPC([]Procedure{formEchoProcedure()})
+	form := url.Values{"text": {"hi"}, "_token": {"x"}, "_redirect": {"/done"}}
+	req := httptest.NewRequest(http.MethodPost, "https://example.com/_gothic/rpc/FormEcho", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, req)
+	if w.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d, body = %s", w.Code, w.Body.String())
+	}
+	if got := w.Header().Get("Location"); got != "/done" {
+		t.Fatalf("location = %q, want /done", got)
 	}
 }

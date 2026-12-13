@@ -171,6 +171,12 @@ Procedures are declared once by the App. Stateful components can call them,
 usually from an `Update` command. Components cannot declare their own
 procedures.
 
+### Forms without JavaScript
+
+A procedure with a struct argument can be posted by a plain form to
+`/_gothic/rpc/<name>`. Fields map to the struct by JSON name, and the host
+redirects on success. See [No-JS forms](../SYNTAX.md#no-js-forms).
+
 ## Batch and Sequence
 
 Compose commands with `gothic.Batch` or `gothic.Sequence`:

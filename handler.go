@@ -53,8 +53,9 @@ func (h *rpcHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeProcedureError(w, Errorf(http.StatusMethodNotAllowed, "method_not_allowed", "procedure calls require POST"))
 		return
 	}
-	if !IsJSONContentType(r.Header.Get("Content-Type")) {
-		writeProcedureError(w, Errorf(http.StatusUnsupportedMediaType, "unsupported_media_type", "expected application/json"))
+	isForm := IsFormContentType(r.Header.Get("Content-Type"))
+	if !IsJSONContentType(r.Header.Get("Content-Type")) && !isForm {
+		writeProcedureError(w, Errorf(http.StatusUnsupportedMediaType, "unsupported_media_type", "expected application/json or a form"))
 		return
 	}
 	if !sameOrigin(r) {
@@ -81,17 +82,29 @@ func (h *rpcHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeProcedureError(w, BadRequest(err.Error()))
 		return
 	}
+	argBody := body
+	if isForm {
+		argBody, err = FormArgs(body)
+		if err != nil {
+			writeProcedureFailure(w, err, true)
+			return
+		}
+	}
 	var args any
 	if procedure.Bind != nil {
-		args, err = procedure.Bind(body)
+		args, err = procedure.Bind(argBody)
 		if err != nil {
-			writeProcedureError(w, err)
+			writeProcedureFailure(w, err, isForm)
 			return
 		}
 	}
 	result, err := procedure.Run(WithRequest(r.Context(), r), args)
 	if err != nil {
-		writeProcedureError(w, err)
+		writeProcedureFailure(w, err, isForm)
+		return
+	}
+	if isForm {
+		http.Redirect(w, r, FormRedirect(r, body), http.StatusSeeOther)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"result": result})
@@ -125,6 +138,25 @@ func Handler(app *App, procedures []Procedure, doc Document) http.Handler {
 	mux.Handle("POST "+FrameworkPrefix+"/rpc/{name}", RPC(procedures))
 	mux.Handle("GET /{path...}", PageHandler(app, doc))
 	return mux
+}
+
+func writeProcedureFailure(w http.ResponseWriter, err error, form bool) {
+	if !form {
+		writeProcedureError(w, err)
+		return
+	}
+	status := http.StatusInternalServerError
+	message := "internal server error"
+	var ge *Error
+	if errors.As(err, &ge) {
+		if ge.Status != 0 {
+			status = ge.Status
+		}
+		if ge.Message != "" {
+			message = ge.Message
+		}
+	}
+	http.Error(w, message, status)
 }
 
 func writeProcedureError(w http.ResponseWriter, err error) {
