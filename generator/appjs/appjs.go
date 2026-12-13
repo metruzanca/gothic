@@ -88,7 +88,7 @@ func Generate(view *parser.File, app *goapp.App, opts Options) ([]byte, error) {
 	}
 	b.WriteString("\n")
 	for _, p := range app.Procedures {
-		fmt.Fprintf(&b, "const %s = (...args) => rpc(%s, ...args);\n", p.Name, jsString(p.Name))
+		b.WriteString(procedureStub(p))
 	}
 	if len(app.Procedures) > 0 {
 		b.WriteString("\n")
@@ -1040,6 +1040,13 @@ func (g *gen) emitDOM(sb *strings.Builder, el *parser.Element, locals map[string
 		}
 	}
 	return v, nil
+}
+
+func procedureStub(p goapp.Procedure) string {
+	if len(p.Params) == 0 {
+		return fmt.Sprintf("const %s = () => rpc(%s);\n", p.Name, jsString(p.Name))
+	}
+	return fmt.Sprintf("const %s = (args) => rpc(%s, args);\n", p.Name, jsString(p.Name))
 }
 
 func (g *gen) emitRender(b *strings.Builder) {
@@ -2329,7 +2336,7 @@ func GenerateComponents(components []*generator.Stateful, opts Options) ([]byte,
 				continue
 			}
 			seenProcedures[p.Name] = true
-			fmt.Fprintf(&b, "const %s = (...args) => rpc(%s, ...args);\n", p.Name, jsString(p.Name))
+			b.WriteString(procedureStub(p))
 		}
 	}
 	if len(seenProcedures) > 0 {

@@ -147,13 +147,15 @@ func TestGenerateProcedureArgs(t *testing.T) {
 	}
 	src := string(out)
 	for _, want := range []string{
-		`var arg0 string`,
-		`if err := gothic.UnmarshalArgs(body, &arg0); err != nil`,
-		`if err := impl.AddTodo(ctx, arg0); err != nil`,
-		`var arg0 int64`,
-		`if err := gothic.UnmarshalArgs(body, &arg0); err != nil`,
-		`func AddTodo(text string) error`,
-		`func ToggleTodo(id int64) error`,
+		`reg.RegisterProcedure(gothic.Procedure{`,
+		`Name: "AddTodo"`,
+		`var args string`,
+		`if err := gothic.UnmarshalArg(body, &args); err != nil`,
+		`if err := impl.AddTodo(ctx, *(args.(*string))); err != nil`,
+		`var args int64`,
+		`if err := impl.ToggleTodo(ctx, *(args.(*int64))); err != nil`,
+		`func AddTodo(args string) error`,
+		`func ToggleTodo(args int64) error`,
 		`func ListTodos() ([]Todo, error)`,
 	} {
 		if !strings.Contains(src, want) {
@@ -580,7 +582,9 @@ func (m WidgetModel) Load(ctx context.Context, r *http.Request, props WidgetProp
 		`if err != nil {`,
 		`func RegisterComponentLoaders(reg gothic.ProcedureRegistrar) {`,
 		`"__gothic_load_Widget"`,
-		`loaded, err := model.Load(ctx, gothic.Request(ctx), props)`,
+		`loaded, err := model.Load(ctx, gothic.Request(ctx), *(args.(*WidgetProps)))`,
+		`Bind: func(body []byte) (any, error) {`,
+		`var props WidgetProps`,
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("generated Go missing %q\n\n%s", want, src)

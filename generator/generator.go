@@ -884,33 +884,35 @@ func writeAppRegistrar(b *strings.Builder, app *goapp.App) {
 	fmt.Fprintf(b, "// Register%s registers the declared procedures with reg.\n", iface)
 	fmt.Fprintf(b, "func Register%s(reg gothic.ProcedureRegistrar, impl %s) {\n", iface, iface)
 	for _, p := range app.Procedures {
-		fmt.Fprintf(b, "\treg.RegisterProcedure(%s, func(ctx context.Context, body []byte) (any, error) {\n", strconv.Quote(p.Name))
-		if len(p.Params) > 0 {
-			refs := make([]string, len(p.Params))
-			for i, param := range p.Params {
-				name := fmt.Sprintf("arg%d", i)
-				fmt.Fprintf(b, "\t\tvar %s %s\n", name, param.Type)
-				refs[i] = "&" + name
-			}
-			fmt.Fprintf(b, "\t\tif err := gothic.UnmarshalArgs(body, %s); err != nil {\n\t\t\treturn nil, err\n\t\t}\n", strings.Join(refs, ", "))
+		b.WriteString("\treg.RegisterProcedure(gothic.Procedure{\n")
+		fmt.Fprintf(b, "\t\tName: %s,\n", strconv.Quote(p.Name))
+		if len(p.Params) == 1 {
+			param := p.Params[0]
+			b.WriteString("\t\tBind: func(body []byte) (any, error) {\n")
+			fmt.Fprintf(b, "\t\t\tvar args %s\n", param.Type)
+			b.WriteString("\t\t\tif err := gothic.UnmarshalArg(body, &args); err != nil {\n\t\t\t\treturn nil, err\n\t\t\t}\n")
+			b.WriteString("\t\t\treturn &args, nil\n")
+			b.WriteString("\t\t},\n")
 		}
-		args := []string{"ctx"}
-		for i := range p.Params {
-			args = append(args, fmt.Sprintf("arg%d", i))
+		b.WriteString("\t\tRun: func(ctx context.Context, args any) (any, error) {\n")
+		call := "impl." + p.Name + "(ctx)"
+		if len(p.Params) == 1 {
+			call = fmt.Sprintf("impl.%s(ctx, *(args.(*%s)))", p.Name, p.Params[0].Type)
 		}
 		if p.ResultType == "" {
-			fmt.Fprintf(b, "\t\tif err := impl.%s(%s); err != nil {\n\t\t\treturn nil, err\n\t\t}\n", p.Name, strings.Join(args, ", "))
-			b.WriteString("\t\treturn nil, nil\n")
+			fmt.Fprintf(b, "\t\t\tif err := %s; err != nil {\n\t\t\t\treturn nil, err\n\t\t\t}\n", call)
+			b.WriteString("\t\t\treturn nil, nil\n")
 		} else {
-			fmt.Fprintf(b, "\t\treturn impl.%s(%s)\n", p.Name, strings.Join(args, ", "))
+			fmt.Fprintf(b, "\t\t\treturn %s\n", call)
 		}
+		b.WriteString("\t\t},\n")
 		b.WriteString("\t})\n")
 	}
 	b.WriteString("}\n")
 
 	for _, p := range app.Procedures {
 		fmt.Fprintf(b, "\n// %s is the client-side stub for the %s procedure.\n", p.Name, p.Name)
-		sig := procedureParamsSig(p)
+		sig := procedureArgsSig(p)
 		if p.ResultType == "" {
 			fmt.Fprintf(b, "func %s(%s) error {\n", p.Name, sig)
 		} else {
@@ -938,28 +940,35 @@ func writeComponentLoaders(b *strings.Builder, components []*Stateful) {
 	b.WriteString("// RegisterComponentLoaders registers server loaders for stateful components.\n")
 	b.WriteString("func RegisterComponentLoaders(reg gothic.ProcedureRegistrar) {\n")
 	for _, comp := range loads {
-		fmt.Fprintf(b, "\treg.RegisterProcedure(%q, func(ctx context.Context, body []byte) (any, error) {\n", "__gothic_load_"+comp.Name)
-		fmt.Fprintf(b, "\t\tvar model %s\n", comp.GoModelType())
-		args := "ctx, gothic.Request(ctx)"
+		b.WriteString("\treg.RegisterProcedure(gothic.Procedure{\n")
+		fmt.Fprintf(b, "\t\tName: %q,\n", "__gothic_load_"+comp.Name)
 		if comp.PropsType != "" {
-			fmt.Fprintf(b, "\t\tvar props %s\n", comp.PropsGoType())
-			b.WriteString("\t\tif err := gothic.UnmarshalArgs(body, &props); err != nil {\n\t\t\treturn nil, err\n\t\t}\n")
-			args += ", props"
+			b.WriteString("\t\tBind: func(body []byte) (any, error) {\n")
+			fmt.Fprintf(b, "\t\t\tvar props %s\n", comp.PropsGoType())
+			b.WriteString("\t\t\tif err := gothic.UnmarshalArg(body, &props); err != nil {\n\t\t\t\treturn nil, err\n\t\t\t}\n")
+			b.WriteString("\t\t\treturn &props, nil\n")
+			b.WriteString("\t\t},\n")
 		}
-		fmt.Fprintf(b, "\t\tloaded, err := model.Load(%s)\n", args)
-		b.WriteString("\t\tif err != nil {\n\t\t\treturn nil, err\n\t\t}\n")
-		b.WriteString("\t\treturn loaded, nil\n")
+		b.WriteString("\t\tRun: func(ctx context.Context, args any) (any, error) {\n")
+		fmt.Fprintf(b, "\t\t\tvar model %s\n", comp.GoModelType())
+		call := "ctx, gothic.Request(ctx)"
+		if comp.PropsType != "" {
+			call += ", *(args.(*" + comp.PropsGoType() + "))"
+		}
+		fmt.Fprintf(b, "\t\t\tloaded, err := model.Load(%s)\n", call)
+		b.WriteString("\t\t\tif err != nil {\n\t\t\t\treturn nil, err\n\t\t\t}\n")
+		b.WriteString("\t\t\treturn loaded, nil\n")
+		b.WriteString("\t\t},\n")
 		b.WriteString("\t})\n")
 	}
 	b.WriteString("}\n\n")
 }
 
-func procedureParamsSig(p goapp.Procedure) string {
-	parts := make([]string, len(p.Params))
-	for i, param := range p.Params {
-		parts[i] = param.Name + " " + param.Type
+func procedureArgsSig(p goapp.Procedure) string {
+	if len(p.Params) == 0 {
+		return ""
 	}
-	return strings.Join(parts, ", ")
+	return "args " + p.Params[0].Type
 }
 
 func paramsOrEmpty(t *parser.Template) string {

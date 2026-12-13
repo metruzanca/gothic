@@ -1,14 +1,42 @@
 package gothic
 
-import "context"
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+)
 
-// ProcedureFunc handles a server procedure call. body is the JSON request body
-// sent by the client runtime.
-type ProcedureFunc func(ctx context.Context, body []byte) (any, error)
+// Procedure describes one generated server procedure.
+type Procedure struct {
+	// Name is the RPC name the client calls.
+	Name string
+	// Bind decodes the request arguments into a pointer to the typed value.
+	// It is nil for a procedure without arguments.
+	Bind func(body []byte) (args any, err error)
+	// Run calls the implementation with the bound arguments.
+	Run func(ctx context.Context, args any) (result any, err error)
+}
 
 // ProcedureRegistrar registers server procedures. Generated code accepts a
 // registrar, so a host can mount procedures however it likes: on a gothic
 // server, on a framework router, or as a test double.
 type ProcedureRegistrar interface {
-	RegisterProcedure(name string, fn ProcedureFunc)
+	RegisterProcedure(p Procedure)
+}
+
+// UnmarshalArg decodes the single argument sent by the client runtime into dst.
+func UnmarshalArg(body []byte, dst any) error {
+	var payload struct {
+		Args []json.RawMessage `json:"args"`
+	}
+	if err := json.Unmarshal(body, &payload); err != nil {
+		return BadRequest(fmt.Sprintf("gothic: decode arguments: %v", err))
+	}
+	if len(payload.Args) != 1 {
+		return BadRequest(fmt.Sprintf("gothic: got %d arguments, want 1", len(payload.Args)))
+	}
+	if err := json.Unmarshal(payload.Args[0], dst); err != nil {
+		return BadRequest(fmt.Sprintf("gothic: argument 0: %v", err))
+	}
+	return nil
 }

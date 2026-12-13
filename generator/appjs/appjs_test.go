@@ -136,7 +136,7 @@ func TestGenerate(t *testing.T) {
 	src := string(out)
 	for _, want := range []string{
 		`import { attr, classToggle, entries, focus, ifBlock, len, list, on, px, readState, scroll, rpc, routeParams, text, virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState } from "/_gothic/runtime.js";`,
-		`const Ping = (...args) => rpc("Ping", ...args);`,
+		`const Ping = () => rpc("Ping");`,
 		`on(root, "0", "click", (event) => dispatch({tag: "PingClicked"}));`,
 		`const renderList0 = list(root, "0", (m, __i0) => {`,
 		`text(e0, "0", m);`,
@@ -867,7 +867,7 @@ func (m WidgetModel) Update(msg Msg) (WidgetModel, Cmd) {
 	}
 	src := string(out)
 	for _, want := range []string{
-		`const Ping = (...args) => rpc("Ping", ...args);`,
+		`const Ping = () => rpc("Ping");`,
 		`text = await Ping();`,
 	} {
 		if !strings.Contains(src, want) {
