@@ -56,6 +56,7 @@ func (a *App) Render(w io.Writer, r *http.Request) error {
 	}
 	var head strings.Builder
 	writeClientConfig(&head, clientConfigFor(r))
+	head.WriteString(ImportMap())
 	if _, err := io.WriteString(w, head.String()); err != nil {
 		return err
 	}

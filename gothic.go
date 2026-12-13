@@ -3,10 +3,14 @@ package gothic
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
+	pathpkg "path"
+	"strings"
 	"sync"
 )
 
@@ -142,16 +146,61 @@ func (a *App) view(r *http.Request) (Component, error) {
 }
 
 var (
-	moduleMu sync.RWMutex
-	modules  = map[string][]byte{}
+	moduleMu   sync.RWMutex
+	modules    = map[string][]byte{}
+	moduleURLs = map[string]string{}
 )
 
-// RegisterModule registers a generated JavaScript module to be served by Server.
+// RegisterModule registers a generated JavaScript module. The module is served
+// at a content-hashed URL, so a change to its bytes always changes the URL.
 // Generated code calls this from init.
 func RegisterModule(path string, data []byte) {
+	hashed := modulePath(path, data)
 	moduleMu.Lock()
 	defer moduleMu.Unlock()
-	modules[path] = data
+	modules[hashed] = data
+	moduleURLs[path] = hashed
+}
+
+// ModuleURL returns the content-hashed URL of a registered module, or the
+// logical path when the module is not registered. Generated views use it for
+// the module script tag, and the import map uses it for component imports.
+func ModuleURL(path string) string {
+	moduleMu.RLock()
+	defer moduleMu.RUnlock()
+	if hashed, ok := moduleURLs[path]; ok {
+		return hashed
+	}
+	return path
+}
+
+// ImportMap returns an import map for the registered modules, or an empty
+// string when every module is already referenced by its hashed URL.
+func ImportMap() string {
+	moduleMu.RLock()
+	defer moduleMu.RUnlock()
+	imports := map[string]string{}
+	for logical, hashed := range moduleURLs {
+		if logical != hashed {
+			imports[logical] = hashed
+		}
+	}
+	if len(imports) == 0 {
+		return ""
+	}
+	data, err := json.Marshal(map[string]any{"imports": imports})
+	if err != nil {
+		return ""
+	}
+	return "<script type=\"importmap\">" + string(data) + "</script>\n"
+}
+
+func modulePath(logical string, data []byte) string {
+	sum := sha256.Sum256(data)
+	hash := hex.EncodeToString(sum[:8])
+	ext := pathpkg.Ext(logical)
+	base := strings.TrimSuffix(logical, ext)
+	return base + "." + hash + ext
 }
 
 func lookupModule(path string) ([]byte, bool) {

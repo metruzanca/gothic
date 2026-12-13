@@ -1,8 +1,12 @@
 package gothic
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"net/http"
 	"strings"
+	"time"
 
 	devclient "github.com/metruzanca/gothic/client/dev"
 	runtimeclient "github.com/metruzanca/gothic/client/runtime"
@@ -44,7 +48,7 @@ func Assets() http.Handler {
 		}
 		switch {
 		case path == RuntimePath:
-			serveJS(w, runtimeclient.RuntimeJS)
+			serveRuntime(w, r, runtimeclient.RuntimeJS)
 		case DevMode() && path == DevClientPath:
 			serveJS(w, devclient.DevJS)
 		case DevMode() && path == DevStatusPath:
@@ -55,16 +59,34 @@ func Assets() http.Handler {
 				http.NotFound(w, r)
 				return
 			}
-			serveJS(w, data)
+			serveImmutable(w, data)
 		default:
 			http.NotFound(w, r)
 		}
 	})
 }
 
-// serveJS writes a JavaScript module response.
+// serveJS writes an uncached JavaScript response for development.
 func serveJS(w http.ResponseWriter, data []byte) {
 	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write(data)
+}
+
+// serveImmutable writes a content-hashed module that never changes under its
+// URL.
+func serveImmutable(w http.ResponseWriter, data []byte) {
+	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	_, _ = w.Write(data)
+}
+
+// serveRuntime writes the stable runtime URL with an ETag so browsers
+// revalidate it instead of caching it forever.
+func serveRuntime(w http.ResponseWriter, r *http.Request, data []byte) {
+	sum := sha256.Sum256(data)
+	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("ETag", `"`+hex.EncodeToString(sum[:8])+`"`)
+	http.ServeContent(w, r, "runtime.js", time.Time{}, bytes.NewReader(data))
 }

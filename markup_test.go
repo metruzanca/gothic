@@ -118,12 +118,54 @@ func TestAssetsServesRuntimeAndModules(t *testing.T) {
 	if ct := w.Header().Get("Content-Type"); !strings.Contains(ct, "javascript") {
 		t.Fatalf("runtime content type = %q", ct)
 	}
+	if cc := w.Header().Get("Cache-Control"); cc != "no-cache" {
+		t.Fatalf("runtime cache-control = %q, want no-cache", cc)
+	}
+	etag := w.Header().Get("ETag")
+	if etag == "" {
+		t.Fatal("runtime has no ETag")
+	}
 
-	r = httptest.NewRequest(http.MethodGet, "https://example.com/base/_gothic/modules/test_assets.js", nil)
+	r = httptest.NewRequest(http.MethodGet, "https://example.com/_gothic/runtime.js", nil)
+	r.Header.Set("If-None-Match", etag)
+	w = httptest.NewRecorder()
+	Assets().ServeHTTP(w, r)
+	if w.Code != http.StatusNotModified {
+		t.Fatalf("runtime conditional status = %d, want 304", w.Code)
+	}
+
+	logical := "/_gothic/modules/test_assets.js"
+	hashed := ModuleURL(logical)
+	if hashed == logical || !strings.Contains(hashed, "test_assets.") {
+		t.Fatalf("module URL = %q, want a hashed URL", hashed)
+	}
+	r = httptest.NewRequest(http.MethodGet, "https://example.com/base"+hashed, nil)
 	w = httptest.NewRecorder()
 	Assets().ServeHTTP(w, r)
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "export const x") {
 		t.Fatalf("module status = %d body = %q", w.Code, w.Body.String())
+	}
+	if cc := w.Header().Get("Cache-Control"); !strings.Contains(cc, "immutable") {
+		t.Fatalf("module cache-control = %q, want immutable", cc)
+	}
+}
+
+func TestImportMapUsesHashedModuleURLs(t *testing.T) {
+	logical := "/_gothic/modules/test_import_map.js"
+	RegisterModule(logical, []byte("export const y = 2;"))
+	hashed := ModuleURL(logical)
+	if hashed == logical {
+		t.Fatal("module was not hashed")
+	}
+	r := httptest.NewRequest(http.MethodGet, "https://example.com/", nil)
+	var b strings.Builder
+	if err := NewApp(markupModel{}).Render(&b, r); err != nil {
+		t.Fatalf("Render: %v", err)
+	}
+	for _, want := range []string{`<script type="importmap">`, `"` + logical + `"`, `"` + hashed + `"`} {
+		if !strings.Contains(b.String(), want) {
+			t.Errorf("import map missing %q\n\n%s", want, b.String())
+		}
 	}
 }
 

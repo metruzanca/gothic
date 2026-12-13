@@ -209,6 +209,8 @@ The CLI detects an app file when the `.gth` file has a valid Go prelude with a
 - a generated client-only Go stub for each procedure,
 - source-context parse and compiler errors with hints,
 - a mountable markup, document, asset, and procedure surface for any host,
+- content-hashed module URLs, immutable caching, and an import map for
+  component modules,
 - a test server in Cathedral for full HTTP tests.
 
 ## Not supported yet
@@ -226,7 +228,7 @@ The CLI detects an app file when the `.gth` file has a valid Go prelude with a
 - arbitrary browser globals outside the `browser` module,
 - wildcard or optional route segments and reverse URL building,
 - a no-JS fallback for MVU apps,
-- `gothic:json` manifests and content hashing,
+- `gothic:json` manifests,
 - formatter and source maps,
 - a server-routed page mode for hosts that want Inertia-style page visits.
 
@@ -235,7 +237,7 @@ The CLI detects an app file when the `.gth` file has a valid Go prelude with a
 1. Typed procedure argument validation, shared with the host.
 2. Wildcard or optional route segments and reverse URL building.
 3. `go/packages` for type information and stronger validation.
-4. Manifest, content hashing, and production serving.
+4. Manifest and production serving.
 5. Formatter and source maps.
 6. Selective vendoring of templ's HTML and whitespace handling with tests.
 
@@ -263,7 +265,8 @@ The CLI detects an app file when the `.gth` file has a valid Go prelude with a
 - The model is serialized whole. Large models may need selective state later.
 - Markup correctness is now ours. Selective vendoring and golden tests are the
   mitigation.
-- The client runtime and generated JavaScript are not yet minimized or hashed.
+- The client runtime is revalidated rather than hashed, and generated
+  JavaScript is not yet minimized.
 - Errors stop at the first failure. Hints are hand-written and need coverage as
   new checks are added.
 
