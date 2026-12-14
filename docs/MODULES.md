@@ -1,6 +1,6 @@
 # Modules
 
-Gothic is the full-stack UI layer for Go backends, split into small Go modules
+Gothic is the UI part of a full-stack Go app, split into small Go modules
 with independent versions. Core gothic contains the compiler, client runtime,
 views, components, hydration, documents, `route`, `dom`, and the render and
 asset handlers. It owns no server, router, session, or auth: bring Laravel Go

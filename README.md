@@ -2,25 +2,24 @@
   <img src="assets/gothic-wordmark.svg" alt="Gothic" width="260">
 </p>
 
-Gothic is the full-stack UI layer for Go. It gives a Go backend the pieces you
-expect from an app built with Next.js: server-side rendering, hydration,
-client-side state, typed server functions, documents, and assets, all in Go
-with no JavaScript build step.
+Gothic is the UI part of a full-stack Go app. It gives you the pieces you would
+otherwise use Next.js for, server rendering, hydration, client state, typed
+server functions, documents, and assets, and lets you add them to the backend
+you already run.
 
 It compiles `.gth` views and a Model-View-Update model into server-rendered
-HTML and a small client module that patches the DOM directly.
+HTML and a small client module that patches the DOM directly. Keep your server,
+router, sessions, auth, and database. Gothic is not a server, a router, or an
+auth system. Bring the backend you already run:
 
-Gothic is not a server, a router, or an auth system. Bring the backend you
-already run:
-
-- [laravel-gothic](https://github.com/metruzanca/laravel-gothic) puts gothic
-  inside Laravel Go, with Laravel's routes, sessions, CSRF, models, validation,
-  mail, and head metadata.
-- [Cathedral](https://github.com/metruzanca/cathedral) is the in-house
-  minimalist host: a chi server, sessions, auth, and runnable examples.
-- Any `net/http` server, chi, stdlib, or your own router, can call `App.Render`,
-  serve `gothic.Assets()`, and register procedures with
-  `gothic.ProcedureRegistrar`.
+- **Laravel Go** with [laravel-gothic](https://github.com/metruzanca/laravel-gothic):
+  keep Laravel's routes, sessions, CSRF, models, validation, mail, and head
+  metadata. See the [Laravel guide](https://gothic.run/guides/laravel).
+- **Cathedral** is the in-house minimalist host: a chi server, sessions, auth,
+  and runnable examples. See the [backend guide](https://gothic.run/guides/backends).
+- **Your own backend**: mount gothic on any chi or `net/http` server with
+  `gothic.Handler`, `gothic.PageHandler`, and `gothic.Assets`. See the
+  [backend guide](https://gothic.run/guides/backends).
 
 ## Goals
 

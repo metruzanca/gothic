@@ -1,11 +1,11 @@
-# gothic: the full-stack UI layer for Bubble Tea-style Go web apps
+# gothic: the UI part of a full-stack Go app
 
 > Status: proof of concept. The model is Model-View-Update inspired by
 > [Bubble Tea](https://github.com/charmbracelet/bubbletea). Application logic is
 > ordinary Go. Views are `.gth` files and can be composed from pure and
 > stateful components. An optional UI kit ships separately.
 >
-> Scope: gothic is the full-stack UI layer. It renders on the server, hydrates
+> Scope: gothic is the UI part of a full-stack Go app. It renders on the server, hydrates
 > in the browser, and owns the update loop. A backend host is required: Laravel
 > Go through
 > [laravel-gothic](https://github.com/metruzanca/laravel-gothic),

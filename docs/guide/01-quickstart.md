@@ -3,7 +3,7 @@
 Welcome to the gothic quickstart! This chapter gets a working app on screen and
 walks through the whole loop: a model, a view, messages, and a server call.
 
-Gothic is the full-stack UI layer for Go. You write ordinary Go for your
+Gothic is the UI part of a full-stack Go app. You write ordinary Go for your
 application and a `.gth` view for your HTML. One build renders the first page
 and produces the JavaScript that takes over in the browser. There is no npm, no
 bundler, and no WebAssembly.

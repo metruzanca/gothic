@@ -2,13 +2,14 @@
 
 **One language. Server-rendered HTML. Surgical client-side DOM updates. No JavaScript tax.**
 
-gothic is the full-stack UI layer for Go backends. It brings the pieces you
-expect from an app built with Next.js, server rendering, hydration, client
-state, typed server functions, documents, and assets, to the backend you
-already run. Use [Laravel Go](https://github.com/metruzanca/laravel-gothic)
-with laravel-gothic, use [Cathedral](https://github.com/metruzanca/cathedral)
-as a minimalist in-house host, or attach gothic to a chi or `net/http` server
-of your own.
+gothic is the UI part of a full-stack Go app. It brings the pieces you would
+otherwise use Next.js for, server rendering, hydration, client state, typed
+server functions, documents, and assets, and lets you add them to the Go
+backend you already run. Keep your server, router, sessions, auth, and
+database. Use [Laravel Go](https://github.com/metruzanca/laravel-gothic) with
+laravel-gothic, use [Cathedral](https://github.com/metruzanca/cathedral) as a
+minimalist in-house host, or attach gothic to a chi or `net/http` server of
+your own.
 
 ## The gap
 

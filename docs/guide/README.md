@@ -1,6 +1,6 @@
 # Guide
 
-Gothic is the full-stack UI layer for Go. You write one `.gth` file with
+Gothic is the UI part of a full-stack Go app. You write one `.gth` file with
 ordinary Go for your model and a small view syntax for your HTML. The compiler
 emits Go that renders the page on the server and JavaScript that updates it in
 the browser, covering the app pieces you would reach for Next.js to get.
