@@ -29,9 +29,11 @@ framework you already run.
 
 ## What gothic is
 
-gothic is inspired by [templ](https://github.com/a-h/templ) and
-[Bubble Tea](https://github.com/charmbracelet/bubbletea). It compiles one
-application and its view to two targets:
+gothic uses a superset of Go, similar to
+[templ](https://github.com/a-h/templ) and inspired by
+[Bubble Tea](https://github.com/charmbracelet/bubbletea), to add syntax sugar
+for views and state the way React and Svelte do in JavaScript. It compiles to
+two targets, with no WebAssembly:
 
 - **Go** that renders HTML on the server, and
 - **JavaScript** that dispatches messages, runs `Update`, and performs

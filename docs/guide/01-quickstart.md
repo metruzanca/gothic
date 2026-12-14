@@ -3,9 +3,9 @@
 Welcome to the gothic quickstart! This chapter gets a working app on screen and
 walks through the whole loop: a model, a view, messages, and a server call.
 
-Gothic is the UI part of a full-stack Go app. You write ordinary Go for your
-application and a `.gth` view for your HTML. One build renders the first page
-and produces the JavaScript that takes over in the browser. There is no npm, no
+Gothic is the UI part of a full-stack Go app. A `.gth` file is a superset of Go,
+similar to Templ, that adds syntax sugar for views and state. One build compiles
+to Go for the server and JavaScript for the browser. There is no npm, no
 bundler, and no WebAssembly.
 
 This chapter uses a tiny `net/http` host so every piece is visible. Real apps

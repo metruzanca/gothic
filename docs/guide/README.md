@@ -1,9 +1,10 @@
 # Guide
 
-Gothic is the UI part of a full-stack Go app. You write one `.gth` file with
-ordinary Go for your model and a small view syntax for your HTML. The compiler
-emits Go that renders the page on the server and JavaScript that updates it in
-the browser, covering the app pieces you would reach for Next.js to get.
+Gothic is the UI part of a full-stack Go app. A `.gth` file is a superset of Go,
+similar to Templ, that adds syntax sugar for views and state. One build compiles
+to Go that renders the page on the server and JavaScript that updates it in the
+browser, with no WebAssembly, covering the app pieces you would reach for
+Next.js to get.
 Bring a backend: [Cathedral](https://github.com/metruzanca/cathedral) is the
 minimalist in-house host,
 [laravel-gothic](https://github.com/metruzanca/laravel-gothic) runs gothic

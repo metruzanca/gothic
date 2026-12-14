@@ -7,10 +7,13 @@ otherwise use Next.js for, server rendering, hydration, client state, typed
 server functions, documents, and assets, and lets you add them to the backend
 you already run.
 
-It compiles `.gth` views and a Model-View-Update model into server-rendered
-HTML and a small client module that patches the DOM directly. Keep your server,
-router, sessions, auth, and database. Gothic is not a server, a router, or an
-auth system. Bring the backend you already run:
+Gothic uses a superset of Go, similar to [Templ](https://github.com/a-h/templ),
+to add syntax sugar for views, the way popular JavaScript frameworks like React
+and Svelte do. It compiles to Go for server rendering and to JavaScript for the
+browser. There is no WebAssembly.
+
+Keep your server, router, sessions, auth, and database. Gothic is not a server,
+a router, or an auth system. Bring the backend you already run:
 
 - **Laravel Go** with [laravel-gothic](https://github.com/metruzanca/laravel-gothic):
   keep Laravel's routes, sessions, CSRF, models, validation, mail, and head

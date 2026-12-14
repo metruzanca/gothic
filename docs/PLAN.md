@@ -15,7 +15,8 @@
 
 ## Overview
 
-gothic turns a Go application and a `.gth` view into:
+gothic uses a superset of Go, similar to templ, to add syntax sugar for views
+and state. It compiles a Go application and its `.gth` views into:
 
 - Go server code that renders the initial HTML, and
 - JavaScript that dispatches messages, runs `Update`, and patches the DOM
@@ -27,7 +28,8 @@ The goals:
   asynchronous server calls without leaving Go.
 - Keep server rendering and hydration.
 - Avoid a virtual DOM.
-- Avoid npm, bundlers, and WebAssembly on the happy path.
+- Compile to Go and JavaScript, never WebAssembly, with no npm or bundler on
+  the happy path.
 - Stay host-agnostic: render a fragment, serve assets, and let the host route
   and authenticate.
 - Stay readable to both people and AI agents: plain Go, explicit data flow, and
