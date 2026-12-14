@@ -533,8 +533,34 @@ func (g *gen) forCall(rootExpr string, f *parser.For, idx int) (string, error) {
 	var item strings.Builder
 	var bindings []itemBinding
 	savedVarN := g.varN
+	savedEventN := g.eventN
+	savedAttrN := g.attrN
+	savedClassN := g.classN
+	savedFocusN := g.focusN
+	savedScrollN := g.scrollN
+	savedTextN := g.textN
+	savedIfN := g.ifN
+	savedEachN := g.eachN
 	g.varN = 0
-	defer func() { g.varN = savedVarN }()
+	g.eventN = 0
+	g.attrN = 0
+	g.classN = 0
+	g.focusN = 0
+	g.scrollN = 0
+	g.textN = 0
+	g.ifN = 0
+	g.eachN = 0
+	defer func() {
+		g.varN = savedVarN
+		g.eventN = savedEventN
+		g.attrN = savedAttrN
+		g.classN = savedClassN
+		g.focusN = savedFocusN
+		g.scrollN = savedScrollN
+		g.textN = savedTextN
+		g.ifN = savedIfN
+		g.eachN = savedEachN
+	}()
 	var rootVar string
 	var keyExpr ast.Expr
 	for _, child := range f.Children {
@@ -1100,13 +1126,24 @@ func (g *gen) emitRender(b *strings.Builder) {
 }
 
 func (g *gen) emitDispatch(b *strings.Builder) {
-	fmt.Fprintf(b, `function dispatch(msg) {
+	fmt.Fprintf(b, `let dispatching = false;
+
+function dispatch(msg) {
   if (!msg) return;
-  const result = update(model, msg);
-  model = result[0];
-  render(model);
-  writeDevState(%s, model);
-  if (result[1]) run(result[1]);
+  if (dispatching) {
+    queueMicrotask(() => dispatch(msg));
+    return;
+  }
+  dispatching = true;
+  try {
+    const result = update(model, msg);
+    model = result[0];
+    render(model);
+    writeDevState(%s, model);
+    if (result[1]) run(result[1]);
+  } finally {
+    dispatching = false;
+  }
 }
 
 async function run(cmd) {

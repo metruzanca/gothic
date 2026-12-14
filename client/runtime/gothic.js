@@ -66,6 +66,7 @@ function findComment(root, data, skipComponents) {
       if (child.nodeType === 8 && child.nodeValue === data) return child;
       if (child.nodeType === 1) {
         if (skipComponents && child.hasAttribute("data-gothic-component")) continue;
+        if (child.hasAttribute("data-gothic-scope")) continue;
         const found = walk(child);
         if (found) return found;
       }
@@ -80,9 +81,13 @@ function findEl(root, selector, skipComponents) {
   if (root.matches?.(selector)) candidates.push(root);
   if (root.querySelectorAll) candidates.push(...root.querySelectorAll(selector));
   for (const el of candidates) {
-    if (!skipComponents) return el;
-    const owner = el.closest?.("[data-gothic-component]") || null;
-    if (!owner || owner === root || !root.contains(owner)) return el;
+    if (skipComponents) {
+      const owner = el.closest?.("[data-gothic-component]") || null;
+      if (owner && owner !== root && root.contains(owner)) continue;
+    }
+    const scope = el.closest?.("[data-gothic-scope]") || null;
+    if (scope && scope !== root && root.contains(scope)) continue;
+    return el;
   }
   return null;
 }
@@ -150,7 +155,10 @@ export function list(root, marker, render, hydrate, key, skipComponents = true) 
   const nodes = [];
   for (let node = open.nextSibling; node && node !== close; ) {
     const next = node.nextSibling;
-    if (node.nodeType === 1) nodes.push(node);
+    if (node.nodeType === 1) {
+      node.setAttribute("data-gothic-scope", "item");
+      nodes.push(node);
+    }
     node = next;
   }
 
@@ -170,6 +178,7 @@ export function list(root, marker, render, hydrate, key, skipComponents = true) 
           if (hydrate) hydrate(node, items[i], i);
         } else {
           node = render(items[i], i);
+          node.setAttribute("data-gothic-scope", "item");
         }
         next.push(node);
       }
@@ -206,6 +215,7 @@ export function list(root, marker, render, hydrate, key, skipComponents = true) 
     }
     for (let i = nodes.length; i < items.length; i++) {
       const node = render(items[i], i);
+      node.setAttribute("data-gothic-scope", "item");
       close.parentNode.insertBefore(node, close);
       nodes.push(node);
     }

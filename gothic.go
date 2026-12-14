@@ -134,15 +134,15 @@ func NewAppFunc[M Model](model func(*http.Request) M) *App {
 	return &App{model: func(r *http.Request) Model { return model(r) }}
 }
 
-func (a *App) view(r *http.Request) (Component, error) {
+func (a *App) view(r *http.Request) (Model, Component, error) {
 	model := a.initial
 	if a.model != nil {
 		model = a.model(r)
 	}
 	if model == nil {
-		return nil, fmt.Errorf("gothic: app model is nil")
+		return nil, nil, fmt.Errorf("gothic: app model is nil")
 	}
-	return model.View(), nil
+	return model, model.View(), nil
 }
 
 var (

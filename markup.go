@@ -50,7 +50,7 @@ func clientConfigFor(r *http.Request) ClientConfig {
 // shell, so a host that owns html, head, and body can render the app inside
 // its own layout.
 func (a *App) Render(w io.Writer, r *http.Request) error {
-	view, err := a.view(r)
+	model, view, err := a.view(r)
 	if err != nil {
 		return err
 	}
@@ -61,7 +61,8 @@ func (a *App) Render(w io.Writer, r *http.Request) error {
 		return err
 	}
 	if view != nil {
-		if err := view.Render(requestContext(r), w); err != nil {
+		ctx := WithAppRenderInfo(requestContext(r), AppRenderInfo{Model: model, ModuleURL: AppModule()})
+		if err := view.Render(ctx, w); err != nil {
 			return err
 		}
 	}

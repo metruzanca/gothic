@@ -78,18 +78,26 @@ type artifactGroup struct {
 
 func Generate(root string, out io.Writer) error {
 	byDir := map[string][]string{}
+	goDirs := map[string]bool{}
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		if d.IsDir() || !strings.HasSuffix(path, ".gth") {
+		if d.IsDir() {
 			return nil
 		}
-		dir := filepath.Dir(path)
-		byDir[dir] = append(byDir[dir], path)
-		legacy := filepath.Join(dir, strings.TrimSuffix(filepath.Base(path), ".gth")+"_app_gothic.go")
-		if _, err := os.Stat(legacy); err == nil {
-			_ = os.Remove(legacy)
+		if strings.HasSuffix(path, ".gth") {
+			dir := filepath.Dir(path)
+			byDir[dir] = append(byDir[dir], path)
+			legacy := filepath.Join(dir, strings.TrimSuffix(filepath.Base(path), ".gth")+"_app_gothic.go")
+			if _, err := os.Stat(legacy); err == nil {
+				_ = os.Remove(legacy)
+			}
+			return nil
+		}
+		name := filepath.Base(path)
+		if strings.HasSuffix(path, ".go") && !strings.HasSuffix(name, "_test.go") && !strings.HasSuffix(name, "_gothic.go") {
+			goDirs[filepath.Dir(path)] = true
 		}
 		return nil
 	})
@@ -97,15 +105,28 @@ func Generate(root string, out io.Writer) error {
 		return err
 	}
 
-	dirs := make([]string, 0, len(byDir))
+	dirs := make([]string, 0, len(byDir)+len(goDirs))
+	seen := map[string]bool{}
 	for dir := range byDir {
 		dirs = append(dirs, dir)
+		seen[dir] = true
+	}
+	for dir := range goDirs {
+		if !seen[dir] {
+			dirs = append(dirs, dir)
+		}
 	}
 	sort.Strings(dirs)
 
 	res := result{}
 	for _, dir := range dirs {
-		groups, sources, err := compileDir(dir, byDir[dir], nil)
+		var groups []artifactGroup
+		var sources int
+		if len(byDir[dir]) > 0 {
+			groups, sources, err = compileDir(dir, byDir[dir], nil)
+		} else {
+			groups, sources, err = compileGoDir(dir)
+		}
 		if err != nil {
 			return err
 		}
