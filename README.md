@@ -2,22 +2,30 @@
   <img src="assets/gothic-wordmark.svg" alt="Gothic" width="260">
 </p>
 
-Gothic is a UI layer for Go web apps. It compiles `.gth` views and a
-Model-View-Update model into server-rendered HTML and a small client module
-that patches the DOM directly.
+Gothic is the full-stack UI layer for Go. It gives a Go backend the pieces you
+expect from an app built with Next.js: server-side rendering, hydration,
+client-side state, typed server functions, documents, and assets, all in Go
+with no JavaScript build step.
 
-It is not a server, a router, or an auth system. Host it in whatever you
+It compiles `.gth` views and a Model-View-Update model into server-rendered
+HTML and a small client module that patches the DOM directly.
+
+Gothic is not a server, a router, or an auth system. Bring the backend you
 already run:
 
-- [Cathedral](https://github.com/metruzanca/cathedral) is the reference host:
-  a chi server, sessions, auth, documents, and runnable examples.
-- [laravel-gothic](https://github.com/metruzanca/laravel-gothic) runs a gothic
-  app inside a Laravel Go application, with Laravel's routes, sessions, CSRF,
-  views, and head metadata.
-- Any `net/http` mux can serve `gothic.Assets()` and call `App.Render`.
+- [laravel-gothic](https://github.com/metruzanca/laravel-gothic) puts gothic
+  inside Laravel Go, with Laravel's routes, sessions, CSRF, models, validation,
+  mail, and head metadata.
+- [Cathedral](https://github.com/metruzanca/cathedral) is the in-house
+  minimalist host: a chi server, sessions, auth, and runnable examples.
+- Any `net/http` server, chi, stdlib, or your own router, can call `App.Render`,
+  serve `gothic.Assets()`, and register procedures with
+  `gothic.ProcedureRegistrar`.
 
 ## Goals
 
+- **Full-stack UI in Go** Server rendering, hydration, client state, and
+  server calls from one view language.
 - **One language** Go on the server and in the browser, compiled from one view.
 - **Simplicity** Readable output and explicit data flow.
 - **No virtual DOM** Compiled bindings patch text, attributes, branches, and

@@ -1,9 +1,10 @@
 # Modules
 
-gothic is split into small Go modules with independent versions. Core gothic
-contains the compiler, client runtime, views, components, hydration, documents,
-`route`, `dom`, and the render and asset handlers. It owns no server, router,
-session, or auth.
+Gothic is the full-stack UI layer for Go backends, split into small Go modules
+with independent versions. Core gothic contains the compiler, client runtime,
+views, components, hydration, documents, `route`, `dom`, and the render and
+asset handlers. It owns no server, router, session, or auth: bring Laravel Go
+with laravel-gothic, Cathedral, or a chi or `net/http` server of your own.
 
 | Module | Import path | Tag prefix | Depends on |
 |---|---|---|---|

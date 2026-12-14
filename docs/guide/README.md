@@ -1,11 +1,13 @@
 # Guide
 
-Gothic is a UI layer for Go web apps. You write one `.gth` file with ordinary Go
-for your model and a small view syntax for your HTML. The compiler emits Go that
-renders the page on the server and JavaScript that updates it in the browser.
-A host serves the app: [Cathedral](https://github.com/metruzanca/cathedral) for a
-standalone Go server, or
-[laravel-gothic](https://github.com/metruzanca/laravel-gothic) for Laravel Go.
+Gothic is the full-stack UI layer for Go. You write one `.gth` file with
+ordinary Go for your model and a small view syntax for your HTML. The compiler
+emits Go that renders the page on the server and JavaScript that updates it in
+the browser, covering the app pieces you would reach for Next.js to get.
+Bring a backend: [Cathedral](https://github.com/metruzanca/cathedral) is the
+minimalist in-house host,
+[laravel-gothic](https://github.com/metruzanca/laravel-gothic) runs gothic
+inside Laravel Go, and any chi or `net/http` server can mount gothic directly.
 
 This guide is meant to be read in order. Each chapter builds on the previous
 one and ends with a working example.

@@ -3,16 +3,16 @@
 Welcome to the gothic quickstart! This chapter gets a working app on screen and
 walks through the whole loop: a model, a view, messages, and a server call.
 
-Gothic is a UI layer for Go web apps. You write ordinary Go for your application
-and a `.gth` view for your HTML. One build renders the first page and produces
-the JavaScript that takes over in the browser. There is no npm, no bundler, and
-no WebAssembly.
+Gothic is the full-stack UI layer for Go. You write ordinary Go for your
+application and a `.gth` view for your HTML. One build renders the first page
+and produces the JavaScript that takes over in the browser. There is no npm, no
+bundler, and no WebAssembly.
 
 This chapter uses a tiny `net/http` host so every piece is visible. Real apps
-usually start from [Cathedral](https://github.com/metruzanca/cathedral), which
-adds sessions, auth, middleware, and examples, or from
+usually start from [Cathedral](https://github.com/metruzanca/cathedral), the
+minimalist in-house host with sessions, auth, middleware, and examples, or from
 [laravel-gothic](https://github.com/metruzanca/laravel-gothic) inside a Laravel
-Go application.
+Go application. A chi or `net/http` server of your own works too.
 
 ## Create a project
 
