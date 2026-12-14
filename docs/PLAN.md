@@ -30,6 +30,8 @@ The goals:
 - Avoid npm, bundlers, and WebAssembly on the happy path.
 - Stay host-agnostic: render a fragment, serve assets, and let the host route
   and authenticate.
+- Stay readable to both people and AI agents: plain Go, explicit data flow, and
+  compiler errors with source context and hints.
 
 ## Why not a hard fork of templ
 

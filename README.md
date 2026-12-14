@@ -30,6 +30,10 @@ already run:
 - **Simplicity** Readable output and explicit data flow.
 - **No virtual DOM** Compiled bindings patch text, attributes, branches, and
   keyed lists directly.
+- **For humans and AI agents** Plain Go, explicit data flow, and readable
+  generated output. The same clarity that lets a person learn gothic lets an AI
+  agent read, edit, and contribute to it, with compiler errors that point at
+  the source and a hint.
 
 ## A taste
 
