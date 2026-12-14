@@ -32,14 +32,15 @@ a router, or an auth system. Bring the backend you already run:
 - **Simplicity** Readable output and explicit data flow.
 - **No virtual DOM** Compiled bindings patch text, attributes, branches, and
   keyed lists directly.
-- **For humans and AI agents** Plain Go, explicit data flow, and readable
-  generated output. The same clarity that lets a person learn gothic lets an AI
-  agent read, edit, and contribute to it, with compiler errors that point at
-  the source and a hint.
+- **For humans and AI agents** Plain Go, readable output, and errors with
+  source context and hints, so people and agents can both read, edit, and
+  contribute.
 
 ## A taste
 
-The syntax is under active development and subject to change.
+The syntax is under active development and subject to change. It is a little
+more verbose than a minimal template language on purpose: more structure and
+less magic is easier for both people and AI agents to read and change.
 
 ```templ
 // app.gth
