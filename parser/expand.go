@@ -43,6 +43,8 @@ func markChildContent(nodes []Node) bool {
 		case *If:
 			found = markChildContent(n.Then) || found
 			found = markChildContent(n.Else) || found
+		case *Fragment:
+			found = markChildContent(n.Children) || found
 		}
 	}
 	return found
@@ -217,6 +219,18 @@ func expandNode(n Node, env map[string]ast.Expr, stack []string, components Comp
 			}
 			if expanded != nil {
 				out.Else = append(out.Else, expanded)
+			}
+		}
+		return out, nil
+	case *Fragment:
+		out := &Fragment{NodePosition: n.NodePosition}
+		for _, child := range n.Children {
+			expanded, err := expandNode(child, env, stack, components, propsTypes)
+			if err != nil {
+				return nil, err
+			}
+			if expanded != nil {
+				out.Children = append(out.Children, expanded)
 			}
 		}
 		return out, nil
@@ -408,6 +422,9 @@ func insertChildren(nodes []Node, children []Node, count *int) []Node {
 		case *If:
 			n.Then = insertChildren(n.Then, children, count)
 			n.Else = insertChildren(n.Else, children, count)
+			out = append(out, n)
+		case *Fragment:
+			n.Children = insertChildren(n.Children, children, count)
 			out = append(out, n)
 		default:
 			out = append(out, node)

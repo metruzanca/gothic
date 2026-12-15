@@ -274,9 +274,6 @@ func proceduresOf(it *ast.InterfaceType) ([]Procedure, error) {
 		if err != nil {
 			return nil, fmt.Errorf("procedure %s: %w", p.Name, err)
 		}
-		if len(params) > 1 {
-			return nil, fmt.Errorf("procedure %s: take one argument or none", p.Name)
-		}
 		p.Params = params
 		if err := procedureResults(ft, &p); err != nil {
 			return nil, fmt.Errorf("procedure %s: %w", p.Name, err)

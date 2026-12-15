@@ -178,7 +178,9 @@ func numberNode(n gothic.Component, c *counts) error {
 				return err
 			}
 		}
-		n.component = componentName(n.model)
+		if n.component == "" {
+			n.component = componentName(n.model)
+		}
 		n.id = fmt.Sprintf("c%d", c.componentN)
 		c.componentN++
 		return nil

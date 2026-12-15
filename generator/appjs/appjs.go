@@ -877,62 +877,8 @@ func (g *gen) ifBranch(nodes []parser.Node, ctx exprCtx) (string, string, error)
 	build.WriteString("const frag = document.createDocumentFragment();\n")
 	var bindings []itemBinding
 	var nested []string
-	for _, node := range nodes {
-		switch c := node.(type) {
-		case *parser.Text:
-			fmt.Fprintf(&build, "  frag.appendChild(document.createTextNode(%s));\n", jsString(c.Value))
-		case *parser.Interpolation:
-			idx := g.textN
-			g.textN++
-			e, err := g.expr(c.Expr, exprCtx{locals: ctx.locals, pos: c.NodePosition})
-			if err != nil {
-				return "", "", err
-			}
-			fmt.Fprintf(&build, "  frag.appendChild(document.createComment(%s));\n", jsString(fmt.Sprintf("g:text:%d:open", idx)))
-			fmt.Fprintf(&build, "  frag.appendChild(document.createTextNode(String(%s)));\n", e)
-			fmt.Fprintf(&build, "  frag.appendChild(document.createComment(%s));\n", jsString(fmt.Sprintf("g:text:%d:close", idx)))
-			bindings = append(bindings, itemBinding{kind: "text", marker: idx, expr: e})
-		case *parser.Element:
-			var el strings.Builder
-			var elBindings []itemBinding
-			rootVar, err := g.emitDOM(&el, c, ctx.locals, &elBindings)
-			if err != nil {
-				return "", "", err
-			}
-			build.WriteString(indentJS(el.String(), "  "))
-			fmt.Fprintf(&build, "  frag.appendChild(%s);\n", rootVar)
-			bindings = append(bindings, elBindings...)
-		case *parser.If:
-			idx := g.ifN
-			g.ifN++
-			fmt.Fprintf(&build, "  frag.appendChild(document.createComment(%s));\n", jsString(fmt.Sprintf("g:if:%d:open", idx)))
-			fmt.Fprintf(&build, "  frag.appendChild(document.createComment(%s));\n", jsString(fmt.Sprintf("g:if:%d:close", idx)))
-			args, err := g.ifArgs(idx, c, ctx)
-			if err != nil {
-				return "", "", err
-			}
-			nested = append(nested, fmt.Sprintf("%s(region, %s);", g.helper("ifBlock"), args))
-		case *parser.For:
-			idx := g.eachN
-			g.eachN++
-			fmt.Fprintf(&build, "  frag.appendChild(document.createComment(%s));\n", jsString(fmt.Sprintf("g:each:%d:open", idx)))
-			fmt.Fprintf(&build, "  frag.appendChild(document.createComment(%s));\n", jsString(fmt.Sprintf("g:each:%d:close", idx)))
-			call, err := g.forCall("__ROOT__", c, idx)
-			if err != nil {
-				return "", "", err
-			}
-			bindings = append(bindings, itemBinding{kind: "code", expr: call})
-		case *parser.ChildContent:
-			return "", "", parser.NodeError(c, "place { props.Children } outside conditionals and loops", "children cannot be rendered inside a conditional branch or list")
-		case *parser.ComponentCall:
-			nodeVar, buildStmt, bindStmt, err := g.componentCallCode(c, ctx)
-			if err != nil {
-				return "", "", err
-			}
-			build.WriteString(indentJS(buildStmt, "  "))
-			fmt.Fprintf(&build, "  frag.appendChild(%s);\n", nodeVar)
-			bindings = append(bindings, itemBinding{kind: "code", expr: bindStmt})
-		}
+	if err := g.branchNodes(nodes, ctx, &build, &bindings, &nested); err != nil {
+		return "", "", err
 	}
 	build.WriteString("  return frag;")
 	var bind strings.Builder
@@ -941,6 +887,77 @@ func (g *gen) ifBranch(nodes []parser.Node, ctx exprCtx) (string, string, error)
 		fmt.Fprintf(&bind, "  %s\n", call)
 	}
 	return build.String(), bind.String(), nil
+}
+
+func (g *gen) branchNodes(nodes []parser.Node, ctx exprCtx, build *strings.Builder, bindings *[]itemBinding, nested *[]string) error {
+	for _, node := range nodes {
+		switch c := node.(type) {
+		case *parser.Text:
+			fmt.Fprintf(build, "  frag.appendChild(document.createTextNode(%s));\n", jsString(c.Value))
+		case *parser.Interpolation:
+			idx := g.textN
+			g.textN++
+			e, err := g.expr(c.Expr, exprCtx{locals: ctx.locals, pos: c.NodePosition})
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(build, "  frag.appendChild(document.createComment(%s));\n", jsString(fmt.Sprintf("g:text:%d:open", idx)))
+			fmt.Fprintf(build, "  frag.appendChild(document.createTextNode(String(%s)));\n", e)
+			fmt.Fprintf(build, "  frag.appendChild(document.createComment(%s));\n", jsString(fmt.Sprintf("g:text:%d:close", idx)))
+			*bindings = append(*bindings, itemBinding{kind: "text", marker: idx, expr: e})
+		case *parser.Element:
+			var el strings.Builder
+			var elBindings []itemBinding
+			rootVar, err := g.emitDOM(&el, c, ctx.locals, &elBindings)
+			if err != nil {
+				return err
+			}
+			build.WriteString(indentJS(el.String(), "  "))
+			fmt.Fprintf(build, "  frag.appendChild(%s);\n", rootVar)
+			*bindings = append(*bindings, elBindings...)
+		case *parser.If:
+			idx := g.ifN
+			g.ifN++
+			fmt.Fprintf(build, "  frag.appendChild(document.createComment(%s));\n", jsString(fmt.Sprintf("g:if:%d:open", idx)))
+			fmt.Fprintf(build, "  frag.appendChild(document.createComment(%s));\n", jsString(fmt.Sprintf("g:if:%d:close", idx)))
+			args, err := g.ifArgs(idx, c, ctx)
+			if err != nil {
+				return err
+			}
+			*nested = append(*nested, fmt.Sprintf("%s(region, %s);", g.helper("ifBlock"), args))
+		case *parser.For:
+			idx := g.eachN
+			g.eachN++
+			fmt.Fprintf(build, "  frag.appendChild(document.createComment(%s));\n", jsString(fmt.Sprintf("g:each:%d:open", idx)))
+			fmt.Fprintf(build, "  frag.appendChild(document.createComment(%s));\n", jsString(fmt.Sprintf("g:each:%d:close", idx)))
+			call, err := g.forCall("__ROOT__", c, idx)
+			if err != nil {
+				return err
+			}
+			*bindings = append(*bindings, itemBinding{kind: "code", expr: call})
+		case *parser.Fragment:
+			var subBuild strings.Builder
+			var subBindings []itemBinding
+			var subNested []string
+			if err := g.branchNodes(c.Children, ctx, &subBuild, &subBindings, &subNested); err != nil {
+				return err
+			}
+			build.WriteString(subBuild.String())
+			*bindings = append(*bindings, subBindings...)
+			*nested = append(*nested, subNested...)
+		case *parser.ChildContent:
+			return parser.NodeError(c, "place { props.Children } outside conditionals and loops", "children cannot be rendered inside a conditional branch or list")
+		case *parser.ComponentCall:
+			nodeVar, buildStmt, bindStmt, err := g.componentCallCode(c, ctx)
+			if err != nil {
+				return err
+			}
+			build.WriteString(indentJS(buildStmt, "  "))
+			fmt.Fprintf(build, "  frag.appendChild(%s);\n", nodeVar)
+			*bindings = append(*bindings, itemBinding{kind: "code", expr: bindStmt})
+		}
+	}
+	return nil
 }
 
 // childObject generates a child content object for a stateful component call.
@@ -1127,10 +1144,14 @@ func (g *gen) emitDOM(sb *strings.Builder, el *parser.Element, locals map[string
 }
 
 func procedureStub(p goapp.Procedure) string {
-	if len(p.Params) == 0 {
+	switch len(p.Params) {
+	case 0:
 		return fmt.Sprintf("const %s = () => rpc(%s);\n", p.Name, jsString(p.Name))
+	case 1:
+		return fmt.Sprintf("const %s = (args) => rpc(%s, args);\n", p.Name, jsString(p.Name))
+	default:
+		return fmt.Sprintf("const %s = (...args) => rpc(%s, ...args);\n", p.Name, jsString(p.Name))
 	}
-	return fmt.Sprintf("const %s = (args) => rpc(%s, args);\n", p.Name, jsString(p.Name))
 }
 
 func (g *gen) emitRender(b *strings.Builder) {

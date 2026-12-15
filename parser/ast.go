@@ -110,6 +110,14 @@ type ChildContent struct {
 
 func (*ChildContent) node() {}
 
+// Fragment groups multiple sibling nodes without adding an element.
+type Fragment struct {
+	NodePosition
+	Children []Node
+}
+
+func (*Fragment) node() {}
+
 // ComponentCall invokes a component view with named props and optional children.
 type ComponentCall struct {
 	NodePosition

@@ -3,6 +3,9 @@ package generator
 import (
 	"fmt"
 	"go/format"
+	goparser "go/parser"
+	"go/token"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -18,6 +21,58 @@ type GlueOptions struct {
 	Stateful   []*Stateful
 }
 
+func procedureTypeImports(app *goapp.App) []importSpec {
+	fset := token.NewFileSet()
+	file, err := goparser.ParseFile(fset, app.Name, app.Source, goparser.ParseComments)
+	if err != nil {
+		return nil
+	}
+	aliases := map[string]string{}
+	for _, imp := range file.Imports {
+		path, err := strconv.Unquote(imp.Path.Value)
+		if err != nil {
+			continue
+		}
+		alias := ""
+		if imp.Name != nil {
+			alias = imp.Name.Name
+		} else {
+			parts := strings.Split(path, "/")
+			alias = parts[len(parts)-1]
+		}
+		if alias != "_" && alias != "." {
+			aliases[alias] = path
+		}
+	}
+	used := map[string]bool{}
+	re := regexp.MustCompile(`\b([A-Za-z_]\w*)\.`)
+	note := func(text string) {
+		for _, match := range re.FindAllStringSubmatch(text, -1) {
+			used[match[1]] = true
+		}
+	}
+	for _, p := range app.Procedures {
+		for _, param := range p.Params {
+			note(param.Type)
+		}
+		note(p.ResultType)
+	}
+	var specs []importSpec
+	for alias := range used {
+		path, ok := aliases[alias]
+		if !ok {
+			continue
+		}
+		spec := importSpec{Path: strconv.Quote(path)}
+		base := path[strings.LastIndex(path, "/")+1:]
+		if alias != base {
+			spec.Name = alias
+		}
+		specs = append(specs, spec)
+	}
+	return specs
+}
+
 // GenerateGlue emits the module embed registration and procedure glue for a
 // plain Go view package. The view functions themselves stay hand-written Go.
 func GenerateGlue(opts GlueOptions) ([]byte, error) {
@@ -27,6 +82,7 @@ func GenerateGlue(opts GlueOptions) ([]byte, error) {
 	}
 	if opts.App != nil && opts.App.ProceduresType != "" {
 		imports = append(imports, importSpec{Path: `"context"`})
+		imports = append(imports, procedureTypeImports(opts.App)...)
 	}
 	var body strings.Builder
 	embedName := sanitizeIdent(opts.ModuleBase) + "JS"

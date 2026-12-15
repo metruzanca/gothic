@@ -105,18 +105,31 @@ func writeAppRegistrar(b *strings.Builder, app *goapp.App) {
 	for _, p := range app.Procedures {
 		b.WriteString("\treg.RegisterProcedure(gothic.Procedure{\n")
 		fmt.Fprintf(b, "\t\tName: %s,\n", strconv.Quote(p.Name))
-		if len(p.Params) == 1 {
-			param := p.Params[0]
+		if len(p.Params) > 0 {
 			b.WriteString("\t\tBind: func(body []byte) (any, error) {\n")
-			fmt.Fprintf(b, "\t\t\tvar args %s\n", param.Type)
-			b.WriteString("\t\t\tif err := gothic.UnmarshalArg(body, &args); err != nil {\n\t\t\t\treturn nil, err\n\t\t\t}\n")
-			b.WriteString("\t\t\treturn &args, nil\n")
+			ptrs := make([]string, len(p.Params))
+			for i, param := range p.Params {
+				fmt.Fprintf(b, "\t\t\tvar arg%d %s\n", i, param.Type)
+				ptrs[i] = fmt.Sprintf("&arg%d", i)
+			}
+			fmt.Fprintf(b, "\t\t\tif err := gothic.UnmarshalArgs(body, %s); err != nil {\n\t\t\t\treturn nil, err\n\t\t\t}\n", strings.Join(ptrs, ", "))
+			fmt.Fprintf(b, "\t\t\treturn []any{%s}, nil\n", func() string {
+				vals := make([]string, len(p.Params))
+				for i := range p.Params {
+					vals[i] = fmt.Sprintf("arg%d", i)
+				}
+				return strings.Join(vals, ", ")
+			}())
 			b.WriteString("\t\t},\n")
 		}
 		b.WriteString("\t\tRun: func(ctx context.Context, args any) (any, error) {\n")
 		call := "impl." + p.Name + "(ctx)"
-		if len(p.Params) == 1 {
-			call = fmt.Sprintf("impl.%s(ctx, *(args.(*%s)))", p.Name, p.Params[0].Type)
+		if len(p.Params) > 0 {
+			var vals []string
+			for i, param := range p.Params {
+				vals = append(vals, fmt.Sprintf("args.([]any)[%d].(%s)", i, param.Type))
+			}
+			call = fmt.Sprintf("impl.%s(ctx, %s)", p.Name, strings.Join(vals, ", "))
 		}
 		if p.ResultType == "" {
 			fmt.Fprintf(b, "\t\t\tif err := %s; err != nil {\n\t\t\t\treturn nil, err\n\t\t\t}\n", call)
@@ -184,5 +197,9 @@ func procedureArgsSig(p goapp.Procedure) string {
 	if len(p.Params) == 0 {
 		return ""
 	}
-	return "args " + p.Params[0].Type
+	parts := make([]string, len(p.Params))
+	for i, param := range p.Params {
+		parts[i] = fmt.Sprintf("arg%d %s", i, param.Type)
+	}
+	return strings.Join(parts, ", ")
 }

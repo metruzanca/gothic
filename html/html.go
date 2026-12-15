@@ -208,6 +208,60 @@ func Input(attrs Attrs) gothic.Component {
 	return element("input", attrs)
 }
 
+// Textarea renders a textarea element.
+func Textarea(attrs Attrs, children ...gothic.Component) gothic.Component {
+	return element("textarea", attrs, children...)
+}
+
+// Select renders a select element.
+func Select(attrs Attrs, children ...gothic.Component) gothic.Component {
+	return element("select", attrs, children...)
+}
+
+// Option renders an option element.
+func Option(attrs Attrs, children ...gothic.Component) gothic.Component {
+	return element("option", attrs, children...)
+}
+
+// Form renders a form element.
+func Form(attrs Attrs, children ...gothic.Component) gothic.Component {
+	return element("form", attrs, children...)
+}
+
+// Details renders a details element.
+func Details(attrs Attrs, children ...gothic.Component) gothic.Component {
+	return element("details", attrs, children...)
+}
+
+// Summary renders a summary element.
+func Summary(attrs Attrs, children ...gothic.Component) gothic.Component {
+	return element("summary", attrs, children...)
+}
+
+// Dl renders a dl element.
+func Dl(attrs Attrs, children ...gothic.Component) gothic.Component {
+	return element("dl", attrs, children...)
+}
+
+// Dt renders a dt element.
+func Dt(attrs Attrs, children ...gothic.Component) gothic.Component {
+	return element("dt", attrs, children...)
+}
+
+// Dd renders a dd element.
+func Dd(attrs Attrs, children ...gothic.Component) gothic.Component {
+	return element("dd", attrs, children...)
+}
+
+// Br renders a br element.
+func Br(attrs ...Attrs) gothic.Component {
+	var a Attrs
+	if len(attrs) > 0 {
+		a = attrs[0]
+	}
+	return element("br", a)
+}
+
 // Main renders a main element.
 func Main(attrs Attrs, children ...gothic.Component) gothic.Component {
 	return element("main", attrs, children...)
@@ -318,6 +372,22 @@ func Children(children ...gothic.Component) gothic.Component {
 	return &childrenNode{children: children}
 }
 
+// Group renders multiple components as one component expression.
+func Group(children ...gothic.Component) gothic.Component {
+	return &childrenNode{children: children}
+}
+
+// On binds an event by DOM event name or shortcut (click, input, enter, escape,
+// keynav) to a message value.
+func On(event string, msg gothic.Msg) Attribute {
+	return eventAttr("on"+event, msg)
+}
+
+// OnFunc binds an event to a handler that receives the browser event.
+func OnFunc(event string, fn func(gothic.Event) gothic.Msg) Attribute {
+	return eventAttr("on"+event, fn)
+}
+
 // Slot renders the children region of a stateful component.
 func Slot(children ...gothic.Component) gothic.Component {
 	return &childrenNode{children: children, slot: true}
@@ -337,6 +407,18 @@ func Island[M any](model M, children ...gothic.Component) gothic.Component {
 // IslandProps wraps a stateful component model with props.
 func IslandProps[M any, P any](model M, props P, children ...gothic.Component) gothic.Component {
 	return &islandNode{model: model, props: props, hasProps: true, children: children}
+}
+
+// IslandNamed wraps a stateful component model without props under an explicit
+// component name.
+func IslandNamed(name string, model any, children ...gothic.Component) gothic.Component {
+	return &islandNode{model: model, component: name, children: children}
+}
+
+// IslandPropsNamed wraps a stateful component model with props under an
+// explicit component name.
+func IslandPropsNamed(name string, model any, props any, children ...gothic.Component) gothic.Component {
+	return &islandNode{model: model, props: props, hasProps: true, component: name, children: children}
 }
 
 // If renders then when cond is true, otherwise else.

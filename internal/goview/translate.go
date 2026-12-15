@@ -103,6 +103,18 @@ func LoadPackage(dir string) (*Result, error) {
 	}
 
 	res := &Result{Files: files, Templates: map[string]*parser.Template{}}
+	constructorNames := map[string]string{}
+	for _, file := range files {
+		for _, decl := range file.AST.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok || fn.Recv != nil || fn.Body == nil || file.HTMLAlias == "" {
+				continue
+			}
+			if model, name := islandConstructor(fn, file); model != "" {
+				constructorNames[model] = name
+			}
+		}
+	}
 	var views []viewFunc
 	for _, file := range files {
 		for _, decl := range file.AST.Decls {
@@ -118,7 +130,11 @@ func LoadPackage(dir string) (*Result, error) {
 				if recv == "" || fn.Name.Name != "View" || recv == "Model" {
 					continue
 				}
-				views = append(views, viewFunc{name: strings.TrimSuffix(recv, "Model"), decl: fn, file: file, stateful: true})
+				name := constructorNames[recv]
+				if name == "" {
+					name = strings.TrimSuffix(recv, "Model")
+				}
+				views = append(views, viewFunc{name: name, decl: fn, file: file, stateful: true})
 				continue
 			}
 			if isIslandConstructor(fn, file) || !looksLikeView(fn, file) {
@@ -197,18 +213,65 @@ func looksLikeView(fn *ast.FuncDecl, file *File) bool {
 }
 
 func isIslandConstructor(fn *ast.FuncDecl, file *File) bool {
+	for _, name := range []string{"Island", "IslandProps", "IslandNamed", "IslandPropsNamed"} {
+		if fn.Body == nil || len(fn.Body.List) != 1 {
+			return false
+		}
+		ret, ok := fn.Body.List[0].(*ast.ReturnStmt)
+		if !ok || len(ret.Results) != 1 {
+			return false
+		}
+		call, ok := ret.Results[0].(*ast.CallExpr)
+		if !ok {
+			return false
+		}
+		if file.isHTMLCall(call, name) {
+			return true
+		}
+	}
+	return false
+}
+
+func islandConstructor(fn *ast.FuncDecl, file *File) (modelType, name string) {
 	if fn.Body == nil || len(fn.Body.List) != 1 {
-		return false
+		return "", ""
 	}
 	ret, ok := fn.Body.List[0].(*ast.ReturnStmt)
 	if !ok || len(ret.Results) != 1 {
-		return false
+		return "", ""
 	}
 	call, ok := ret.Results[0].(*ast.CallExpr)
 	if !ok {
-		return false
+		return "", ""
 	}
-	return file.isHTMLCall(call, "Island") || file.isHTMLCall(call, "IslandProps")
+	if file.isHTMLCall(call, "IslandNamed") || file.isHTMLCall(call, "IslandPropsNamed") {
+		if len(call.Args) < 2 {
+			return "", ""
+		}
+		tag, ok := call.Args[0].(*ast.BasicLit)
+		if !ok || tag.Kind != token.STRING {
+			return "", ""
+		}
+		parsed, err := strconv.Unquote(tag.Value)
+		if err != nil {
+			return "", ""
+		}
+		if lit, ok := call.Args[1].(*ast.CompositeLit); ok {
+			if id, ok := lit.Type.(*ast.Ident); ok {
+				return id.Name, parsed
+			}
+		}
+	}
+	if file.isHTMLCall(call, "Island") || file.isHTMLCall(call, "IslandProps") {
+		if len(call.Args) >= 1 {
+			if lit, ok := call.Args[0].(*ast.CompositeLit); ok {
+				if id, ok := lit.Type.(*ast.Ident); ok {
+					return id.Name, fn.Name.Name
+				}
+			}
+		}
+	}
+	return "", ""
 }
 
 func (f *File) isHTMLCall(call *ast.CallExpr, name string) bool {
@@ -413,6 +476,17 @@ func (t *translator) translateNode(expr ast.Expr) (parser.Node, error) {
 	}
 	if t.isHTMLCall(call, "Children") || t.isHTMLCall(call, "Slot") {
 		return &parser.ChildContent{NodePosition: t.pos(call.Pos())}, nil
+	}
+	if t.isHTMLCall(call, "Group") {
+		frag := &parser.Fragment{NodePosition: t.pos(call.Pos())}
+		for _, arg := range call.Args {
+			child, err := t.translateNode(arg)
+			if err != nil {
+				return nil, err
+			}
+			frag.Children = append(frag.Children, child)
+		}
+		return frag, nil
 	}
 	if t.isHTMLCall(call, "Tag") {
 		return t.translateTag(call)
@@ -664,6 +738,28 @@ func (t *translator) translateAttrCall(call *ast.CallExpr, name string) (parser.
 		return &parser.RouteAttr{}, nil
 	case "Visit":
 		return &parser.VisitAttr{}, nil
+	case "On":
+		if len(call.Args) != 2 {
+			return nil, parser.PosError(t.pos(call.Pos()), "html.On takes an event name and message", "invalid html.On call")
+		}
+		event, ok := stringLit(call.Args, 0)
+		if !ok {
+			return nil, parser.PosError(t.pos(call.Pos()), "use a string literal event name", "html.On expects a string literal event name")
+		}
+		return &parser.EventAttr{Name: "on" + event, Expr: t.rewriteEmit(call.Args[1])}, nil
+	case "OnFunc":
+		if len(call.Args) != 2 {
+			return nil, parser.PosError(t.pos(call.Pos()), "html.OnFunc takes an event name and closure", "invalid html.OnFunc call")
+		}
+		event, ok := stringLit(call.Args, 0)
+		if !ok {
+			return nil, parser.PosError(t.pos(call.Pos()), "use a string literal event name", "html.OnFunc expects a string literal event name")
+		}
+		expr, err := t.eventClosureAt(call, 1)
+		if err != nil {
+			return nil, err
+		}
+		return &parser.EventAttr{Name: "on" + event, Expr: expr}, nil
 	case "OnClick":
 		return &parser.EventAttr{Name: "onclick", Expr: t.eventMessage(call)}, nil
 	case "OnEnter":
@@ -718,12 +814,16 @@ func (t *translator) translateAttrCall(call *ast.CallExpr, name string) (parser.
 }
 
 func (t *translator) eventClosure(call *ast.CallExpr) (ast.Expr, error) {
-	if len(call.Args) != 1 {
+	return t.eventClosureAt(call, 0)
+}
+
+func (t *translator) eventClosureAt(call *ast.CallExpr, argIndex int) (ast.Expr, error) {
+	if len(call.Args) <= argIndex {
 		return nil, parser.PosError(t.pos(call.Pos()), "pass a handler closure", "event helper expects func(gothic.Event) gothic.Msg")
 	}
-	lit, ok := call.Args[0].(*ast.FuncLit)
+	lit, ok := call.Args[argIndex].(*ast.FuncLit)
 	if !ok || len(lit.Body.List) != 1 {
-		return nil, parser.PosError(t.pos(call.Args[0].Pos()), "pass func(e gothic.Event) gothic.Msg with a single return", "event handler must be a closure with a single return")
+		return nil, parser.PosError(t.pos(call.Args[argIndex].Pos()), "pass func(e gothic.Event) gothic.Msg with a single return", "event handler must be a closure with a single return")
 	}
 	ret, ok := lit.Body.List[0].(*ast.ReturnStmt)
 	if !ok || len(ret.Results) != 1 {
