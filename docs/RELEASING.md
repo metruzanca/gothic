@@ -14,7 +14,8 @@ Cathedral and laravel-gothic are separate repositories with their own module
 tags.
 
 Only release the modules that changed. Tags are never moved or deleted. If a
-release is wrong, publish a new patch version.
+release is wrong, publish a new patch version. Releases stay on the v0 line
+until the user explicitly decides to cut v1.
 
 The module map lives in [MODULES.md](MODULES.md). Releases are initiated by the
 user only. Run the verification commands in

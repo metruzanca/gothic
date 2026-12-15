@@ -83,10 +83,10 @@ integration lives in
 
 ## Local development
 
-Modules that depend on core use local `replace` directives or a `go.work` file
-while developing in this repository:
-
-- `ui/go.work` points at the checkout.
+Use an untracked `go.work` file for local consumer development. Do not commit
+`replace github.com/metruzanca/gothic => ...` lines in `go.mod`; they break CI
+and Railway builds. `ui/go.work` points at the checkout for work inside the
+gothic repository.
 
 Hosts that consume gothic while it is unreleased should pin a pseudo-version
 from `main` until the next core release.

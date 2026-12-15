@@ -30,6 +30,9 @@ back to this module.
 - [laravel-gothic](https://github.com/metruzanca/laravel-gothic): Laravel Go integration.
 - [gothic.run](https://github.com/metruzanca/gothic.run): documentation site.
 
+For local checkouts, check commands, generated artifact paths, and the
+multi-repo workflow, read [docs/REPOS.md](docs/REPOS.md).
+
 ## Verification
 
 Before committing, run:
