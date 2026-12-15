@@ -24,6 +24,15 @@ type ProcedureRegistrar interface {
 	RegisterProcedure(p Procedure)
 }
 
+// ProcedureList collects procedures passed to a generated RegisterProcedures
+// function. Pass it to RPC or Handler when a stdlib host mounts procedures.
+type ProcedureList []Procedure
+
+// RegisterProcedure appends p to the list.
+func (l *ProcedureList) RegisterProcedure(p Procedure) {
+	*l = append(*l, p)
+}
+
 // UnmarshalArg decodes the single argument sent by the client runtime into dst.
 func UnmarshalArg(body []byte, dst any) error {
 	var payload struct {

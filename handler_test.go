@@ -39,6 +39,23 @@ func TestRPCHandler(t *testing.T) {
 	}
 }
 
+func TestProcedureList(t *testing.T) {
+	var procedures ProcedureList
+	procedures.RegisterProcedure(echoProcedure())
+
+	h := RPC(procedures)
+	req := httptest.NewRequest(http.MethodPost, "https://example.com/_gothic/rpc/Echo", strings.NewReader(`{"args":["hi"]}`))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", w.Code, w.Body.String())
+	}
+	if !strings.Contains(w.Body.String(), `"result":"hi!"`) {
+		t.Errorf("body = %s", w.Body.String())
+	}
+}
+
 func TestRPCRejects(t *testing.T) {
 	h := RPC([]Procedure{echoProcedure()})
 	cases := []struct {
