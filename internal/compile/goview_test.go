@@ -157,3 +157,81 @@ func App(model Model) gothic.Component {
 		}
 	}
 }
+
+func TestGenerateMultiPackageOrder(t *testing.T) {
+	repoRoot, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	gomod := "module example.com/multi\n\ngo 1.26.0\n\nrequire github.com/metruzanca/gothic v0.0.0\n\nreplace github.com/metruzanca/gothic => " + repoRoot + "\n"
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(gomod), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	root := `package main
+
+import (
+	"github.com/metruzanca/gothic"
+	"github.com/metruzanca/gothic/html"
+	"example.com/multi/sub"
+)
+
+var _ = sub.RegisterProcedures
+
+type Model struct{ Count int }
+
+func (m Model) Init() gothic.Cmd { return nil }
+
+func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) { return m, nil }
+
+func (m Model) View() gothic.Component { return App(m) }
+
+func App(model Model) gothic.Component {
+	return html.Div(html.Attrs{}, html.Text(model.Count))
+}
+`
+	sub := `package sub
+
+import (
+	"context"
+
+	"github.com/metruzanca/gothic"
+	"github.com/metruzanca/gothic/html"
+)
+
+type Model struct{ Count int }
+
+type Procedures interface {
+	gothic.RPCService
+	Increment(ctx context.Context) (int, error)
+}
+
+func (m Model) Init() gothic.Cmd { return nil }
+
+func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) { return m, nil }
+
+func (m Model) View() gothic.Component { return App(m) }
+
+func App(model Model) gothic.Component {
+	return html.Div(html.Attrs{}, html.Text(model.Count))
+}
+`
+	if err := os.Mkdir(filepath.Join(dir, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "app.go"), []byte(root), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "sub", "app.go"), []byte(sub), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	if err := Generate(dir, &out); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"app_gothic.go", "sub/app_gothic.go"} {
+		if _, err := os.Stat(filepath.Join(dir, path)); err != nil {
+			t.Errorf("generated %s: %v", path, err)
+		}
+	}
+}

@@ -453,7 +453,12 @@ func Generate(root string, out io.Writer) error {
 	}
 	sort.Strings(dirs)
 
+	type pendingGroup struct {
+		dir   string
+		group artifactGroup
+	}
 	res := result{}
+	var pending []pendingGroup
 	for _, dir := range dirs {
 		groups, sources, err := compileGoDir(dir)
 		if err != nil {
@@ -465,11 +470,16 @@ func Generate(root string, out io.Writer) error {
 				return err
 			}
 			res.written += written
-			if err := typecheck.Dir(dir, group.app); err != nil {
-				return err
-			}
+			pending = append(pending, pendingGroup{dir: dir, group: group})
 		}
 		res.sources += sources
+	}
+	// Generate every package before type checking so a package can import
+	// generated symbols from another view package in the same module.
+	for _, item := range pending {
+		if err := typecheck.Dir(item.dir, item.group.app); err != nil {
+			return err
+		}
 	}
 	switch {
 	case res.sources == 0:
