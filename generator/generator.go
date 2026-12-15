@@ -1,57 +1,29 @@
-// Package generator emits Go server code for the iteration 1 subset.
+// Package generator emits the small Go glue files for plain Go gothic views
+// and provides stateful component metadata shared with the JavaScript compiler.
 package generator
 
 import (
-	"bytes"
-	"errors"
 	"fmt"
-	"go/ast"
-	"go/format"
-	goparser "go/parser"
-	"go/token"
-	"html"
-	"sort"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/metruzanca/gothic/goapp"
 	"github.com/metruzanca/gothic/parser"
 )
 
-func wrapFile(file string, err error) error {
-	var pe *parser.Error
-	if errors.As(err, &pe) {
-		return err
-	}
-	return fmt.Errorf("%s: %w", file, err)
-}
-
-// Options controls a single generated .gth file.
-type Options struct {
-	// FileName is the source file name, used in the generated header.
-	FileName string
-	// ModuleBase is the output base name, for example pingpong.
-	ModuleBase string
-	// App is set for Bubble Tea-style app views.
-	App *goapp.App
-	// Stateful lists app-local stateful components used by the app.
-	Stateful []*Stateful
-}
-
 // Stateful is a stateful component rendered as an island.
 type Stateful struct {
-	Name       string
-	ViewName   string
-	GoName     string
-	MountFunc  string
-	CreateFunc string
-	ModelType  string
-	ModelJSON  string
-	PropsType  string
-	Props      []parser.Param
-	// AcceptsChildren is set when the props struct declares gothic.Children.
+	Name            string
+	ViewName        string
+	GoName          string
+	MountFunc       string
+	CreateFunc      string
+	ModelType       string
+	ModelJSON       string
+	PropsType       string
+	Props           []parser.Param
 	AcceptsChildren bool
-	// RendersChildren is set when the component view renders { props.Children }.
 	RendersChildren bool
 	View            *parser.Template
 	App             *goapp.App
@@ -62,9 +34,7 @@ type Stateful struct {
 }
 
 // ComponentName returns the unqualified name used in DOM attributes.
-func (c *Stateful) ComponentName() string {
-	return c.Name
-}
+func (c *Stateful) ComponentName() string { return c.Name }
 
 // PropsGoType returns the Go type used for the component props, qualified for
 // external components.
@@ -79,810 +49,53 @@ func (c *Stateful) PropsGoType() string {
 }
 
 // GoModelType returns the Go type used for the component model.
-func (c *Stateful) GoModelType() string {
-	return c.ModelType
-}
+func (c *Stateful) GoModelType() string { return c.ModelType }
 
 // ComponentsModuleFileName returns the generated JavaScript file name for app components.
-func ComponentsModuleFileName(base string) string {
-	return base + "_components_gothic.js"
-}
+func ComponentsModuleFileName(base string) string { return base + "_components_gothic.js" }
 
 // ComponentsModuleURL returns the URL at which the app component module is served.
 func ComponentsModuleURL(base string) string {
 	return "/_gothic/modules/" + ComponentsModuleFileName(base)
 }
 
-// RootID returns the stable hydration root id for a template.
-func RootID(templateName string) string {
-	return strings.ToLower(templateName)
-}
-
 // ModuleFileName returns the generated JavaScript file name for a base.
-func ModuleFileName(base string) string {
-	return base + "_gothic.js"
-}
+func ModuleFileName(base string) string { return base + "_gothic.js" }
 
 // ModuleURL returns the URL at which the generated module is served.
-func ModuleURL(base string) string {
-	return "/_gothic/modules/" + ModuleFileName(base)
-}
-
-// GenerateSingle merges the Go prelude and the generated view into one file.
-func GenerateSingle(f *parser.File, app *goapp.App, opts Options) ([]byte, error) {
-	if len(f.Templates) != 1 {
-		return nil, fmt.Errorf("%s: GenerateSingle expects one expanded App view", opts.FileName)
-	}
-	body, usesHTML, usesFmt, err := generateBody(f, opts)
-	if err != nil {
-		return nil, err
-	}
-
-	fset := token.NewFileSet()
-	file, err := goparser.ParseFile(fset, opts.FileName, app.Source, goparser.ParseComments)
-	if err != nil {
-		return nil, fmt.Errorf("%s: parsing prelude: %w", opts.FileName, err)
-	}
-	for _, group := range file.Comments {
-		for _, comment := range group.List {
-			if comment.Pos() < file.Package {
-				if strings.HasPrefix(comment.Text, "//go:build") || strings.HasPrefix(comment.Text, "// +build") {
-					return nil, fmt.Errorf("%s: build constraints in the prelude are not supported yet", opts.FileName)
-				}
-			}
-		}
-	}
-
-	preludeImports := make([]importSpec, 0, len(file.Imports))
-	for _, imp := range file.Imports {
-		name := ""
-		if imp.Name != nil {
-			name = imp.Name.Name
-		}
-		preludeImports = append(preludeImports, importSpec{Name: name, Path: imp.Path.Value})
-	}
-	viewSpecs := viewImports(usesHTML, usesFmt)
-	seenExternal := map[string]bool{}
-	for _, comp := range opts.Stateful {
-		if !comp.External {
-			continue
-		}
-		key := comp.ImportAlias + " " + comp.ImportPath
-		if seenExternal[key] {
-			continue
-		}
-		seenExternal[key] = true
-		viewSpecs = append(viewSpecs, importSpec{Name: comp.ImportAlias, Path: strconv.Quote(comp.ImportPath)})
-	}
-	imports, err := mergeImports(preludeImports, viewSpecs)
-	if err != nil {
-		return nil, wrapFile(opts.FileName, err)
-	}
-
-	var start token.Pos
-	for _, decl := range file.Decls {
-		gen, ok := decl.(*ast.GenDecl)
-		if ok && gen.Tok == token.IMPORT {
-			start = gen.End()
-		}
-	}
-	if start == token.NoPos {
-		start = file.Name.End()
-	}
-	offset := fset.Position(start).Offset
-	if offset < 0 || offset > len(app.Source) {
-		return nil, fmt.Errorf("%s: invalid prelude offset", opts.FileName)
-	}
-	decls := app.Source[offset:]
-
-	var b strings.Builder
-	b.WriteString("// Code generated by gothic. DO NOT EDIT.\n\n")
-	b.WriteString("package " + file.Name.Name + "\n\n")
-	writeImportBlock(&b, imports)
-	b.Write(decls)
-	if len(decls) == 0 || decls[len(decls)-1] != '\n' {
-		b.WriteString("\n")
-	}
-	b.WriteString("\n")
-	b.WriteString(body)
-
-	formatted, err := format.Source([]byte(b.String()))
-	if err != nil {
-		return nil, fmt.Errorf("%s: formatting generated Go: %w", opts.FileName, err)
-	}
-	return formatted, nil
-}
-
-func generateBody(f *parser.File, opts Options) (string, bool, bool, error) {
-	if len(f.Templates) == 0 {
-		return "", false, false, fmt.Errorf("%s: no template to generate", opts.FileName)
-	}
-
-	var body strings.Builder
-	usesHTML := false
-	usesFmt := false
-	for _, t := range f.Templates {
-		g := &templateGen{
-			t:             t,
-			rootID:        RootID(t.Name),
-			moduleURL:     ModuleURL(opts.ModuleBase),
-			appRoot:       true,
-			allowStateful: true,
-			stateful:      statefulMap(opts.Stateful),
-		}
-		code, err := g.generate()
-		if err != nil {
-			return "", false, false, wrapFile(opts.FileName, err)
-		}
-		if g.usesHTML {
-			usesHTML = true
-		}
-		if g.usesFmt {
-			usesFmt = true
-		}
-		body.WriteString(code)
-		body.WriteString("\n")
-	}
-
-	for _, comp := range opts.Stateful {
-		if comp.External {
-			continue
-		}
-		viewGen := &templateGen{
-			t:             comp.View,
-			funcName:      comp.ViewName,
-			appRoot:       false,
-			allowStateful: true,
-			stateful:      statefulMap(opts.Stateful),
-		}
-		code, err := viewGen.generateComponentView()
-		if err != nil {
-			return "", false, false, wrapFile(opts.FileName, err)
-		}
-		if viewGen.usesFmt {
-			usesFmt = true
-		}
-		body.WriteString(code)
-		body.WriteString("\n")
-		writeStatefulWrapper(&body, comp)
-	}
-
-	embedName := sanitizeIdent(opts.ModuleBase) + "JS"
-	body.WriteString("//go:embed " + ModuleFileName(opts.ModuleBase) + "\n")
-	body.WriteString("var " + embedName + " []byte\n\n")
-	body.WriteString("func init() {\n")
-	body.WriteString("\tgothic.RegisterModule(" + strconv.Quote(ModuleURL(opts.ModuleBase)) + ", " + embedName + ")\n")
-	body.WriteString("}\n\n")
-
-	localStateful := false
-	for _, comp := range opts.Stateful {
-		if !comp.External {
-			localStateful = true
-			break
-		}
-	}
-	if localStateful {
-		usesHTML = true
-		compFile := ComponentsModuleFileName(opts.ModuleBase)
-		compURL := ComponentsModuleURL(opts.ModuleBase)
-		compEmbed := sanitizeIdent(opts.ModuleBase) + "ComponentsJS"
-		body.WriteString("//go:embed " + compFile + "\n")
-		body.WriteString("var " + compEmbed + " []byte\n\n")
-		body.WriteString("func init() {\n")
-		body.WriteString("\tgothic.RegisterModule(" + strconv.Quote(compURL) + ", " + compEmbed + ")\n")
-		body.WriteString("}\n\n")
-	}
-
-	if opts.App != nil && opts.App.ProceduresType != "" {
-		writeAppRegistrar(&body, opts.App)
-	}
-	writeComponentLoaders(&body, opts.Stateful)
-	return body.String(), usesHTML, usesFmt, nil
-}
+func ModuleURL(base string) string { return "/_gothic/modules/" + ModuleFileName(base) }
 
 type importSpec struct {
 	Name string
 	Path string
 }
 
-func viewImports(usesHTML, usesFmt bool) []importSpec {
-	specs := []importSpec{
-		{Path: `"context"`},
-		{Path: `"encoding/json"`},
-		{Path: `"io"`},
-		{Name: "_", Path: `"embed"`},
-		{Path: `"github.com/metruzanca/gothic"`},
-	}
-	if usesFmt {
-		specs = append(specs, importSpec{Path: `"fmt"`})
-	}
-	if usesHTML {
-		specs = append(specs, importSpec{Path: `"html"`})
-	}
-	return specs
-}
-
-func mergeImports(prelude, view []importSpec) ([]importSpec, error) {
-	byPath := map[string]importSpec{}
-	out := make([]importSpec, 0, len(prelude)+len(view))
-	for _, imp := range prelude {
-		byPath[imp.Path] = imp
-		out = append(out, imp)
-	}
-	for _, imp := range view {
-		existing, ok := byPath[imp.Path]
-		if !ok {
-			byPath[imp.Path] = imp
-			out = append(out, imp)
-			continue
-		}
-		existingName := existing.Name
-		if existingName == "" {
-			existingName = defaultImportName(existing.Path)
-		}
-		impName := imp.Name
-		if impName == "" {
-			impName = defaultImportName(imp.Path)
-		}
-		if existingName == impName {
-			continue
-		}
-		if imp.Path == `"embed"` {
-			continue
-		}
-		return nil, fmt.Errorf("prelude imports %s as %q, but the generated view needs %q", imp.Path, existing.Name, imp.Name)
-	}
-	names := map[string]string{}
-	for _, imp := range out {
-		name := imp.Name
-		if name == "" {
-			name = defaultImportName(imp.Path)
-		}
-		if name == "_" || name == "." {
-			continue
-		}
-		if previous, ok := names[name]; ok && previous != imp.Path {
-			return nil, fmt.Errorf("import name %q is used by both %s and %s", name, previous, imp.Path)
-		}
-		names[name] = imp.Path
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
-	return out, nil
-}
-
-func defaultImportName(path string) string {
-	unquoted, err := strconv.Unquote(path)
-	if err != nil {
-		return path
-	}
-	if i := strings.LastIndex(unquoted, "/"); i >= 0 {
-		return unquoted[i+1:]
-	}
-	return unquoted
-}
-
 func writeImportBlock(b *strings.Builder, imports []importSpec) {
+	if len(imports) == 0 {
+		return
+	}
 	b.WriteString("import (\n")
 	for _, imp := range imports {
-		b.WriteString("\t")
 		if imp.Name != "" {
-			b.WriteString(imp.Name + " ")
+			b.WriteString("\t" + imp.Name + " " + imp.Path + "\n")
+		} else {
+			b.WriteString("\t" + imp.Path + "\n")
 		}
-		b.WriteString(imp.Path)
-		b.WriteString("\n")
 	}
 	b.WriteString(")\n\n")
 }
 
-type templateGen struct {
-	t             *parser.Template
-	funcName      string
-	rootID        string
-	moduleURL     string
-	appRoot       bool
-	allowStateful bool
-	childrenParam string
-	stateful      map[string]*Stateful
-	componentN    int
-	eachN         int
-	ifN           int
-	eventN        int
-	textN         int
-	attrN         int
-	classN        int
-	focusN        int
-	scrollN       int
-	usesHTML      bool
-	usesFmt       bool
-}
-
-func (g *templateGen) generate() (string, error) {
-	if len(g.t.Children) != 1 {
-		return "", parser.PosError(g.t.NodePosition, "wrap the view in one root element", "template %s must have exactly one root element", g.t.Name)
-	}
-	root, ok := g.t.Children[0].(*parser.Element)
-	if !ok {
-		return "", parser.PosError(g.t.NodePosition, "use an element as the view root", "template %s root must be an element", g.t.Name)
-	}
-
-	modelName, modelType, hasModel := singleModelParam(g.t.Params)
-
+func sanitizeIdent(s string) string {
 	var b strings.Builder
-	g.writeFuncPrefix(&b, g.t.Name, paramsOrEmpty(g.t))
-
-	if g.appRoot && hasModel {
-		fmt.Fprintf(&b, "\t\tstateJSON, err := json.Marshal(gothic.StateOf(%s))\n", modelName)
-		b.WriteString("\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n")
-	}
-
-	if err := g.writeElement(&b, root, true); err != nil {
-		return "", err
-	}
-	if g.appRoot {
-		fmt.Fprintf(&b, "\t\tif err := write(%s + gothic.BasePath(ctx) + %s + %s); err != nil {\n\t\t\treturn err\n\t\t}\n",
-			strconv.Quote("\n<script type=\"module\" src=\""),
-			"gothic.ModuleURL("+strconv.Quote(g.moduleURL)+")",
-			strconv.Quote("\"></script>\n"))
-	}
-	b.WriteString("\t\treturn nil\n\t})\n}\n")
-
-	if g.appRoot && hasModel {
-		fmt.Fprintf(&b, "\n// View implements gothic.Model for %s.\n", modelType)
-		fmt.Fprintf(&b, "func (m %s) View() gothic.Component {\n\treturn %s(m)\n}\n", modelType, g.t.Name)
-	}
-	return b.String(), nil
-}
-
-func (g *templateGen) generateComponentView() (string, error) {
-	if len(g.t.Children) != 1 {
-		return "", parser.PosError(g.t.NodePosition, "wrap the component in one root element", "component %s must have exactly one root element", g.t.Name)
-	}
-	root, ok := g.t.Children[0].(*parser.Element)
-	if !ok {
-		return "", parser.PosError(g.t.NodePosition, "use an element as the component root", "component %s root must be an element", g.t.Name)
-	}
-	name := g.funcName
-	if name == "" {
-		name = g.t.Name + "View"
-	}
-	params := paramsOrEmpty(g.t)
-	if g.t.RendersChildren {
-		params = strings.TrimSuffix(params, ")") + ", children gothic.Component)"
-		g.childrenParam = "children"
-	}
-	var b strings.Builder
-	g.writeFuncPrefix(&b, name, params)
-	if err := g.writeElement(&b, root, true); err != nil {
-		return "", err
-	}
-	b.WriteString("\t\treturn nil\n\t})\n}\n")
-	return b.String(), nil
-}
-
-func (g *templateGen) writeFuncPrefix(b *strings.Builder, name, params string) {
-	fmt.Fprintf(b, "func %s%s gothic.Component {\n", name, params)
-	b.WriteString("\treturn gothic.ComponentFunc(func(ctx context.Context, w io.Writer) error {\n")
-	b.WriteString("\t\tif err := ctx.Err(); err != nil {\n\t\t\treturn err\n\t\t}\n")
-	b.WriteString("\t\twrite := func(s string) error {\n\t\t\t_, err := io.WriteString(w, s)\n\t\t\treturn err\n\t\t}\n")
-}
-
-func singleModelParam(params string) (name, typ string, ok bool) {
-	p := strings.TrimSpace(params)
-	p = strings.TrimPrefix(p, "(")
-	p = strings.TrimSuffix(p, ")")
-	p = strings.TrimSpace(p)
-	if p == "" || strings.Contains(p, ",") {
-		return "", "", false
-	}
-	parts := strings.Fields(p)
-	if len(parts) != 2 {
-		return "", "", false
-	}
-	return parts[0], parts[1], true
-}
-
-func (g *templateGen) writeElement(b *strings.Builder, el *parser.Element, isRoot bool) error {
-	var static strings.Builder
-	flush := func() {
-		if static.Len() == 0 {
-			return
-		}
-		g.emitWrite(b, static.String())
-		static.Reset()
-	}
-
-	static.WriteString("<" + el.Name)
-	if isRoot && g.appRoot {
-		static.WriteString(" data-gothic-root=\"" + g.rootID + "\"")
-	}
-
-	var classToggles []classToggle
-	var eventMarkers []string
-	classValue := ""
-	hasClass := false
-	for _, attr := range el.Attributes {
-		switch a := attr.(type) {
-		case *parser.ConstantAttr:
-			if a.Name == "class" {
-				classValue = a.Value
-				hasClass = true
-				continue
-			}
-			if a.Value == "" {
-				static.WriteString(" " + a.Name)
-			} else {
-				static.WriteString(" " + a.Name + "=\"" + html.EscapeString(a.Value) + "\"")
-			}
-		case *parser.EventAttr:
-			eventMarkers = append(eventMarkers, fmt.Sprintf("%d", g.eventN))
-			g.eventN++
-		case *parser.ExprAttr:
-			switch a.Name {
-			case "focus":
-				idx := g.focusN
-				g.focusN++
-				fmt.Fprintf(&static, " data-gothic-focus=\"%d\"", idx)
-			case "scroll":
-				idx := g.scrollN
-				g.scrollN++
-				fmt.Fprintf(&static, " data-gothic-scroll=\"%d\"", idx)
-			case "value":
-				idx := g.attrN
-				g.attrN++
-				fmt.Fprintf(&static, " data-gothic-attr-%d=\"value\"", idx)
-				flush()
-				g.emitWrite(b, " value=\"")
-				g.emitEscapedExpr(b, a.Expr)
-				g.emitWrite(b, "\"")
-			case "checked", "disabled", "selected", "readonly", "required", "multiple", "autofocus", "hidden", "open", "inert", "novalidate", "formnovalidate":
-				idx := g.attrN
-				g.attrN++
-				fmt.Fprintf(&static, " data-gothic-attr-%d=%q", idx, a.Name)
-				flush()
-				fmt.Fprintf(b, "\t\tif %s {\n", goExpr(a.Expr))
-				g.emitWrite(b, " "+a.Name)
-				b.WriteString("\t\t}\n")
-			default:
-				idx := g.attrN
-				g.attrN++
-				fmt.Fprintf(&static, " data-gothic-attr-%d=%q", idx, a.Name)
-				flush()
-				if strings.HasPrefix(a.Name, "aria-") || strings.HasPrefix(a.Name, "data-") {
-					g.usesHTML = true
-					g.usesFmt = true
-					name := fmt.Sprintf("attrVal%d", idx)
-					fmt.Fprintf(b, "\t\t%s := fmt.Sprint(%s)\n", name, goExpr(a.Expr))
-					fmt.Fprintf(b, "\t\tif %s != \"\" {\n", name)
-					g.emitWrite(b, " "+a.Name+"=\"")
-					fmt.Fprintf(b, "\t\t\tif err := write(html.EscapeString(%s)); err != nil {\n\t\t\t\treturn err\n\t\t\t}\n", name)
-					g.emitWrite(b, "\"")
-					b.WriteString("\t\t}\n")
-				} else {
-					g.emitWrite(b, " "+a.Name+"=\"")
-					g.emitEscapedExpr(b, a.Expr)
-					g.emitWrite(b, "\"")
-				}
-			}
-		case *parser.ClassToggleAttr:
-			idx := g.classN
-			g.classN++
-			fmt.Fprintf(&static, " data-gothic-class-%d=%q", idx, a.Name)
-			classToggles = append(classToggles, classToggle{Name: a.Name, Expr: a.Expr, Marker: idx})
-		case *parser.RouteAttr:
-			if el.Name != "a" {
-				return parser.NodeError(el, "use <a href=\"/path\" route> for client-side navigation", "route is only supported on <a>")
-			}
-			eventMarkers = append(eventMarkers, fmt.Sprintf("%d", g.eventN))
-			g.eventN++
-		case *parser.VisitAttr:
-			if el.Name != "a" {
-				return parser.NodeError(el, "use <a href=\"/path\" visit> for a soft page visit", "visit is only supported on <a>")
-			}
-			eventMarkers = append(eventMarkers, fmt.Sprintf("%d", g.eventN))
-			g.eventN++
+	for i, r := range s {
+		if unicode.IsLetter(r) || r == '_' || (i > 0 && unicode.IsDigit(r)) {
+			b.WriteRune(r)
 		}
 	}
-
-	if len(eventMarkers) > 0 {
-		static.WriteString(" data-gothic-on=\"" + strings.Join(eventMarkers, " ") + "\"")
+	if b.Len() == 0 {
+		return "Gothic"
 	}
-
-	if hasClass || len(classToggles) > 0 {
-		flush()
-		g.emitWrite(b, " class=\""+html.EscapeString(classValue))
-		for _, ct := range classToggles {
-			fmt.Fprintf(b, "\t\tif %s {\n", goExpr(ct.Expr))
-			g.emitWrite(b, " "+ct.Name)
-			b.WriteString("\t\t}\n")
-		}
-		g.emitWrite(b, "\"")
-	}
-
-	if el.Key != nil {
-		flush()
-		g.emitWrite(b, " data-gothic-key=\"")
-		g.emitEscapedExpr(b, el.Key)
-		g.emitWrite(b, "\"")
-	}
-
-	static.WriteString(">")
-	flush()
-
-	if isRoot && g.appRoot {
-		fmt.Fprintf(b, "\t\tif err := write(%s); err != nil {\n\t\t\treturn err\n\t\t}\n", strconv.Quote("<script type=\"application/json\" data-gothic-state=\""+g.rootID+"\">"))
-		b.WriteString("\t\tif _, err := w.Write(stateJSON); err != nil {\n\t\t\treturn err\n\t\t}\n")
-		g.emitWrite(b, "</script>\n")
-	}
-
-	if parser.IsVoidElement(el.Name) {
-		return nil
-	}
-
-	for _, child := range el.Children {
-		if err := g.writeNode(b, child); err != nil {
-			return err
-		}
-	}
-	g.emitWrite(b, "</"+el.Name+">")
-	return nil
-}
-
-type classToggle struct {
-	Name   string
-	Expr   ast.Expr
-	Marker int
-}
-
-func (g *templateGen) emitEscapedExpr(b *strings.Builder, expr ast.Expr) {
-	g.usesHTML = true
-	g.usesFmt = true
-	fmt.Fprintf(b, "\t\tif err := write(html.EscapeString(fmt.Sprint(%s))); err != nil {\n\t\t\treturn err\n\t\t}\n", goExpr(expr))
-}
-
-func (g *templateGen) writeNode(b *strings.Builder, n parser.Node) error {
-	switch n := n.(type) {
-	case *parser.Text:
-		g.emitWrite(b, html.EscapeString(n.Value))
-	case *parser.Interpolation:
-		g.usesHTML = true
-		g.usesFmt = true
-		idx := g.textN
-		g.textN++
-		g.emitWrite(b, fmt.Sprintf("<!--g:text:%d:open-->", idx))
-		fmt.Fprintf(b, "\t\tif err := write(html.EscapeString(fmt.Sprint(%s))); err != nil {\n\t\t\treturn err\n\t\t}\n", goExpr(n.Expr))
-		g.emitWrite(b, fmt.Sprintf("<!--g:text:%d:close-->", idx))
-	case *parser.Element:
-		return g.writeElement(b, n, false)
-	case *parser.For:
-		return g.writeFor(b, n)
-	case *parser.If:
-		return g.writeIf(b, n)
-	case *parser.ChildContent:
-		if g.childrenParam == "" {
-			return parser.NodeError(n, "add gothic.Children to the props struct", "stateful component renders props.Children but does not declare gothic.Children")
-		}
-		g.emitWrite(b, "<div data-gothic-children>")
-		fmt.Fprintf(b, "\t\tif %s != nil {\n\t\t\tif err := %s.Render(ctx, w); err != nil {\n\t\t\t\treturn err\n\t\t\t}\n\t\t}\n", g.childrenParam, g.childrenParam)
-		g.emitWrite(b, "</div>")
-	case *parser.ComponentCall:
-		return g.writeStatefulCall(b, n)
-	default:
-		return parser.NodeError(n, "this node is not supported in a view", "unsupported node type %T", n)
-	}
-	return nil
-}
-
-func (g *templateGen) writeFor(b *strings.Builder, n *parser.For) error {
-	idx := g.eachN
-	g.eachN++
-	g.emitWrite(b, fmt.Sprintf("<!--g:each:%d:open-->", idx))
-	switch {
-	case n.Key != "" && n.Value != "":
-		fmt.Fprintf(b, "\t\tfor %s, %s := range %s {\n", n.Key, n.Value, goExpr(n.X))
-	case n.Key != "":
-		fmt.Fprintf(b, "\t\tfor %s := range %s {\n", n.Key, goExpr(n.X))
-	default:
-		fmt.Fprintf(b, "\t\tfor range %s {\n", goExpr(n.X))
-	}
-	for _, child := range n.Children {
-		if err := g.writeNode(b, child); err != nil {
-			return err
-		}
-	}
-	b.WriteString("\t\t}\n")
-	g.emitWrite(b, fmt.Sprintf("<!--g:each:%d:close-->", idx))
-	return nil
-}
-
-func (g *templateGen) writeIf(b *strings.Builder, n *parser.If) error {
-	idx := g.ifN
-	g.ifN++
-	g.emitWrite(b, fmt.Sprintf("<!--g:if:%d:open-->", idx))
-	fmt.Fprintf(b, "\t\tif %s {\n", goExpr(n.Cond))
-	g.emitWrite(b, fmt.Sprintf("<!--g:if:%d:then-->", idx))
-	for _, child := range n.Then {
-		if err := g.writeNode(b, child); err != nil {
-			return err
-		}
-	}
-	b.WriteString("\t\t} else {\n")
-	g.emitWrite(b, fmt.Sprintf("<!--g:if:%d:else-->", idx))
-	for _, child := range n.Else {
-		if err := g.writeNode(b, child); err != nil {
-			return err
-		}
-	}
-	b.WriteString("\t\t}\n")
-	g.emitWrite(b, fmt.Sprintf("<!--g:if:%d:close-->", idx))
-	return nil
-}
-
-func (g *templateGen) emitWrite(b *strings.Builder, s string) {
-	fmt.Fprintf(b, "\t\tif err := write(%s); err != nil {\n\t\t\treturn err\n\t\t}\n", strconv.Quote(s))
-}
-
-func writeStatefulWrapper(b *strings.Builder, comp *Stateful) {
-	propsSig := ""
-	viewProps := ""
-	if comp.PropsType != "" {
-		propsSig = ", props " + comp.PropsGoType()
-		viewProps = ", props"
-	}
-	childrenSig := ""
-	if comp.RendersChildren {
-		childrenSig = ", children gothic.Component"
-		viewProps += ", children"
-	}
-	fmt.Fprintf(b, "func %s(id string, key string%s%s) gothic.Component {\n", comp.GoName, propsSig, childrenSig)
-	b.WriteString("\treturn gothic.ComponentFunc(func(ctx context.Context, w io.Writer) error {\n")
-	fmt.Fprintf(b, "\t\tvar model %s\n", comp.GoModelType())
-	if comp.App != nil && comp.App.Load != nil {
-		loadArgs := "ctx, gothic.Request(ctx)"
-		if comp.PropsType != "" {
-			loadArgs += ", props"
-		}
-		fmt.Fprintf(b, "\t\tmodel, err := model.Load(%s)\n", loadArgs)
-		b.WriteString("\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n")
-	} else if comp.App != nil && comp.PropsType != "" {
-		if updateTakesProps(comp.App.Update) {
-			b.WriteString("\t\tmodel, _ = model.Update(gothic.PropsChanged{Initial: true}, props)\n")
-		} else {
-			b.WriteString("\t\tmodel, _ = model.Update(gothic.PropsChanged{Initial: true})\n")
-		}
-	}
-	b.WriteString("\t\tstateJSON, err := json.Marshal(gothic.StateOf(model))\n")
-	b.WriteString("\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n")
-	fmt.Fprintf(b, "\t\tif _, err := io.WriteString(w, %s); err != nil {\n\t\t\treturn err\n\t\t}\n", strconv.Quote("<div data-gothic-component=\""+comp.ComponentName()+"\" data-gothic-component-id=\""))
-	b.WriteString("\t\tif _, err := io.WriteString(w, id); err != nil {\n\t\t\treturn err\n\t\t}\n")
-	b.WriteString("\t\tif _, err := io.WriteString(w, \"\\\"\"); err != nil {\n\t\t\treturn err\n\t\t}\n")
-	b.WriteString("\t\tif key != \"\" {\n")
-	b.WriteString("\t\t\tif _, err := io.WriteString(w, \" data-gothic-key=\\\"\"); err != nil {\n\t\t\t\treturn err\n\t\t\t}\n")
-	b.WriteString("\t\t\tif _, err := io.WriteString(w, html.EscapeString(key)); err != nil {\n\t\t\t\treturn err\n\t\t\t}\n")
-	b.WriteString("\t\t\tif _, err := io.WriteString(w, \"\\\"\"); err != nil {\n\t\t\t\treturn err\n\t\t\t}\n")
-	b.WriteString("\t\t}\n")
-	b.WriteString("\t\tif _, err := io.WriteString(w, \">\"); err != nil {\n\t\t\treturn err\n\t\t}\n")
-	b.WriteString("\t\tif _, err := io.WriteString(w, \"<script type=\\\"application/json\\\" data-gothic-component-state>\"); err != nil {\n\t\t\treturn err\n\t\t}\n")
-	b.WriteString("\t\tif _, err := w.Write(stateJSON); err != nil {\n\t\t\treturn err\n\t\t}\n")
-	b.WriteString("\t\tif _, err := io.WriteString(w, \"</script>\"); err != nil {\n\t\t\treturn err\n\t\t}\n")
-	fmt.Fprintf(b, "\t\tif err := %s(model%s).Render(ctx, w); err != nil {\n\t\t\treturn err\n\t\t}\n", comp.ViewName, viewProps)
-	b.WriteString("\t\t_, err = io.WriteString(w, \"</div>\")\n\t\treturn err\n\t})\n}\n\n")
-}
-
-func updateTakesProps(fn *ast.FuncDecl) bool {
-	if fn == nil || fn.Type.Params == nil {
-		return false
-	}
-	count := 0
-	for _, field := range fn.Type.Params.List {
-		if len(field.Names) == 0 {
-			count++
-			continue
-		}
-		count += len(field.Names)
-	}
-	return count > 1
-}
-
-func matchPropField(fields []parser.Param, tag string) (parser.Param, bool, error) {
-	var match parser.Param
-	found := 0
-	for _, f := range fields {
-		if strings.EqualFold(f.Name, tag) {
-			match = f
-			found++
-		}
-	}
-	if found > 1 {
-		return parser.Param{}, false, fmt.Errorf("ambiguous prop %q", tag)
-	}
-	return match, found == 1, nil
-}
-
-func (g *templateGen) goPropsLiteral(comp *Stateful, call *parser.ComponentCall) (string, error) {
-	if comp.PropsType == "" {
-		if len(call.Props) > 0 {
-			return "", parser.NodeError(call, "check the component signature", "component %s does not accept props", call.Name)
-		}
-		return "", nil
-	}
-	used := map[string]bool{}
-	parts := make([]string, 0, len(comp.Props))
-	for _, prop := range call.Props {
-		field, ok, err := matchPropField(comp.Props, prop.Name)
-		if err != nil {
-			return "", parser.NodeError(call, "rename the prop field to avoid ambiguity", "component %s: %v", call.Name, err)
-		}
-		if !ok {
-			return "", parser.NodeError(call, "check the props struct fields", "component %s: unknown prop %q", call.Name, prop.Name)
-		}
-		if used[field.Name] {
-			return "", parser.NodeError(call, "remove the duplicate prop", "component %s: duplicate prop %q", call.Name, prop.Name)
-		}
-		used[field.Name] = true
-		parts = append(parts, field.Name+": "+goExpr(prop.Value))
-	}
-	for _, field := range comp.Props {
-		if !used[field.Name] {
-			if strings.HasPrefix(field.Type, "*") {
-				continue
-			}
-			return "", parser.NodeError(call, "provide all props, or make the field a pointer for optional props", "component %s: missing prop %q", call.Name, field.Name)
-		}
-	}
-	return comp.PropsGoType() + "{" + strings.Join(parts, ", ") + "}", nil
-}
-
-func (g *templateGen) writeStatefulCall(b *strings.Builder, call *parser.ComponentCall) error {
-	if !g.allowStateful {
-		return parser.NodeError(call, "move the component to the App view", "stateful component %s cannot be nested inside another stateful component yet", call.Name)
-	}
-	comp := g.stateful[call.Name]
-	if comp == nil {
-		return parser.NodeError(call, "add a //gothic:components directive for the component package", "unknown stateful component %s", call.Name)
-	}
-	id := fmt.Sprintf("c%d", g.componentN)
-	g.componentN++
-	args := []string{strconv.Quote(id)}
-	if call.Key != nil {
-		g.usesFmt = true
-		args = append(args, "fmt.Sprint("+goExpr(call.Key)+")")
-	} else {
-		args = append(args, `""`)
-	}
-	props, err := g.goPropsLiteral(comp, call)
-	if err != nil {
-		return err
-	}
-	if comp.PropsType != "" {
-		args = append(args, props)
-	}
-	if comp.AcceptsChildren {
-		if len(call.Children) == 0 {
-			args = append(args, "nil")
-		} else {
-			var cb strings.Builder
-			cb.WriteString("gothic.ComponentFunc(func(ctx context.Context, w io.Writer) error {\n")
-			cb.WriteString("\t\t\twrite := func(s string) error {\n")
-			cb.WriteString("\t\t\t\t_, err := io.WriteString(w, s)\n")
-			cb.WriteString("\t\t\t\treturn err\n")
-			cb.WriteString("\t\t\t}\n")
-			for _, child := range call.Children {
-				if err := g.writeNode(&cb, child); err != nil {
-					return err
-				}
-			}
-			cb.WriteString("\t\t\treturn nil\n\t\t})")
-			args = append(args, cb.String())
-		}
-	} else if len(call.Children) > 0 {
-		return parser.NodeError(call, "add gothic.Children to the component props", "stateful component %s does not accept children", call.Name)
-	}
-	callee := comp.GoName
-	if comp.External {
-		callee = comp.ImportAlias + "." + comp.GoName
-	}
-	fmt.Fprintf(b, "\t\tif err := %s(%s).Render(ctx, w); err != nil {\n\t\t\treturn err\n\t\t}\n", callee, strings.Join(args, ", "))
-	return nil
+	return b.String()
 }
 
 func writeAppRegistrar(b *strings.Builder, app *goapp.App) {
@@ -929,9 +142,6 @@ func writeAppRegistrar(b *strings.Builder, app *goapp.App) {
 	}
 }
 
-// writeComponentLoaders registers an RPC for each app-local component that
-// defines Load. The client calls it when a component is created after
-// hydration, so page components can fetch server state on client navigation.
 func writeComponentLoaders(b *strings.Builder, components []*Stateful) {
 	var loads []*Stateful
 	for _, comp := range components {
@@ -943,7 +153,7 @@ func writeComponentLoaders(b *strings.Builder, components []*Stateful) {
 	if len(loads) == 0 {
 		return
 	}
-	b.WriteString("// RegisterComponentLoaders registers server loaders for stateful components.\n")
+	b.WriteString("\n// RegisterComponentLoaders registers server loaders for stateful components.\n")
 	b.WriteString("func RegisterComponentLoaders(reg gothic.ProcedureRegistrar) {\n")
 	for _, comp := range loads {
 		b.WriteString("\treg.RegisterProcedure(gothic.Procedure{\n")
@@ -967,7 +177,7 @@ func writeComponentLoaders(b *strings.Builder, components []*Stateful) {
 		b.WriteString("\t\t},\n")
 		b.WriteString("\t})\n")
 	}
-	b.WriteString("}\n\n")
+	b.WriteString("}\n")
 }
 
 func procedureArgsSig(p goapp.Procedure) string {
@@ -975,144 +185,4 @@ func procedureArgsSig(p goapp.Procedure) string {
 		return ""
 	}
 	return "args " + p.Params[0].Type
-}
-
-func paramsOrEmpty(t *parser.Template) string {
-	if strings.TrimSpace(t.Params) == "" {
-		return "()"
-	}
-	return t.Params
-}
-
-func goExpr(e ast.Expr) string {
-	var b bytes.Buffer
-	_ = format.Node(&b, token.NewFileSet(), e)
-	return b.String()
-}
-
-func sanitizeIdent(s string) string {
-	var b strings.Builder
-	for i, r := range s {
-		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r == '_') || (i > 0 && r >= '0' && r <= '9') {
-			b.WriteRune(r)
-		} else {
-			b.WriteRune('_')
-		}
-	}
-	return b.String()
-}
-
-func statefulMap(components []*Stateful) map[string]*Stateful {
-	m := make(map[string]*Stateful, len(components))
-	for _, c := range components {
-		m[c.Name] = c
-	}
-	return m
-}
-
-// LibraryOptions controls a precompiled component library output.
-type LibraryOptions struct {
-	FileName   string
-	Package    string
-	ModuleFile string
-	ModuleURL  string
-	Preludes   [][]byte
-	Stateful   []*Stateful
-}
-
-// GenerateLibrary renders a Go package containing precompiled stateful components.
-func GenerateLibrary(opts LibraryOptions) ([]byte, error) {
-	var preludeImports []importSpec
-	var decls strings.Builder
-	pkg := opts.Package
-	for _, prelude := range opts.Preludes {
-		fset := token.NewFileSet()
-		file, err := goparser.ParseFile(fset, opts.FileName, prelude, goparser.ParseComments)
-		if err != nil {
-			return nil, fmt.Errorf("%s: parsing prelude: %w", opts.FileName, err)
-		}
-		if pkg == "" {
-			pkg = file.Name.Name
-		}
-		for _, imp := range file.Imports {
-			name := ""
-			if imp.Name != nil {
-				name = imp.Name.Name
-			}
-			preludeImports = append(preludeImports, importSpec{Name: name, Path: imp.Path.Value})
-		}
-		var start token.Pos
-		for _, decl := range file.Decls {
-			gen, ok := decl.(*ast.GenDecl)
-			if ok && gen.Tok == token.IMPORT {
-				start = gen.End()
-			}
-		}
-		if start == token.NoPos {
-			start = file.Name.End()
-		}
-		offset := fset.Position(start).Offset
-		if offset < 0 || offset > len(prelude) {
-			return nil, fmt.Errorf("%s: invalid prelude offset", opts.FileName)
-		}
-		part := prelude[offset:]
-		decls.Write(part)
-		if len(part) == 0 || part[len(part)-1] != '\n' {
-			decls.WriteString("\n")
-		}
-	}
-
-	var body strings.Builder
-	usesHTML := false
-	usesFmt := false
-	for _, comp := range opts.Stateful {
-		viewGen := &templateGen{
-			t:             comp.View,
-			funcName:      comp.ViewName,
-			appRoot:       false,
-			allowStateful: true,
-			stateful:      statefulMap(opts.Stateful),
-		}
-		code, err := viewGen.generateComponentView()
-		if err != nil {
-			return nil, wrapFile(opts.FileName, err)
-		}
-		if viewGen.usesFmt {
-			usesFmt = true
-		}
-		body.WriteString(code)
-		body.WriteString("\n")
-		writeStatefulWrapper(&body, comp)
-		usesHTML = true
-	}
-
-	embedName := sanitizeIdent(opts.Package) + "ComponentsJS"
-	if embedName == "ComponentsJS" {
-		embedName = "LibraryComponentsJS"
-	}
-	body.WriteString("//go:embed " + opts.ModuleFile + "\n")
-	body.WriteString("var " + embedName + " []byte\n\n")
-	body.WriteString("func init() {\n")
-	body.WriteString("\tgothic.RegisterModule(" + strconv.Quote(opts.ModuleURL) + ", " + embedName + ")\n")
-	body.WriteString("}\n\n")
-
-	imports, err := mergeImports(preludeImports, viewImports(usesHTML, usesFmt))
-	if err != nil {
-		return nil, wrapFile(opts.FileName, err)
-	}
-
-	var b strings.Builder
-	b.WriteString("// Code generated by gothic. DO NOT EDIT.\n\n")
-	b.WriteString("package " + pkg + "\n\n")
-	writeImportBlock(&b, imports)
-	b.WriteString(decls.String())
-	if decls.Len() > 0 && !strings.HasSuffix(decls.String(), "\n") {
-		b.WriteString("\n")
-	}
-	b.WriteString(body.String())
-	formatted, err := format.Source([]byte(b.String()))
-	if err != nil {
-		return nil, fmt.Errorf("%s: formatting generated Go: %w", opts.FileName, err)
-	}
-	return formatted, nil
 }

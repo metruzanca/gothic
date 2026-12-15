@@ -2041,7 +2041,7 @@ func (m ParentModel) Update(msg Msg) (ParentModel, Cmd) { return m, nil }
 		`createPanel("c0", {Title: "branch"}, children0)`,
 		`mountPanel(`,
 		`{Title: "branch"}, emit, children0`,
-		`createPanel("c1", {Title: item}, children1)`,
+		`createPanel("c0", {Title: item}, children1)`,
 		`mountPanel(node, {Title: item}, emit, children1)`,
 		`inst.updateProps({Title: item}, children1)`,
 	} {

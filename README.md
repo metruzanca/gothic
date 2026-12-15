@@ -3,56 +3,42 @@
 </p>
 
 Gothic is the UI part of a full-stack Go app. It gives you the pieces you would
-otherwise use Next.js for, server rendering, hydration, client state, typed
-server functions, documents, and assets, and lets you add them to the backend
-you already run.
+otherwise use Next.js for: server rendering, hydration, client state, typed
+server functions, documents, and assets, added to the backend you already run.
 
-Gothic uses a superset of Go, similar to [Templ](https://github.com/a-h/templ),
-to add syntax sugar for views, the way popular JavaScript frameworks like React
-and Svelte do. It compiles to Go for server rendering and to JavaScript for the
-browser. There is no WebAssembly.
+Views are ordinary Go functions that build HTML with `github.com/metruzanca/gothic/html`.
+One build renders on the server and compiles `Init`, `Update`, commands, and the
+view to JavaScript for the browser. There is no custom template syntax, no
+WebAssembly, and no npm on the happy path.
 
 Keep your server, router, sessions, auth, and database. Gothic is not a server,
 a router, or an auth system. Bring the backend you already run:
 
-- **Laravel Go** with [laravel-gothic](https://github.com/metruzanca/laravel-gothic):
-  keep Laravel's routes, sessions, CSRF, models, validation, mail, and head
-  metadata. See the [Laravel guide](https://gothic.run/guides/laravel).
-- **Cathedral** is the in-house minimalist host: a chi server, sessions, auth,
-  and runnable examples. See the [backend guide](https://gothic.run/guides/backends).
+- **Laravel Go** with [laravel-gothic](https://github.com/metruzanca/laravel-gothic).
+- **Cathedral**, the in-house minimalist chi host with sessions, auth, and
+  runnable examples.
 - **Your own backend**: mount gothic on any chi or `net/http` server with
-  `gothic.Handler`, `gothic.PageHandler`, and `gothic.Assets`. See the
-  [backend guide](https://gothic.run/guides/backends).
+  `gothic.Handler`, `gothic.PageHandler`, and `gothic.Assets`.
 
 ## Goals
 
 - **Full-stack UI in Go** Server rendering, hydration, client state, and
-  server calls from one view language.
-- **One language** Go on the server and in the browser, compiled from one view.
-- **Simplicity** Readable output and explicit data flow.
+  server calls from one language.
+- **Plain Go views** Standard Go tooling, type checking, and editor support.
 - **No virtual DOM** Compiled bindings patch text, attributes, branches, and
   keyed lists directly.
-- **For humans and AI agents** Plain Go, readable output, and errors with
-  source context and hints, so people and agents can both read, edit, and
-  contribute.
+- **For humans and AI agents** Explicit data flow, readable output, and errors
+  with source context and hints.
 
 ## A taste
 
-The syntax is under active development and subject to change. It is a little
-more verbose than a minimal template language on purpose: more structure and
-less magic is easier for both people and AI agents to read and change.
-
-```templ
-// app.gth
-package main
+```go
+package app
 
 import (
-	"context"
-
 	"github.com/metruzanca/gothic"
+	"github.com/metruzanca/gothic/html"
 )
-
-type Message struct{ Text string }
 
 type Model struct {
 	Draft    string
@@ -61,16 +47,6 @@ type Model struct {
 
 type DraftChanged struct{ Text string }
 type PostClicked struct{}
-type Posted struct{ Message Message }
-type PostFailed struct{ Message string }
-
-type PostArgs struct{ Text string }
-
-// Procedures declares the RPC calls available to the client.
-type Procedures interface {
-	gothic.RPCService
-	Post(ctx context.Context, args PostArgs) (Message, error)
-}
 
 func (m Model) Init() gothic.Cmd { return nil }
 
@@ -78,39 +54,35 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 	switch msg := msg.(type) {
 	case DraftChanged:
 		m.Draft = msg.Text
-	case PostClicked:
-		text := m.Draft
-		if text == "" {
-			return m, nil
-		}
-		m.Draft = ""
-		return m, func() gothic.Msg {
-			posted, err := Post(PostArgs{Text: text})
-			if err != nil {
-				return PostFailed{Message: err.Error()}
-			}
-			return Posted{Message: posted}
-		}
-	case Posted:
-		m.Messages = append(m.Messages, msg.Message)
-	case PostFailed:
-		m.Messages = append(m.Messages, Message{Text: msg.Message})
 	}
 	return m, nil
 }
 
-view App(model Model) {
-	<div class="app">
-		<input value={ model.Draft } oninput={ DraftChanged{Text: event.target.value} } />
-		<button onclick={ PostClicked{} }>Post</button>
-		<ul>
-			for _, message := range model.Messages {
-				<li>{ message.Text }</li>
-			}
-		</ul>
-	</div>
+func (m Model) View() gothic.Component {
+	return App(m)
+}
+
+func App(model Model) gothic.Component {
+	return html.Div(
+		html.Attrs{html.Class("app")},
+		html.Input(html.Attrs{
+			html.Value(model.Draft),
+			html.OnInput(func(e gothic.Event) gothic.Msg {
+				return DraftChanged{Text: e.TargetValue()}
+			}),
+			html.OnEnter(PostClicked{}),
+		}),
+		html.Button(html.Attrs{html.OnClick(PostClicked{})}, html.Static("Post")),
+		html.Ul(nil, html.For(model.Messages, func(message Message, i int) gothic.Component {
+			return html.Keyed(i, html.Li(nil, html.Text(message.Text)))
+		})),
+	)
 }
 ```
+
+`go build` checks views like any other Go code. `gothic generate .` emits only
+the client JavaScript module and a small Go glue file for embed registration,
+procedure registration, and client procedure stubs.
 
 Render it from any handler:
 
@@ -125,32 +97,32 @@ mux.HandleFunc("GET /{path...}", func(w http.ResponseWriter, r *http.Request) {
 })
 ```
 
-`App.Render` writes only the app markup, state script, and module script when
-the host owns the HTML shell. `App.RenderDocument` writes a full page with
-`Document` metadata. `gothic.Handler(app, procedures, doc)` composes the page,
-the assets, and the procedure endpoint on a stdlib mux.
+## Components
 
-Procedures are registered by the host. Generated code takes a
-`gothic.ProcedureRegistrar`:
+Pure components are regular Go functions taking props and returning a
+`gothic.Component`:
 
 ```go
-// Generated by gothic generate.
-RegisterProcedures(registrar, procedures{})
+func Badge(props BadgeProps, children ...gothic.Component) gothic.Component {
+	return html.Span(
+		html.Attrs{html.Class("badge")},
+		html.Text(props.Text),
+		html.Children(children...),
+	)
+}
 ```
 
-A registrar mounts each procedure wherever the host routes requests. The
-client calls `/_gothic/rpc/<name>` by default.
+Stateful components are islands: a model type with `Init`, `Update`, `Load`,
+and `View` methods, plus a constructor that calls `html.Island` or
+`html.IslandProps`. The UI kit under `ui/` shows pure and stateful components
+in plain Go.
 
 ## Development
 
-`gothic dev .` watches sources, regenerates, rebuilds, and soft-reloads the
-browser. The page keeps its model, form values, focus, scroll, and stateful
-component state. Generator and build errors appear in a browser overlay while
-the previous build keeps serving.
+`gothic dev .` watches Go files, regenerates, rebuilds, and soft-reloads the
+browser while keeping model, form, focus, scroll, and stateful component state.
 
 ## UI kit
-
-The optional UI kit is a separately versioned Go module:
 
 ```sh
 go get github.com/metruzanca/gothic/ui
@@ -159,43 +131,23 @@ go get github.com/metruzanca/gothic/ui
 See [ui/README.md](ui/README.md) and the Gothicbook demo in
 [cathedral/examples/gothicbook](https://github.com/metruzanca/cathedral/tree/main/examples/gothicbook).
 
-## Status
+## Hosts
 
-Early, working proof of concept. Server rendering, hydration, the update loop,
-typed procedures, pure and stateful components, conditionals, keyed lists,
-routing helpers, documents, an installable UI kit, and browser interop work
-end to end. Hosts and examples live in the repositories below.
-
-- [Cathedral](https://github.com/metruzanca/cathedral): the reference host,
+- [Cathedral](https://github.com/metruzanca/cathedral): reference host,
   sessions, auth, and examples.
-- [laravel-gothic](https://github.com/metruzanca/laravel-gothic): the Laravel Go
+- [laravel-gothic](https://github.com/metruzanca/laravel-gothic): Laravel Go
   integration.
-- [tree-sitter-gothic](https://github.com/metruzanca/tree-sitter-gothic) and
-  [zed-gothic](https://github.com/metruzanca/zed-gothic): editor support.
 
 ## Editor support
 
-Install the CLI and start the language server:
-
-```sh
-go install github.com/metruzanca/gothic/cmd/gothic@latest
-gothic lsp
-```
-
-The [Zed extension](https://github.com/metruzanca/zed-gothic) bundles syntax
-highlighting and the language server. See [Editor support](docs/EDITORS.md).
-
-## Credits
-
-The gothic logo mark and wordmark are by [Mackenzie Child](https://mackenziechild.me)
-([X](https://x.com/mackenziechild)). See [CREDITS.md](CREDITS.md).
+Use standard Go tooling: gopls, gofmt, and your Go editor. Gothic has no custom
+syntax, grammar, or language server.
 
 ## Learn more
 
-Start with the [quickstart guide](docs/guide/01-quickstart.md).
-
 Guide:
 
+- [Quickstart](docs/guide/01-quickstart.md)
 - [State and commands](docs/guide/02-state.md)
 - [Components](docs/guide/03-components.md)
 - [Routing and documents](docs/guide/04-routing.md)
@@ -205,10 +157,8 @@ Guide:
 
 Reference:
 
+- [Views reference](docs/SYNTAX.md)
 - [Modules](docs/MODULES.md)
-- [Syntax](docs/SYNTAX.md)
-- [Editor support](docs/EDITORS.md)
 - [Known limitations](docs/KNOWN_LIMITATIONS.md)
 - [Roadmap](docs/PLAN.md)
-- [Pitch](docs/PITCH.md)
 - [Releasing](docs/RELEASING.md)

@@ -9,17 +9,17 @@ import (
 
 func TestDiffSnapshots(t *testing.T) {
 	before := map[string]fileStamp{
-		"a.gth": {mod: 1, size: 10},
-		"b.go":  {mod: 2, size: 20},
-		"c.gth": {mod: 3, size: 30},
+		"a.go": {mod: 1, size: 10},
+		"b.go": {mod: 2, size: 20},
+		"c.go": {mod: 3, size: 30},
 	}
 	after := map[string]fileStamp{
-		"a.gth": {mod: 1, size: 10},
-		"b.go":  {mod: 9, size: 20},
-		"d.go":  {mod: 4, size: 40},
+		"a.go": {mod: 1, size: 10},
+		"b.go": {mod: 9, size: 20},
+		"d.go": {mod: 4, size: 40},
 	}
 	got := diffSnapshots(before, after)
-	want := map[string]bool{"b.go": true, "c.gth": true, "d.go": true}
+	want := map[string]bool{"b.go": true, "c.go": true, "d.go": true}
 	if len(got) != len(want) {
 		t.Fatalf("changed = %v, want %v", got, want)
 	}
@@ -47,7 +47,7 @@ func TestSkipRules(t *testing.T) {
 			t.Fatalf("skipFile(%q) = false", name)
 		}
 	}
-	if skipFile("app.gth") || skipFile("main.go") {
+	if skipFile("app.go") || skipFile("main.go") {
 		t.Fatal("source files must not be skipped")
 	}
 }
@@ -75,7 +75,7 @@ func TestScanSkipsGeneratedAndDatabases(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("app.gth")
+	write("app.go")
 	write("main.go")
 	write("app_gothic.js")
 	write("app_gothic.go")
@@ -87,7 +87,7 @@ func TestScanSkipsGeneratedAndDatabases(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"app.gth", "main.go"} {
+	for _, name := range []string{"app.go", "main.go"} {
 		if _, ok := snap[filepath.Join(dir, name)]; !ok {
 			t.Fatalf("snapshot missing %s", name)
 		}
@@ -102,12 +102,8 @@ func TestScanSkipsGeneratedAndDatabases(t *testing.T) {
 func TestNoteChangesNeedsGenerate(t *testing.T) {
 	d := &dev{}
 	d.noteChanges([]string{"main.go"})
-	if d.needGenerate {
-		t.Fatal("Go-only change should not require generation")
-	}
-	d.noteChanges([]string{"app.gth"})
 	if !d.needGenerate {
-		t.Fatal("gth change should require generation")
+		t.Fatal("Go view change should require generation")
 	}
 
 	d = &dev{}

@@ -35,6 +35,7 @@ type File struct {
 	Fset        *token.FileSet
 	GothicAlias string
 	HTMLAlias   string
+	Imports     map[string]string
 }
 
 // Result is the translated view package.
@@ -47,13 +48,14 @@ type Result struct {
 }
 
 type viewFunc struct {
-	name string
-	decl *ast.FuncDecl
-	file *File
+	name     string
+	decl     *ast.FuncDecl
+	file     *File
+	stateful bool
 }
 
-// LoadDir finds and translates every view function in the Go package in dir.
-func LoadDir(dir string) (*Result, error) {
+// LoadPackage translates every view in the Go package in dir. App is optional.
+func LoadPackage(dir string) (*Result, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, err
@@ -77,7 +79,7 @@ func LoadDir(dir string) (*Result, error) {
 		if err != nil {
 			return nil, err
 		}
-		file := &File{Path: path, Src: src, AST: f, Fset: fset}
+		file := &File{Path: path, Src: src, AST: f, Fset: fset, Imports: map[string]string{}}
 		for _, imp := range f.Imports {
 			p, err := strconv.Unquote(imp.Path.Value)
 			if err != nil {
@@ -89,6 +91,7 @@ func LoadDir(dir string) (*Result, error) {
 			} else {
 				alias = filepath.Base(p)
 			}
+			file.Imports[alias] = p
 			switch p {
 			case gothicImport:
 				file.GothicAlias = alias
@@ -104,10 +107,21 @@ func LoadDir(dir string) (*Result, error) {
 	for _, file := range files {
 		for _, decl := range file.AST.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
-			if !ok || fn.Recv != nil || fn.Body == nil || file.GothicAlias == "" {
+			if !ok || fn.Body == nil || file.GothicAlias == "" {
 				continue
 			}
 			if !returnsGothicComponent(fn, file.GothicAlias) {
+				continue
+			}
+			if fn.Recv != nil {
+				recv := receiverTypeName(fn.Recv)
+				if recv == "" || fn.Name.Name != "View" || recv == "Model" {
+					continue
+				}
+				views = append(views, viewFunc{name: strings.TrimSuffix(recv, "Model"), decl: fn, file: file, stateful: true})
+				continue
+			}
+			if isIslandConstructor(fn, file) || !looksLikeView(fn, file) {
 				continue
 			}
 			views = append(views, viewFunc{name: fn.Name.Name, decl: fn, file: file})
@@ -118,7 +132,7 @@ func LoadDir(dir string) (*Result, error) {
 	}
 	for _, vf := range views {
 		tr := &translator{file: vf.file}
-		t, err := tr.translateTemplate(vf.name, vf.decl)
+		t, err := tr.translateTemplate(vf.name, vf.decl, vf.stateful)
 		if err != nil {
 			return nil, err
 		}
@@ -136,10 +150,86 @@ func LoadDir(dir string) (*Result, error) {
 		}
 		res.Templates[t.Name] = t
 	}
+	return res, nil
+}
+
+// LoadDir translates a package and requires an App view.
+func LoadDir(dir string) (*Result, error) {
+	res, err := LoadPackage(dir)
+	if err != nil {
+		return nil, err
+	}
 	if res.App == nil {
 		return nil, fmt.Errorf("%s: no App view found", dir)
 	}
 	return res, nil
+}
+
+func receiverTypeName(recv *ast.FieldList) string {
+	if recv == nil || len(recv.List) == 0 {
+		return ""
+	}
+	switch t := recv.List[0].Type.(type) {
+	case *ast.Ident:
+		return t.Name
+	case *ast.StarExpr:
+		if id, ok := t.X.(*ast.Ident); ok {
+			return id.Name
+		}
+	}
+	return ""
+}
+
+func looksLikeView(fn *ast.FuncDecl, file *File) bool {
+	if fn.Body == nil || len(fn.Body.List) != 1 {
+		return false
+	}
+	ret, ok := fn.Body.List[0].(*ast.ReturnStmt)
+	if !ok || len(ret.Results) != 1 {
+		return false
+	}
+	call, ok := ret.Results[0].(*ast.CallExpr)
+	if !ok {
+		return false
+	}
+	_, ok = file.isHTMLSelector(call)
+	return ok
+}
+
+func isIslandConstructor(fn *ast.FuncDecl, file *File) bool {
+	if fn.Body == nil || len(fn.Body.List) != 1 {
+		return false
+	}
+	ret, ok := fn.Body.List[0].(*ast.ReturnStmt)
+	if !ok || len(ret.Results) != 1 {
+		return false
+	}
+	call, ok := ret.Results[0].(*ast.CallExpr)
+	if !ok {
+		return false
+	}
+	return file.isHTMLCall(call, "Island") || file.isHTMLCall(call, "IslandProps")
+}
+
+func (f *File) isHTMLCall(call *ast.CallExpr, name string) bool {
+	sel, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok || sel.Sel.Name != name {
+		return false
+	}
+	id, ok := sel.X.(*ast.Ident)
+	return ok && f.HTMLAlias != "" && id.Name == f.HTMLAlias
+}
+
+func (f *File) isHTMLSelector(call *ast.CallExpr) (string, bool) {
+	sel, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok {
+		return "", false
+	}
+	id, ok := sel.X.(*ast.Ident)
+	if !ok || f.HTMLAlias == "" || id.Name != f.HTMLAlias {
+		return "", false
+	}
+	return sel.Sel.Name, true
 }
 
 func returnsGothicComponent(fn *ast.FuncDecl, alias string) bool {
@@ -158,11 +248,28 @@ type translator struct {
 	file *File
 }
 
-func (t *translator) translateTemplate(name string, fn *ast.FuncDecl) (*parser.Template, error) {
+func (t *translator) translateTemplate(name string, fn *ast.FuncDecl, stateful bool) (*parser.Template, error) {
 	pos := t.pos(fn.Pos())
 	var params []parser.Param
+	if stateful {
+		recvName := ""
+		recvType := ""
+		if fn.Recv != nil && len(fn.Recv.List) > 0 {
+			recvType = receiverTypeName(fn.Recv)
+			if len(fn.Recv.List[0].Names) > 0 {
+				recvName = fn.Recv.List[0].Names[0].Name
+			}
+		}
+		if recvName == "" {
+			recvName = "model"
+		}
+		params = append(params, parser.Param{Name: recvName, Type: recvType})
+	}
 	if fn.Type.Params != nil {
 		for _, field := range fn.Type.Params.List {
+			if _, ok := field.Type.(*ast.Ellipsis); ok {
+				continue
+			}
 			typ := formatExpr(field.Type)
 			for _, n := range field.Names {
 				params = append(params, parser.Param{Name: n.Name, Type: typ})
@@ -172,21 +279,107 @@ func (t *translator) translateTemplate(name string, fn *ast.FuncDecl) (*parser.T
 	if len(params) == 0 {
 		return nil, parser.PosError(pos, "a view takes one model or props parameter", "view %s must take one parameter", name)
 	}
-	paramText := "(" + params[0].Name + " " + params[0].Type + ")"
-	if len(params) > 1 {
+	if !stateful && len(params) > 1 {
 		return nil, parser.PosError(pos, "a view takes one model or props parameter", "view %s must take one parameter", name)
 	}
+	if stateful && len(params) > 2 {
+		return nil, parser.PosError(pos, "a stateful view takes a model and an optional props parameter", "stateful view %s must take at most two parameters", name)
+	}
+	paramText := "("
+	for i, p := range params {
+		if i > 0 {
+			paramText += ", "
+		}
+		paramText += p.Name + " " + p.Type
+	}
+	paramText += ")"
 	node, err := t.translateBody(fn.Body, name)
 	if err != nil {
 		return nil, err
 	}
-	return &parser.Template{
+	tpl := &parser.Template{
 		NodePosition: pos,
 		Name:         name,
 		Params:       paramText,
 		ParamList:    params,
 		Children:     []parser.Node{node},
-	}, nil
+	}
+	t.rewriteNodeExprs(tpl.Children)
+	return tpl, nil
+}
+
+func (t *translator) rewriteNodeExprs(nodes []parser.Node) {
+	for _, raw := range nodes {
+		switch n := raw.(type) {
+		case *parser.Element:
+			n.Key = t.rewriteEventHelpers(n.Key)
+			for _, attr := range n.Attributes {
+				switch a := attr.(type) {
+				case *parser.EventAttr:
+					a.Expr = t.rewriteEventHelpers(a.Expr)
+				case *parser.ExprAttr:
+					a.Expr = t.rewriteEventHelpers(a.Expr)
+				case *parser.ClassToggleAttr:
+					a.Expr = t.rewriteEventHelpers(a.Expr)
+				}
+			}
+			t.rewriteNodeExprs(n.Children)
+		case *parser.Interpolation:
+			n.Expr = t.rewriteEventHelpers(n.Expr)
+		case *parser.If:
+			n.Cond = t.rewriteEventHelpers(n.Cond)
+			t.rewriteNodeExprs(n.Then)
+			t.rewriteNodeExprs(n.Else)
+		case *parser.For:
+			n.X = t.rewriteEventHelpers(n.X)
+			t.rewriteNodeExprs(n.Children)
+		case *parser.ComponentCall:
+			n.Key = t.rewriteEventHelpers(n.Key)
+			for i := range n.Props {
+				n.Props[i].Value = t.rewriteEventHelpers(n.Props[i].Value)
+			}
+			t.rewriteNodeExprs(n.Children)
+		}
+	}
+}
+
+func (t *translator) rewriteEventHelpers(expr ast.Expr) ast.Expr {
+	if expr == nil || t.file.HTMLAlias == "" {
+		return expr
+	}
+	out := astutil.Apply(expr, func(c *astutil.Cursor) bool {
+		call, ok := c.Node().(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		sel, ok := call.Fun.(*ast.SelectorExpr)
+		if !ok {
+			return true
+		}
+		id, ok := sel.X.(*ast.Ident)
+		if !ok || id.Name != t.file.HTMLAlias {
+			return true
+		}
+		switch sel.Sel.Name {
+		case "EventKey":
+			c.Replace(selector(ast.NewIdent("event"), "key"))
+			return false
+		case "EventTargetValue":
+			c.Replace(selector(selector(ast.NewIdent("event"), "target"), "value"))
+			return false
+		case "EventTargetChecked":
+			c.Replace(selector(selector(ast.NewIdent("event"), "target"), "checked"))
+			return false
+		case "EventTargetScrollTop":
+			c.Replace(selector(selector(ast.NewIdent("event"), "target"), "scrollTop"))
+			return false
+		}
+		return true
+	}, nil)
+	if e, ok := out.(ast.Expr); ok {
+		return e
+	}
+	return expr
 }
 
 func (t *translator) translateBody(body *ast.BlockStmt, name string) (parser.Node, error) {
@@ -217,6 +410,12 @@ func (t *translator) translateNode(expr ast.Expr) (parser.Node, error) {
 			return nil, parser.PosError(t.pos(call.Pos()), "html.Text takes one value", "html.Text expects one argument")
 		}
 		return &parser.Interpolation{NodePosition: t.pos(call.Pos()), Expr: call.Args[0]}, nil
+	}
+	if t.isHTMLCall(call, "Children") || t.isHTMLCall(call, "Slot") {
+		return &parser.ChildContent{NodePosition: t.pos(call.Pos())}, nil
+	}
+	if t.isHTMLCall(call, "Tag") {
+		return t.translateTag(call)
 	}
 	if t.isHTMLCall(call, "If") {
 		if len(call.Args) < 2 || len(call.Args) > 3 {
@@ -258,8 +457,13 @@ func (t *translator) translateNode(expr ast.Expr) (parser.Node, error) {
 		return child, nil
 	}
 	if sel, ok := call.Fun.(*ast.SelectorExpr); ok {
-		if id, ok := sel.X.(*ast.Ident); ok && t.file.HTMLAlias != "" && id.Name == t.file.HTMLAlias {
-			return t.translateElement(call, sel.Sel.Name)
+		if id, ok := sel.X.(*ast.Ident); ok {
+			if t.file.HTMLAlias != "" && id.Name == t.file.HTMLAlias {
+				return t.translateElement(call, sel.Sel.Name)
+			}
+			if _, imported := t.file.Imports[id.Name]; imported && id.Name != t.file.GothicAlias {
+				return t.translateComponentCall(call, id.Name+"."+sel.Sel.Name)
+			}
 		}
 	}
 	if id, ok := call.Fun.(*ast.Ident); ok {
@@ -324,25 +528,55 @@ func (t *translator) translateElement(call *ast.CallExpr, name string) (parser.N
 	return el, nil
 }
 
-func (t *translator) translateComponentCall(call *ast.CallExpr, name string) (parser.Node, error) {
-	if len(call.Args) != 1 {
-		return nil, parser.PosError(t.pos(call.Pos()), "pass one props struct literal", "component %s expects one props argument", name)
+func (t *translator) translateTag(call *ast.CallExpr) (parser.Node, error) {
+	if len(call.Args) < 2 {
+		return nil, parser.PosError(t.pos(call.Pos()), "html.Tag takes a tag name and attributes", "html.Tag expects a tag name and attributes")
 	}
-	lit, ok := call.Args[0].(*ast.CompositeLit)
+	tag, ok := stringLit(call.Args, 0)
 	if !ok {
-		return nil, parser.PosError(t.pos(call.Args[0].Pos()), "pass a props struct literal", "component %s expects a props struct literal", name)
+		return nil, parser.PosError(t.pos(call.Pos()), "use a string literal for html.Tag", "html.Tag expects a string literal tag name")
 	}
+	el := &parser.Element{NodePosition: t.pos(call.Pos()), Name: tag}
+	attrs, err := t.translateAttrs(call.Args[1])
+	if err != nil {
+		return nil, err
+	}
+	el.Attributes = attrs
+	for _, arg := range call.Args[2:] {
+		child, err := t.translateNode(arg)
+		if err != nil {
+			return nil, err
+		}
+		el.Children = append(el.Children, child)
+	}
+	return el, nil
+}
+
+func (t *translator) translateComponentCall(call *ast.CallExpr, name string) (parser.Node, error) {
 	cc := &parser.ComponentCall{NodePosition: t.pos(call.Pos()), Name: name}
-	for _, elt := range lit.Elts {
-		kv, ok := elt.(*ast.KeyValueExpr)
-		if !ok {
-			return nil, parser.PosError(t.pos(elt.Pos()), "name every props field", "component %s props must use named fields", name)
+	index := 0
+	if len(call.Args) > 0 {
+		if lit, ok := call.Args[0].(*ast.CompositeLit); ok {
+			for _, elt := range lit.Elts {
+				kv, ok := elt.(*ast.KeyValueExpr)
+				if !ok {
+					return nil, parser.PosError(t.pos(elt.Pos()), "name every props field", "component %s props must use named fields", name)
+				}
+				key, ok := kv.Key.(*ast.Ident)
+				if !ok {
+					return nil, parser.PosError(t.pos(kv.Key.Pos()), "use a field name", "invalid component prop")
+				}
+				cc.Props = append(cc.Props, parser.Prop{Name: key.Name, Value: kv.Value})
+			}
+			index = 1
 		}
-		key, ok := kv.Key.(*ast.Ident)
-		if !ok {
-			return nil, parser.PosError(t.pos(kv.Key.Pos()), "use a field name", "invalid component prop")
+	}
+	for _, arg := range call.Args[index:] {
+		child, err := t.translateNode(arg)
+		if err != nil {
+			return nil, err
 		}
-		cc.Props = append(cc.Props, parser.Prop{Name: key.Name, Value: kv.Value})
+		cc.Children = append(cc.Children, child)
 	}
 	return cc, nil
 }
@@ -424,30 +658,60 @@ func (t *translator) translateAttrCall(call *ast.CallExpr, name string) (parser.
 		return &parser.ExprAttr{Name: "checked", Expr: firstArg(call)}, nil
 	case "Focus":
 		return &parser.ExprAttr{Name: "focus", Expr: firstArg(call)}, nil
+	case "Scroll":
+		return &parser.ExprAttr{Name: "scroll", Expr: firstArg(call)}, nil
 	case "Route":
 		return &parser.RouteAttr{}, nil
+	case "Visit":
+		return &parser.VisitAttr{}, nil
 	case "OnClick":
-		return &parser.EventAttr{Name: "onclick", Expr: firstArg(call)}, nil
+		return &parser.EventAttr{Name: "onclick", Expr: t.eventMessage(call)}, nil
 	case "OnEnter":
-		return &parser.EventAttr{Name: "onenter", Expr: firstArg(call)}, nil
+		return &parser.EventAttr{Name: "onenter", Expr: t.eventMessage(call)}, nil
 	case "OnEscape":
-		return &parser.EventAttr{Name: "onescape", Expr: firstArg(call)}, nil
+		return &parser.EventAttr{Name: "onescape", Expr: t.eventMessage(call)}, nil
 	case "OnBlur":
-		return &parser.EventAttr{Name: "onblur", Expr: firstArg(call)}, nil
+		return &parser.EventAttr{Name: "onblur", Expr: t.eventMessage(call)}, nil
 	case "OnDblClick":
-		return &parser.EventAttr{Name: "ondblclick", Expr: firstArg(call)}, nil
+		return &parser.EventAttr{Name: "ondblclick", Expr: t.eventMessage(call)}, nil
+	case "OnFocus":
+		return &parser.EventAttr{Name: "onfocus", Expr: t.eventMessage(call)}, nil
+	case "OnKeyNav":
+		return &parser.EventAttr{Name: "onkeynav", Expr: t.eventMessage(call)}, nil
+	case "OnKeyNavFunc":
+		expr, err := t.eventClosure(call)
+		if err != nil {
+			return nil, err
+		}
+		return &parser.EventAttr{Name: "onkeynav", Expr: expr}, nil
+	case "OnScroll":
+		expr, err := t.eventClosure(call)
+		if err != nil {
+			return nil, err
+		}
+		return &parser.EventAttr{Name: "onscroll", Expr: expr}, nil
+	case "OnMouseEnter":
+		return &parser.EventAttr{Name: "onmouseenter", Expr: t.eventMessage(call)}, nil
+	case "OnMouseLeave":
+		return &parser.EventAttr{Name: "onmouseleave", Expr: t.eventMessage(call)}, nil
+	case "OnMouseDown":
+		return &parser.EventAttr{Name: "onmousedown", Expr: t.eventMessage(call)}, nil
 	case "OnInput":
 		expr, err := t.eventClosure(call)
 		if err != nil {
 			return nil, err
 		}
 		return &parser.EventAttr{Name: "oninput", Expr: expr}, nil
+	case "OnInputMsg":
+		return &parser.EventAttr{Name: "oninput", Expr: t.eventMessage(call)}, nil
 	case "OnChange":
 		expr, err := t.eventClosure(call)
 		if err != nil {
 			return nil, err
 		}
 		return &parser.EventAttr{Name: "onchange", Expr: expr}, nil
+	case "OnChangeMsg":
+		return &parser.EventAttr{Name: "onchange", Expr: t.eventMessage(call)}, nil
 	default:
 		return nil, parser.PosError(t.pos(call.Pos()), "use a supported html attribute helper", "unsupported html attribute helper %s", name)
 	}
@@ -478,7 +742,37 @@ func (t *translator) eventClosure(call *ast.CallExpr) (ast.Expr, error) {
 	if param != "" {
 		expr = rewriteEvent(expr, param)
 	}
-	return expr, nil
+	return t.rewriteEmit(expr), nil
+}
+
+func (t *translator) eventMessage(call *ast.CallExpr) ast.Expr {
+	return t.rewriteEmit(firstArg(call))
+}
+
+func (t *translator) rewriteEmit(expr ast.Expr) ast.Expr {
+	if expr == nil || t.file.HTMLAlias == "" {
+		return expr
+	}
+	out := astutil.Apply(expr, func(c *astutil.Cursor) bool {
+		call, ok := c.Node().(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		sel, ok := call.Fun.(*ast.SelectorExpr)
+		if !ok || sel.Sel.Name != "Emit" {
+			return true
+		}
+		id, ok := sel.X.(*ast.Ident)
+		if !ok || id.Name != t.file.HTMLAlias {
+			return true
+		}
+		call.Fun = ast.NewIdent("emit")
+		return false
+	}, nil)
+	if e, ok := out.(ast.Expr); ok {
+		return e
+	}
+	return expr
 }
 
 func rewriteEvent(expr ast.Expr, param string) ast.Expr {
@@ -504,6 +798,9 @@ func rewriteEvent(expr ast.Expr, param string) ast.Expr {
 			return false
 		case "Key":
 			c.Replace(selector(ast.NewIdent("event"), "key"))
+			return false
+		case "TargetScrollTop":
+			c.Replace(selector(selector(ast.NewIdent("event"), "target"), "scrollTop"))
 			return false
 		case "PreventDefault":
 			c.Replace(&ast.CallExpr{Fun: selector(ast.NewIdent("event"), "preventDefault")})

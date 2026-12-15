@@ -631,11 +631,7 @@ view App(model Model) {
 	</div>
 }
 `
-	appFile, err := parser.ParseApp("props.gth", []byte(src))
-	if err != nil {
-		t.Fatal(err)
-	}
-	f := appFile.View
+	f := parseViews(t, "props.gth", src)
 	propsTypes := parser.PropsTypes{
 		"CardProps": {
 			Name: "CardProps",
@@ -678,11 +674,7 @@ view App(model Model) {
 	<div><Card /></div>
 }
 `
-	appFile, err := parser.ParseApp("props.gth", []byte(src))
-	if err != nil {
-		t.Fatal(err)
-	}
-	f := appFile.View
+	f := parseViews(t, "props.gth", src)
 	propsTypes := parser.PropsTypes{"CardProps": {Name: "CardProps", Fields: []parser.Param{{Name: "Title", Type: "string"}}}}
 	if _, err := parser.ExpandAppWithProps(f, componentsOf(f), propsTypes); err == nil || !strings.Contains(err.Error(), `missing prop "Title"`) {
 		t.Fatalf("error = %v", err)
@@ -691,9 +683,17 @@ view App(model Model) {
 
 func parseViews(t *testing.T, name, src string) *parser.File {
 	t.Helper()
-	appFile, err := parser.ParseApp(name, []byte(src))
+	idx := strings.Index(src, "\nview ")
+	if idx >= 0 {
+		pkg := "package p"
+		if line, _, ok := strings.Cut(src, "\n"); ok && strings.HasPrefix(line, "package ") {
+			pkg = line
+		}
+		src = pkg + "\n" + src[idx+1:]
+	}
+	f, err := parser.ParseViews(name, []byte(src))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return appFile.View
+	return f
 }

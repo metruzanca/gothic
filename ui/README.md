@@ -36,44 +36,52 @@ Every part carries `data-part="<primitive>-<part>"` and state is exposed through
 
 The App owns state for the controlled primitives. For example:
 
-```templ
-<ui.Tabs>
-	<ui.TabsList label={ dom.Ptr("Settings") } onkeynav={ TabKey{Key: event.key} }>
-		for i, tab := range model.Tabs {
-			<ui.TabsTrigger
-				id={ dom.ID("settings-tab", i) }
-				controls={ dom.Ptr(dom.ID("settings-panel", i)) }
-				active={ model.ActiveTab == tab.ID }
-				onclick={ TabClicked{ID: tab.ID} }
-			>{ tab.Label }</ui.TabsTrigger>
-		}
-	</ui.TabsList>
-	for i, tab := range model.Tabs {
-		<ui.TabsPanel
-			id={ dom.ID("settings-panel", i) }
-			labelledby={ dom.Ptr(dom.ID("settings-tab", i)) }
-			active={ model.ActiveTab == tab.ID }
-		>{ tab.Panel }</ui.TabsPanel>
-	}
-</ui.Tabs>
+```go
+ui.Tabs(
+	ui.TabsProps{},
+	ui.TabsList(
+		ui.TabsListProps{Label: dom.Ptr("Settings"), Onkeynav: TabKey{Key: html.EventKey()}},
+		html.For(model.Tabs, func(tab Tab, i int) gothic.Component {
+			return ui.TabsTrigger(
+				ui.TabsTriggerProps{
+					ID:       dom.ID("settings-tab", i),
+					Controls: dom.Ptr(dom.ID("settings-panel", i)),
+					Active:   model.ActiveTab == tab.ID,
+					Onclick:  TabClicked{ID: tab.ID},
+				},
+				html.Text(tab.Label),
+			)
+		}),
+	),
+	html.For(model.Tabs, func(tab Tab, i int) gothic.Component {
+		return ui.TabsPanel(
+			ui.TabsPanelProps{
+				ID:         dom.ID("settings-panel", i),
+				LabelledBy: dom.Ptr(dom.ID("settings-tab", i)),
+				Active:     model.ActiveTab == tab.ID,
+			},
+			html.Text(tab.Panel),
+		)
+	}),
+)
 ```
 
 ## Combobox
 
-```templ
-<ui.Combobox
-	id="fruit"
-	items={ model.Fruits }
-	fieldlabel={ dom.Ptr("Fruit") }
-	value={ dom.Ptr(model.FruitValue) }
-	label={ dom.Ptr(model.FruitLabel) }
-	placeholder={ dom.Ptr("Pick a fruit") }
-	name={ dom.Ptr("fruit") }
-	clearable={ dom.BoolPtr(true) }
-/>
+```go
+ui.Combobox(ui.ComboboxProps{
+	ID:          "fruit",
+	Items:       model.Fruits,
+	FieldLabel:  dom.Ptr("Fruit"),
+	Value:       dom.Ptr(model.FruitValue),
+	Label:       dom.Ptr(model.FruitLabel),
+	Placeholder: dom.Ptr("Pick a fruit"),
+	Name:        dom.Ptr("fruit"),
+	Clearable:   dom.BoolPtr(true),
+})
 ```
 
-The component emits `ui.ComboboxValueChanged` to the App:
+The stateful component emits `ui.ComboboxValueChanged` to the App:
 
 ```go
 case ui.ComboboxValueChanged:
@@ -83,22 +91,22 @@ case ui.ComboboxValueChanged:
 
 ### Multiple mode
 
-Set `multiple` and pass `values`:
+Set `Multiple` and pass `Values`:
 
-```templ
-<ui.Combobox
-	id="fruits"
-	items={ model.Fruits }
-	fieldlabel={ dom.Ptr("Favourite fruits") }
-	values={ model.FruitValues }
-	multiple={ dom.BoolPtr(true) }
-	name={ dom.Ptr("fruits") }
-	clearable={ dom.BoolPtr(true) }
-/>
+```go
+ui.Combobox(ui.ComboboxProps{
+	ID:          "fruits",
+	Items:       model.Fruits,
+	FieldLabel:  dom.Ptr("Favourite fruits"),
+	Values:      model.FruitValues,
+	Multiple:    dom.BoolPtr(true),
+	Name:        dom.Ptr("fruits"),
+	Clearable:   dom.BoolPtr(true),
+})
 ```
 
-Multiple mode renders selected chips and submits one hidden input per
-selected value. It emits `ui.ComboboxValuesChanged` with `Values` and `Labels`.
+Multiple mode renders selected chips and submits one hidden input per selected
+value. It emits `ui.ComboboxValuesChanged` with `Values` and `Labels`.
 
 Both modes expose `data-hovered="true"` on the option under the pointer and
 `data-highlighted="true"` on the keyboard-active option.

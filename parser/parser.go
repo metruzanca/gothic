@@ -17,12 +17,6 @@ func ParseViews(name string, src []byte) (*File, error) {
 	return parse(name, src, nil, 0)
 }
 
-// parseWithOffset parses src while reporting positions against display and
-// adding lineOffset to the synthetic line numbers.
-func parseWithOffset(name string, src, display []byte, lineOffset int) (*File, error) {
-	return parse(name, src, display, lineOffset)
-}
-
 func parse(name string, src, display []byte, lineOffset int) (*File, error) {
 	p := &parser{name: name, src: src, display: display, lineOffset: lineOffset}
 	return p.parseFile()

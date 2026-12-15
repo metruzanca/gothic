@@ -541,6 +541,7 @@ func (g *gen) forCall(rootExpr string, f *parser.For, idx int) (string, error) {
 	savedTextN := g.textN
 	savedIfN := g.ifN
 	savedEachN := g.eachN
+	savedComponentN := g.componentN
 	g.varN = 0
 	g.eventN = 0
 	g.attrN = 0
@@ -550,6 +551,7 @@ func (g *gen) forCall(rootExpr string, f *parser.For, idx int) (string, error) {
 	g.textN = 0
 	g.ifN = 0
 	g.eachN = 0
+	g.componentN = 0
 	defer func() {
 		g.varN = savedVarN
 		g.eventN = savedEventN
@@ -560,6 +562,7 @@ func (g *gen) forCall(rootExpr string, f *parser.For, idx int) (string, error) {
 		g.textN = savedTextN
 		g.ifN = savedIfN
 		g.eachN = savedEachN
+		g.componentN = savedComponentN
 	}()
 	var rootVar string
 	var keyExpr ast.Expr
@@ -612,6 +615,38 @@ func (g *gen) forComponentCall(rootExpr string, f *parser.For, call *parser.Comp
 		return "", parser.NodeError(call, "add a //gothic:components directive for the component package", "unknown stateful component %s", call.Name)
 	}
 	renderName := fmt.Sprintf("renderList%d", idx)
+	savedEventN := g.eventN
+	savedAttrN := g.attrN
+	savedClassN := g.classN
+	savedFocusN := g.focusN
+	savedScrollN := g.scrollN
+	savedTextN := g.textN
+	savedIfN := g.ifN
+	savedEachN := g.eachN
+	savedComponentN := g.componentN
+	savedVarN := g.varN
+	g.eventN = 0
+	g.attrN = 0
+	g.classN = 0
+	g.focusN = 0
+	g.scrollN = 0
+	g.textN = 0
+	g.ifN = 0
+	g.eachN = 0
+	g.componentN = 0
+	g.varN = 0
+	defer func() {
+		g.eventN = savedEventN
+		g.attrN = savedAttrN
+		g.classN = savedClassN
+		g.focusN = savedFocusN
+		g.scrollN = savedScrollN
+		g.textN = savedTextN
+		g.ifN = savedIfN
+		g.eachN = savedEachN
+		g.componentN = savedComponentN
+		g.varN = savedVarN
+	}()
 	compID := fmt.Sprintf("c%d", g.componentN)
 	g.componentN++
 	indexName := f.Key

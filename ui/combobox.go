@@ -5,6 +5,7 @@ import (
 
 	"github.com/metruzanca/gothic"
 	"github.com/metruzanca/gothic/dom"
+	"github.com/metruzanca/gothic/html"
 )
 
 type ComboboxItem struct {
@@ -286,85 +287,135 @@ func (m ComboboxModel) Update(msg gothic.Msg, props ComboboxProps) (ComboboxMode
 	return m, nil
 }
 
-view Combobox(model ComboboxModel, props ComboboxProps) {
-	<div
-		data-part="combobox"
-		data-open={ dom.If(model.Open, "true", "") }
-		data-invalid={ dom.If(props.Invalid != nil && *props.Invalid, "true", "") }
-		data-multiple={ dom.If(model.Multi, "true", "") }
-	>
-		if props.FieldLabel != nil {
-			<label data-part="combobox-label" for={ props.ID }>{ *props.FieldLabel }</label>
-		}
-		if model.Multi && len(model.Selected) > 0 {
-			<div data-part="combobox-chips">
-				for _, item := range model.Selected {
-					<span data-part="combobox-chip" key={ item.Value }>
-						<span data-part="combobox-chip-label">{ item.Label }</span>
-						<button
-							data-part="combobox-chip-remove"
-							type="button"
-							aria-label={ "Remove " + item.Label }
-							onclick={ ComboboxRemove{Value: item.Value} }
-						>×</button>
-					</span>
-				}
-			</div>
-		}
-		<div data-part="combobox-control">
-			<input
-				data-part="combobox-input"
-				id={ props.ID }
-				role="combobox"
-				aria-expanded={ dom.If(model.Open, "true", "false") }
-				aria-controls={ props.ID + "-listbox" }
-				aria-autocomplete="list"
-				aria-activedescendant={ dom.If(model.Open && len(model.Visible) > 0, dom.ID(props.ID + "-option", model.Active), "") }
-				aria-label={ dom.Str(props.AriaLabel) }
-				aria-invalid={ dom.True(props.Invalid) }
-				autocomplete="off"
-				placeholder={ dom.Str(props.Placeholder) }
-				value={ model.Query }
-				disabled={ props.Disabled != nil && *props.Disabled }
-				required={ props.Required != nil && *props.Required }
-				oninput={ ComboboxInput{Text: event.target.value} }
-				onfocus={ ComboboxOpened{} }
-				onblur={ ComboboxClosed{} }
-				onkeynav={ ComboboxKey{Key: event.key} }
-			/>
-			if props.Clearable != nil && *props.Clearable && ((model.Multi && len(model.Selected) > 0) || (!model.Multi && model.Value != "")) {
-				<button data-part="combobox-clear" type="button" aria-label={ dom.StrOr(props.ClearLabel, "Clear") } onclick={ ComboboxCleared{} }>×</button>
-			}
-		</div>
-		if model.Open {
-			<ul data-part="combobox-listbox" id={ props.ID + "-listbox" } role="listbox" aria-multiselectable={ dom.If(model.Multi, "true", "false") }>
-				if len(model.Visible) == 0 {
-					<li data-part="combobox-empty">{ dom.StrOr(props.EmptyText, "No results") }</li>
-				}
-				for i, item := range model.Visible {
-					<li
-						data-part="combobox-option"
-						id={ dom.ID(props.ID + "-option", i) }
-						role="option"
-						aria-selected={ dom.If(model.SelectedSet[item.Value], "true", "false") }
-						data-highlighted={ dom.If(i == model.Active, "true", "") }
-						data-hovered={ dom.If(i == model.Hovered, "true", "") }
-						scroll={ i == model.Active }
-						onmouseenter={ ComboboxHovered{Index: i} }
-						onmouseleave={ ComboboxUnhovered{Index: i} }
-						onmousedown={ ComboboxSelected{Index: i} }
-					>{ item.Label }</li>
-				}
-			</ul>
-		}
-		if props.Name != nil {
-			if model.Multi {
-				for _, item := range model.Selected {
-					<input type="hidden" name={ *props.Name } value={ item.Value } />
-				}
-			} else {
-				<input type="hidden" name={ *props.Name } value={ model.Value } />
-			}
-		}
-	</div>
+func (m ComboboxModel) View(props ComboboxProps) gothic.Component {
+	return html.Div(
+		html.Attrs{
+			html.Attr("data-part", "combobox"),
+			html.Bind("data-open", dom.If(m.Open, "true", "")),
+			html.Bind("data-invalid", dom.If(props.Invalid != nil && *props.Invalid, "true", "")),
+			html.Bind("data-multiple", dom.If(m.Multi, "true", "")),
+		},
+		html.If(props.FieldLabel != nil,
+			html.Label(
+				html.Attrs{
+					html.Attr("data-part", "combobox-label"),
+					html.Bind("for", props.ID),
+				},
+				html.Text(dom.Str(props.FieldLabel)),
+			),
+		),
+		html.If(m.Multi && len(m.Selected) > 0,
+			html.Div(
+				html.Attrs{html.Attr("data-part", "combobox-chips")},
+				html.For(m.Selected, func(item ComboboxItem, i int) gothic.Component {
+					return html.Keyed(item.Value,
+						html.Span(
+							html.Attrs{html.Attr("data-part", "combobox-chip")},
+							html.Span(html.Attrs{html.Attr("data-part", "combobox-chip-label")}, html.Text(item.Label)),
+							html.Button(
+								html.Attrs{
+									html.Attr("data-part", "combobox-chip-remove"),
+									html.Attr("type", "button"),
+									html.Bind("aria-label", "Remove "+item.Label),
+									html.OnClick(ComboboxRemove{Value: item.Value}),
+								},
+								html.Static("×"),
+							),
+						),
+					)
+				}),
+			),
+		),
+		html.Div(
+			html.Attrs{html.Attr("data-part", "combobox-control")},
+			html.Input(html.Attrs{
+				html.Attr("data-part", "combobox-input"),
+				html.Bind("id", props.ID),
+				html.Attr("role", "combobox"),
+				html.Bind("aria-expanded", dom.If(m.Open, "true", "false")),
+				html.Bind("aria-controls", props.ID+"-listbox"),
+				html.Attr("aria-autocomplete", "list"),
+				html.Bind("aria-activedescendant", dom.If(m.Open && len(m.Visible) > 0, dom.ID(props.ID+"-option", m.Active), "")),
+				html.Bind("aria-label", dom.Str(props.AriaLabel)),
+				html.Bind("aria-invalid", dom.True(props.Invalid)),
+				html.Attr("autocomplete", "off"),
+				html.Bind("placeholder", dom.Str(props.Placeholder)),
+				html.Value(m.Query),
+				html.Bind("disabled", props.Disabled != nil && *props.Disabled),
+				html.Bind("required", props.Required != nil && *props.Required),
+				html.OnInput(func(e gothic.Event) gothic.Msg {
+					return ComboboxInput{Text: e.TargetValue()}
+				}),
+				html.OnFocus(ComboboxOpened{}),
+				html.OnBlur(ComboboxClosed{}),
+				html.OnKeyNavFunc(func(e gothic.Event) gothic.Msg {
+					return ComboboxKey{Key: e.Key()}
+				}),
+			}),
+			html.If(props.Clearable != nil && *props.Clearable && ((m.Multi && len(m.Selected) > 0) || (!m.Multi && m.Value != "")),
+				html.Button(
+					html.Attrs{
+						html.Attr("data-part", "combobox-clear"),
+						html.Attr("type", "button"),
+						html.Bind("aria-label", dom.StrOr(props.ClearLabel, "Clear")),
+						html.OnClick(ComboboxCleared{}),
+					},
+					html.Static("×"),
+				),
+			),
+		),
+		html.If(m.Open,
+			html.Ul(
+				html.Attrs{
+					html.Attr("data-part", "combobox-listbox"),
+					html.Bind("id", props.ID+"-listbox"),
+					html.Attr("role", "listbox"),
+					html.Bind("aria-multiselectable", dom.If(m.Multi, "true", "false")),
+				},
+				html.If(len(m.Visible) == 0,
+					html.Li(html.Attrs{html.Attr("data-part", "combobox-empty")}, html.Text(dom.StrOr(props.EmptyText, "No results"))),
+				),
+				html.For(m.Visible, func(item ComboboxItem, i int) gothic.Component {
+					return html.Li(
+						html.Attrs{
+							html.Attr("data-part", "combobox-option"),
+							html.Bind("id", dom.ID(props.ID+"-option", i)),
+							html.Attr("role", "option"),
+							html.Bind("aria-selected", dom.If(m.SelectedSet[item.Value], "true", "false")),
+							html.Bind("data-highlighted", dom.If(i == m.Active, "true", "")),
+							html.Bind("data-hovered", dom.If(i == m.Hovered, "true", "")),
+							html.Scroll(i == m.Active),
+							html.OnMouseEnter(ComboboxHovered{Index: i}),
+							html.OnMouseLeave(ComboboxUnhovered{Index: i}),
+							html.OnMouseDown(ComboboxSelected{Index: i}),
+						},
+						html.Text(item.Label),
+					)
+				}),
+			),
+		),
+		html.If(props.Name != nil,
+			html.If(m.Multi,
+				html.Div(
+					html.Attrs{},
+					html.For(m.Selected, func(item ComboboxItem, i int) gothic.Component {
+						return html.Input(html.Attrs{
+							html.Attr("type", "hidden"),
+							html.Bind("name", dom.Str(props.Name)),
+							html.Value(item.Value),
+						})
+					}),
+				),
+				html.Input(html.Attrs{
+					html.Attr("type", "hidden"),
+					html.Bind("name", dom.Str(props.Name)),
+					html.Value(m.Value),
+				}),
+			),
+		),
+	)
+}
+
+func Combobox(props ComboboxProps) gothic.Component {
+	return html.IslandProps(ComboboxModel{}, props)
 }

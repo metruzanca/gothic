@@ -53,12 +53,12 @@ _Avoid_: API, endpoint, procedure
 ## Views and components
 
 **View**:
-A function from a model or props to markup, written in a `.gth` file and
+A Go function from a model or props to markup, written with the `html` builder and
 compiled for both server and client.
 _Avoid_: Template, render function, markup
 
 **Component**:
-A named view called from another view by a capitalized tag.
+A named Go view function called from another view.
 _Avoid_: Widget, element, control
 
 **Pure component**:
@@ -217,7 +217,7 @@ of creating new ones.
 _Avoid_: Reuse, takeover
 
 **Generated module**:
-The JavaScript file emitted next to a `.gth` source and served by the
+The JavaScript file emitted next to the Go view package and served by the
 application.
 _Avoid_: Bundle, client script, module (alone)
 

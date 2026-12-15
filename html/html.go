@@ -25,6 +25,7 @@ const (
 	attrFocus
 	attrScroll
 	attrRoute
+	attrVisit
 )
 
 type attribute struct {
@@ -67,8 +68,16 @@ func Focus(value any) Attribute {
 	return &attribute{kind: attrFocus, name: "focus", value: value}
 }
 
+// Scroll scrolls the element into view when value becomes true.
+func Scroll(value any) Attribute {
+	return &attribute{kind: attrScroll, name: "scroll", value: value}
+}
+
 // Route makes an anchor use client-side navigation.
 func Route() Attribute { return &attribute{kind: attrRoute} }
+
+// Visit makes an anchor fetch the next page and swap the app without a full load.
+func Visit() Attribute { return &attribute{kind: attrVisit} }
 
 // OnClick dispatches msg on click.
 func OnClick(msg gothic.Msg) Attribute { return eventAttr("onclick", msg) }
@@ -85,11 +94,38 @@ func OnBlur(msg gothic.Msg) Attribute { return eventAttr("onblur", msg) }
 // OnDblClick dispatches msg on double click.
 func OnDblClick(msg gothic.Msg) Attribute { return eventAttr("ondblclick", msg) }
 
+// OnFocus dispatches msg on focus.
+func OnFocus(msg gothic.Msg) Attribute { return eventAttr("onfocus", msg) }
+
+// OnKeyNav dispatches msg for navigation keys.
+func OnKeyNav(msg gothic.Msg) Attribute { return eventAttr("onkeynav", msg) }
+
+// OnKeyNavFunc dispatches the message returned by fn for navigation keys.
+func OnKeyNavFunc(fn func(gothic.Event) gothic.Msg) Attribute { return eventAttr("onkeynav", fn) }
+
+// OnScroll dispatches the message returned by fn on scroll.
+func OnScroll(fn func(gothic.Event) gothic.Msg) Attribute { return eventAttr("onscroll", fn) }
+
+// OnMouseEnter dispatches msg when the pointer enters the element.
+func OnMouseEnter(msg gothic.Msg) Attribute { return eventAttr("onmouseenter", msg) }
+
+// OnMouseLeave dispatches msg when the pointer leaves the element.
+func OnMouseLeave(msg gothic.Msg) Attribute { return eventAttr("onmouseleave", msg) }
+
+// OnMouseDown dispatches msg when the pointer is pressed on the element.
+func OnMouseDown(msg gothic.Msg) Attribute { return eventAttr("onmousedown", msg) }
+
 // OnChange dispatches the message returned by fn on change.
 func OnChange(fn func(gothic.Event) gothic.Msg) Attribute { return eventAttr("onchange", fn) }
 
+// OnChangeMsg dispatches msg on change.
+func OnChangeMsg(msg gothic.Msg) Attribute { return eventAttr("onchange", msg) }
+
 // OnInput dispatches the message returned by fn on input.
 func OnInput(fn func(gothic.Event) gothic.Msg) Attribute { return eventAttr("oninput", fn) }
+
+// OnInputMsg dispatches msg on input.
+func OnInputMsg(msg gothic.Msg) Attribute { return eventAttr("oninput", msg) }
 
 func eventAttr(name string, value any) Attribute {
 	return &attribute{kind: attrEvent, name: name, value: value}
@@ -172,15 +208,135 @@ func Input(attrs Attrs) gothic.Component {
 	return element("input", attrs)
 }
 
+// Main renders a main element.
+func Main(attrs Attrs, children ...gothic.Component) gothic.Component {
+	return element("main", attrs, children...)
+}
+
+// Article renders an article element.
+func Article(attrs Attrs, children ...gothic.Component) gothic.Component {
+	return element("article", attrs, children...)
+}
+
+// Nav renders a nav element.
+func Nav(attrs Attrs, children ...gothic.Component) gothic.Component {
+	return element("nav", attrs, children...)
+}
+
+// Aside renders an aside element.
+func Aside(attrs Attrs, children ...gothic.Component) gothic.Component {
+	return element("aside", attrs, children...)
+}
+
+// H2 renders an h2 element.
+func H2(attrs Attrs, children ...gothic.Component) gothic.Component {
+	return element("h2", attrs, children...)
+}
+
+// H3 renders an h3 element.
+func H3(attrs Attrs, children ...gothic.Component) gothic.Component {
+	return element("h3", attrs, children...)
+}
+
+// H4 renders an h4 element.
+func H4(attrs Attrs, children ...gothic.Component) gothic.Component {
+	return element("h4", attrs, children...)
+}
+
+// Img renders an img element.
+func Img(attrs Attrs) gothic.Component {
+	return element("img", attrs)
+}
+
+// Ol renders an ol element.
+func Ol(attrs Attrs, children ...gothic.Component) gothic.Component {
+	return element("ol", attrs, children...)
+}
+
+// Pre renders a pre element.
+func Pre(attrs Attrs, children ...gothic.Component) gothic.Component {
+	return element("pre", attrs, children...)
+}
+
+// Code renders a code element.
+func Code(attrs Attrs, children ...gothic.Component) gothic.Component {
+	return element("code", attrs, children...)
+}
+
+// Em renders an em element.
+func Em(attrs Attrs, children ...gothic.Component) gothic.Component {
+	return element("em", attrs, children...)
+}
+
+// Blockquote renders a blockquote element.
+func Blockquote(attrs Attrs, children ...gothic.Component) gothic.Component {
+	return element("blockquote", attrs, children...)
+}
+
+// Hr renders an hr element.
+func Hr(attrs Attrs) gothic.Component {
+	return element("hr", attrs)
+}
+
+// Table renders a table element.
+func Table(attrs Attrs, children ...gothic.Component) gothic.Component {
+	return element("table", attrs, children...)
+}
+
+// Thead renders a thead element.
+func Thead(attrs Attrs, children ...gothic.Component) gothic.Component {
+	return element("thead", attrs, children...)
+}
+
+// Tbody renders a tbody element.
+func Tbody(attrs Attrs, children ...gothic.Component) gothic.Component {
+	return element("tbody", attrs, children...)
+}
+
+// Tr renders a tr element.
+func Tr(attrs Attrs, children ...gothic.Component) gothic.Component {
+	return element("tr", attrs, children...)
+}
+
+// Th renders a th element.
+func Th(attrs Attrs, children ...gothic.Component) gothic.Component {
+	return element("th", attrs, children...)
+}
+
+// Td renders a td element.
+func Td(attrs Attrs, children ...gothic.Component) gothic.Component {
+	return element("td", attrs, children...)
+}
+
 // Static renders constant text with no client binding.
 func Static(text string) gothic.Component {
 	return &staticTextNode{value: text}
+}
+
+// Children renders child components inline in a pure component.
+func Children(children ...gothic.Component) gothic.Component {
+	return &childrenNode{children: children}
+}
+
+// Slot renders the children region of a stateful component.
+func Slot(children ...gothic.Component) gothic.Component {
+	return &childrenNode{children: children, slot: true}
 }
 
 // Text renders dynamic text. The value is escaped on the server and tracked
 // through a text marker for client updates.
 func Text(value any) gothic.Component {
 	return &textNode{value: value}
+}
+
+// Island wraps a stateful component model without props.
+func Island[M any](model M, children ...gothic.Component) gothic.Component {
+	return &islandNode{model: model, children: children}
+}
+
+// IslandProps wraps a stateful component model with props.
+func IslandProps[M any, P any](model M, props P, children ...gothic.Component) gothic.Component {
+	return &islandNode{model: model, props: props, hasProps: true, children: children}
 }
 
 // If renders then when cond is true, otherwise else.
@@ -208,7 +364,25 @@ func Keyed(key any, child gothic.Component) gothic.Component {
 	return &keyedNode{key: key, child: child}
 }
 
+// Emit sends msg to the parent app from a stateful component event.
+func Emit(msg gothic.Msg) gothic.Msg {
+	return msg
+}
+
 // Tag renders a custom element by tag name.
 func Tag(tag string, attrs Attrs, children ...gothic.Component) gothic.Component {
 	return element(tag, attrs, children...)
 }
+
+// EventKey returns the keyboard key for an event expression passed through a
+// component prop. It is compiled to event.key in the browser.
+func EventKey() string { return "" }
+
+// EventTargetValue returns the event target value in the browser.
+func EventTargetValue() string { return "" }
+
+// EventTargetChecked returns the event target checked state in the browser.
+func EventTargetChecked() bool { return false }
+
+// EventTargetScrollTop returns the event target scroll position in the browser.
+func EventTargetScrollTop() int { return 0 }

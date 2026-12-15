@@ -6,6 +6,7 @@ import (
 	"fmt"
 	stdhtml "html"
 	"io"
+	"reflect"
 	"strings"
 
 	"github.com/metruzanca/gothic"
@@ -89,15 +90,46 @@ func (n *keyedNode) Render(ctx context.Context, w io.Writer) error {
 	return n.child.Render(ctx, w)
 }
 
+type childrenNode struct {
+	children []gothic.Component
+	slot     bool
+}
+
+func (n *childrenNode) Render(ctx context.Context, w io.Writer) error {
+	counts := &counts{}
+	if err := numberNode(n, counts); err != nil {
+		return err
+	}
+	return renderNode(ctx, w, n, counts)
+}
+
+type islandNode struct {
+	model     any
+	props     any
+	hasProps  bool
+	children  []gothic.Component
+	component string
+	id        string
+}
+
+func (n *islandNode) Render(ctx context.Context, w io.Writer) error {
+	counts := &counts{}
+	if err := numberNode(n, counts); err != nil {
+		return err
+	}
+	return renderNode(ctx, w, n, counts)
+}
+
 type counts struct {
-	eventN  int
-	attrN   int
-	classN  int
-	focusN  int
-	scrollN int
-	textN   int
-	ifN     int
-	eachN   int
+	eventN     int
+	attrN      int
+	classN     int
+	focusN     int
+	scrollN    int
+	textN      int
+	ifN        int
+	eachN      int
+	componentN int
 }
 
 func numberNode(n gothic.Component, c *counts) error {
@@ -130,6 +162,26 @@ func numberNode(n gothic.Component, c *counts) error {
 		return nil
 	case *keyedNode:
 		return numberNode(n.child, c)
+	case *childrenNode:
+		if n.slot {
+			return nil
+		}
+		for _, child := range n.children {
+			if err := numberNode(child, c); err != nil {
+				return err
+			}
+		}
+		return nil
+	case *islandNode:
+		for _, child := range n.children {
+			if err := numberNode(child, c); err != nil {
+				return err
+			}
+		}
+		n.component = componentName(n.model)
+		n.id = fmt.Sprintf("c%d", c.componentN)
+		c.componentN++
+		return nil
 	default:
 		return fmt.Errorf("gothic/html: %T cannot be compiled for client hydration", n)
 	}
@@ -142,7 +194,7 @@ func numberElement(e *elementNode, c *counts) error {
 			continue
 		}
 		switch a.kind {
-		case attrEvent, attrRoute:
+		case attrEvent, attrRoute, attrVisit:
 			a.marker = c.eventN
 			c.eventN++
 		case attrBind:
@@ -189,9 +241,13 @@ func renderRoot(component gothic.Component, ctx context.Context, w io.Writer) (b
 }
 
 func renderNode(ctx context.Context, w io.Writer, n gothic.Component, c *counts) error {
+	return renderNodeKey(ctx, w, n, c, "")
+}
+
+func renderNodeKey(ctx context.Context, w io.Writer, n gothic.Component, c *counts, key string) error {
 	switch n := n.(type) {
 	case *elementNode:
-		return renderElement(ctx, w, n, c, "", false, false)
+		return renderElement(ctx, w, n, c, key, false, key != "")
 	case *staticTextNode:
 		_, err := io.WriteString(w, stdhtml.EscapeString(n.value))
 		return err
@@ -204,6 +260,24 @@ func renderNode(ctx context.Context, w io.Writer, n gothic.Component, c *counts)
 		}
 		_, err := io.WriteString(w, fmt.Sprintf("<!--g:text:%d:close-->", n.marker))
 		return err
+	case *childrenNode:
+		if n.slot {
+			if _, err := io.WriteString(w, `<div data-gothic-children>`); err != nil {
+				return err
+			}
+		}
+		for _, child := range n.children {
+			if err := renderNode(ctx, w, child, c); err != nil {
+				return err
+			}
+		}
+		if n.slot {
+			_, err := io.WriteString(w, "</div>")
+			return err
+		}
+		return nil
+	case *islandNode:
+		return renderIsland(ctx, w, n, key)
 	case *ifNode:
 		if err := ctx.Err(); err != nil {
 			return err
@@ -253,11 +327,7 @@ func renderNode(ctx context.Context, w io.Writer, n gothic.Component, c *counts)
 			if err := numberNode(item, itemCounts); err != nil {
 				return err
 			}
-			if el, ok := item.(*elementNode); ok {
-				if err := renderElement(ctx, w, el, itemCounts, keyOrEmpty(hasKey, key), false, true); err != nil {
-					return err
-				}
-			} else if err := renderNode(ctx, w, item, itemCounts); err != nil {
+			if err := renderNodeKey(ctx, w, item, itemCounts, keyOrEmpty(hasKey, key)); err != nil {
 				return err
 			}
 		}
@@ -266,6 +336,125 @@ func renderNode(ctx context.Context, w io.Writer, n gothic.Component, c *counts)
 	default:
 		return fmt.Errorf("gothic/html: unsupported node %T", n)
 	}
+}
+
+func componentName(model any) string {
+	t := reflect.TypeOf(model)
+	if t == nil {
+		return "Component"
+	}
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	name := t.Name()
+	name = strings.TrimSuffix(name, "Model")
+	if name == "" {
+		name = "Component"
+	}
+	return name
+}
+
+type islandRenderState struct {
+	model    reflect.Value
+	props    reflect.Value
+	hasProps bool
+}
+
+func initIsland(ctx context.Context, n *islandNode) (islandRenderState, error) {
+	rv := reflect.ValueOf(n.model)
+	if !rv.IsValid() {
+		return islandRenderState{}, fmt.Errorf("gothic/html: stateful component %s has nil model", n.component)
+	}
+	var props reflect.Value
+	if n.hasProps {
+		props = reflect.ValueOf(n.props)
+	}
+	model := rv
+	if load := model.MethodByName("Load"); load.IsValid() {
+		var args []reflect.Value
+		args = append(args, reflect.ValueOf(ctx))
+		req := gothic.Request(ctx)
+		args = append(args, reflect.ValueOf(req))
+		if load.Type().NumIn() >= 3 && n.hasProps {
+			args = append(args, props)
+		}
+		out := load.Call(args)
+		if errVal := out[1].Interface(); errVal != nil {
+			return islandRenderState{}, errVal.(error)
+		}
+		model = out[0]
+	} else if n.hasProps {
+		if update := model.MethodByName("Update"); update.IsValid() && update.Type().NumIn() >= 2 {
+			out := update.Call([]reflect.Value{reflect.ValueOf(gothic.PropsChanged{Initial: true}), props})
+			model = out[0]
+		}
+	}
+	return islandRenderState{model: model, props: props, hasProps: n.hasProps}, nil
+}
+
+func callIslandView(state islandRenderState, children []gothic.Component) (gothic.Component, error) {
+	view := state.model.MethodByName("View")
+	if !view.IsValid() {
+		return nil, fmt.Errorf("gothic/html: stateful component model %s has no View method", state.model.Type())
+	}
+	var args []reflect.Value
+	if view.Type().NumIn() >= 1 && state.hasProps {
+		args = append(args, state.props)
+	}
+	if view.Type().IsVariadic() {
+		for _, child := range children {
+			args = append(args, reflect.ValueOf(child))
+		}
+	} else if len(children) > 0 {
+		return nil, fmt.Errorf("gothic/html: stateful component View must accept variadic children")
+	}
+	out := view.Call(args)
+	if len(out) != 1 {
+		return nil, fmt.Errorf("gothic/html: stateful component View must return one component")
+	}
+	comp, _ := out[0].Interface().(gothic.Component)
+	return comp, nil
+}
+
+func renderIsland(ctx context.Context, w io.Writer, n *islandNode, key string) error {
+	state, err := initIsland(ctx, n)
+	if err != nil {
+		return err
+	}
+	stateJSON, err := json.Marshal(gothic.StateOf(state.model.Interface()))
+	if err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintf(w, `<div data-gothic-component=%q data-gothic-component-id=%q`, n.component, n.id); err != nil {
+		return err
+	}
+	if key != "" {
+		if _, err := io.WriteString(w, ` data-gothic-key="`+stdhtml.EscapeString(key)+`"`); err != nil {
+			return err
+		}
+	}
+	if _, err := io.WriteString(w, `><script type="application/json" data-gothic-component-state>`); err != nil {
+		return err
+	}
+	if _, err := w.Write(stateJSON); err != nil {
+		return err
+	}
+	if _, err := io.WriteString(w, "</script>\n"); err != nil {
+		return err
+	}
+	view, err := callIslandView(state, n.children)
+	if err != nil {
+		return err
+	}
+	viewCounts := &counts{}
+	if err := numberNode(view, viewCounts); err != nil {
+		return err
+	}
+	if err := renderNodeKey(ctx, w, view, viewCounts, ""); err != nil {
+		return err
+	}
+	_, err = io.WriteString(w, "</div>")
+	return err
 }
 
 func keyOrEmpty(has bool, key string) string {
@@ -345,7 +534,7 @@ func renderElement(ctx context.Context, w io.Writer, e *elementNode, c *counts, 
 			fmt.Fprintf(&b, ` data-gothic-scroll="%d"`, a.marker)
 		case attrEvent:
 			eventMarkers = append(eventMarkers, fmt.Sprintf("%d", a.marker))
-		case attrRoute:
+		case attrRoute, attrVisit:
 			eventMarkers = append(eventMarkers, fmt.Sprintf("%d", a.marker))
 		}
 	}

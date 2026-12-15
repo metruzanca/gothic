@@ -49,3 +49,6 @@ func (Event) TargetChecked() bool { return false }
 
 // Key returns the key of a keyboard event.
 func (Event) Key() string { return "" }
+
+// TargetScrollTop returns the scroll position of the event target.
+func (Event) TargetScrollTop() int { return 0 }

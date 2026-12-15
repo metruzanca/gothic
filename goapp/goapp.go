@@ -410,3 +410,38 @@ func exprString(e ast.Expr) string {
 	}
 	return "any"
 }
+
+// Merge adds declarations from another file in the same package.
+func (a *App) Merge(other *App) {
+	if other == nil {
+		return
+	}
+	if a.Messages == nil {
+		a.Messages = map[string][]Field{}
+	}
+	for name, fields := range other.Messages {
+		if _, exists := a.Messages[name]; !exists {
+			a.Messages[name] = fields
+		}
+	}
+	if a.Components == nil {
+		a.Components = map[string]*Component{}
+	}
+	for name, comp := range other.Components {
+		if _, exists := a.Components[name]; !exists {
+			a.Components[name] = comp
+		}
+	}
+	if a.Commands == nil {
+		a.Commands = map[string]*ast.FuncDecl{}
+	}
+	for name, fn := range other.Commands {
+		if _, exists := a.Commands[name]; !exists {
+			a.Commands[name] = fn
+		}
+	}
+	if a.ProceduresType == "" {
+		a.ProceduresType = other.ProceduresType
+		a.Procedures = append(a.Procedures, other.Procedures...)
+	}
+}
