@@ -138,11 +138,6 @@ See [ui/README.md](ui/README.md) and the Gothicbook demo in
 - [laravel-gothic](https://github.com/metruzanca/laravel-gothic): Laravel Go
   integration.
 
-## Editor support
-
-Use standard Go tooling: gopls, gofmt, and your Go editor. Gothic has no custom
-syntax, grammar, or language server.
-
 ## Learn more
 
 Guide:

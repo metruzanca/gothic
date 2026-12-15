@@ -218,5 +218,4 @@ declarations in view expressions are not supported.
 
 View functions are Go functions, so `go build`, `go vet`, and gopls type-check
 them. `gothic generate` reports subset or hydration errors with file, line,
-column, source excerpt, and a hint. There is no separate formatter, grammar, or
-language server.
+column, source excerpt, and a hint.
