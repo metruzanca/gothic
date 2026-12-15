@@ -35,25 +35,9 @@ multi-repo workflow, read [docs/REPOS.md](docs/REPOS.md).
 
 ## Verification
 
-Before committing, run:
-
-```sh
-mise exec -- golangci-lint fmt
-mise exec -- golangci-lint run ./...
-go build ./...
-go vet ./...
-go test -count=1 ./...
-node --check client/runtime/gothic.js
-node --check client/dev/dev.js
-```
-
-For the nested modules, also run:
-
-```sh
-(cd ui && go test ./...)
-(cd browser && go test ./...)
-(cd virtual && go test ./...)
-```
+Before committing, run `mise run check`. It formats, lints, builds, vets, and
+tests the core module and the nested modules, checks the client JavaScript, and
+verifies the UI generated files are up to date.
 
 Regenerate view artifacts with `go generate ./...` or
 `go run ./cmd/gothic generate <path>` when view code changes. Commit generated
