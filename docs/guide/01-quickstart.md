@@ -1,7 +1,7 @@
 # 01 Quickstart
 
 This chapter gets a working app on screen and walks through the whole loop: a
-model, a view, messages, and a server call.
+model, a view, and messages.
 
 Gothic views are ordinary Go functions using `github.com/metruzanca/gothic/html`.
 One build renders on the server and compiles state and views to JavaScript for
@@ -19,8 +19,9 @@ go install github.com/metruzanca/gothic/cmd/gothic@latest
 Write `app.go` with the model, messages, `Update`, and view functions, and
 `main.go` with the host server. `gothic generate .` writes:
 
-- `app_gothic.js`: compiled `Update`, commands, and DOM bindings.
-- `app_gothic.go`: small glue for `go:embed`, module registration, procedure
+- `app_gothic.js`: compiled `Init`, `Update`, commands, DOM bindings, and
+  render code.
+- `app_gothic.go`: small glue for `//go:embed`, module registration, procedure
   registration, and client procedure stubs.
 
 Commit both generated files.
@@ -34,7 +35,7 @@ package main
 
 import (
 	"github.com/metruzanca/gothic"
-	"github.com/metruzanca/gothic/html"
+	. "github.com/metruzanca/gothic/html"
 )
 
 type Model struct {
@@ -58,12 +59,12 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 func (m Model) View() gothic.Component { return App(m) }
 
 func App(model Model) gothic.Component {
-	return html.Main(
-		html.Attrs{html.Class("app")},
-		html.H1(nil, html.Static("Hello, gothic")),
-		html.Button(
-			html.Attrs{html.OnClick(Increment{})},
-			html.Static("Count: "), html.Text(model.Count),
+	return Main(
+		Attrs{Class("app")},
+		H1(nil, Static("Hello, gothic")),
+		Button(
+			Attrs{OnClick(Increment{})},
+			Static("Count: "), Text(model.Count),
 		),
 	)
 }
@@ -94,14 +95,22 @@ func main() {
 }
 ```
 
-Run `gothic generate .` and `go run .`.
+Run `gothic generate .` and `go run .`. During development, `gothic dev .`
+watches Go files, regenerates, rebuilds, and soft-reloads the browser while
+keeping model, form, focus, scroll, and stateful component state.
 
 ## What happened
 
 - `App` is a pure Go function of the model.
-- The server renders the initial HTML and serializes the model into the page.
-- The generated JavaScript adopts the server DOM, binds events, runs `Update`,
-  and patches only the changed nodes.
-- `go build` type-checks the view. There is no custom template syntax.
+- The server renders the initial HTML from the hand-written Go view, adds
+  hydration markers, and serializes the model into a state script in the page.
+- The generated JavaScript module adopts the server DOM instead of rebuilding
+  it, binds events, runs `Init`, and dispatches messages to `Update`.
+- On each message, `Update` returns the next model and an optional command. The
+  runtime patches only the changed text, attributes, branches, and keyed list
+  rows. There is no virtual DOM.
+- `go build`, `go vet`, and gopls check views as ordinary Go. `gothic generate`
+  reports subset or hydration errors with file, line, source excerpt, and a
+  hint.
 
 Next: [State and commands](02-state.md).

@@ -72,4 +72,13 @@ err := app.RenderDocument(w, r, gothic.Document{
 ```
 
 `App.Render` writes only the markup fragment when the host owns the HTML shell.
-`/_gothic/` is reserved for runtime and generated modules.
+Serve `gothic.Assets()` at `/_gothic/` for the runtime, generated modules, and
+the dev client.
+
+## Generated modules
+
+`gothic generate .` writes the compiled client module beside `app.go`. The
+generated Go glue embeds that module with `//go:embed`, registers it, and
+registers procedures and component loaders. The module script URL is
+content-hashed, and the client runtime resolves its own imports relative to the
+generated module. `/_gothic/` is reserved for the framework paths.

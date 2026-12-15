@@ -17,8 +17,7 @@ This guide is meant to be read in order.
 3. [Components](03-components.md)
 4. [Routing and documents](04-routing.md)
 5. [Browser interop](05-browser.md)
-6. [Long lists](06-long-lists.md)
-7. [Architecture](07-architecture.md)
+6. [Procedures](06-procedures.md)
 
 If you prefer to learn by reading code, Cathedral's `examples/` directory has
 working apps for every feature in this guide. For the full reference, keep

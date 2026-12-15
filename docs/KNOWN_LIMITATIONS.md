@@ -74,6 +74,14 @@ Workaround: keep page components in the app package. Split independent sections
 into separate mounted apps only when a full page load between sections is
 acceptable.
 
+## Generated output
+
+- One app model and one `App` view per package.
+- View functions compile a Go subset for the browser; see
+  [Views reference](SYNTAX.md#client-go-subset).
+- There are no source maps and no JavaScript minification.
+- There is no formatter for generated JavaScript output.
+
 ## Related planned work
 
 The compound UI and context work has its own limits that are not solved by page

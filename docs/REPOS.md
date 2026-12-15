@@ -20,6 +20,23 @@ Generated view artifacts live beside the Go view package:
 - `*_components_gothic.js` holds stateful component islands.
 - `ui/gothic-components.json` lists external stateful components.
 
+Core source layout:
+
+| Path | Purpose |
+|---|---|
+| `html/` | Plain Go view builder and server renderer |
+| `internal/goview/` | Translates Go view functions into the client compiler AST |
+| `internal/compile/` | Discovers Go view packages, emits JS and Go glue |
+| `generator/appjs/` | Compiles the client Go subset and views into JavaScript |
+| `client/runtime/` | Runtime helpers for text, lists, branches, attrs, events, RPC |
+| `cmd/gothic/` | `gothic generate` and `gothic dev` |
+| `gothic.go` | Model, Msg, Cmd, App, Component, documents, assets |
+| `route/` | Path matching shared by server and client |
+| `dom/` | Attribute formatting helpers |
+| `browser/` | Curated browser APIs |
+| `virtual/` | Long-list window math |
+| `ui/` | Headless UI kit |
+
 During local multi-repo development, use an untracked `go.work` file in each
 consumer repository. Do not commit `replace github.com/metruzanca/gothic => ...`
 lines in `go.mod`. Releases pin published versions after core and UI are tagged.

@@ -85,6 +85,11 @@ Call `Tabs(TabsProps{Items: model.Tabs})`. Props changes dispatch
 `gothic.PropsChanged`. `Init` runs on mount. Removing the branch or keyed item
 unmounts the component and resets its state.
 
+Each stateful component is rendered with a wrapper, a state script, and an
+island id. Its compiled client code lives in the generated
+`app_components_gothic.js` module beside the app module when the app has local
+stateful components.
+
 Use `html.Emit(msg)` in a component event to send a message to the parent App.
 
 ## Children in stateful components
@@ -130,4 +135,18 @@ their stateful components. Add the package to an app with:
 //gothic:components github.com/metruzanca/gothic/ui
 ```
 
-The UI kit demonstrates pure and stateful components in plain Go.
+## UI kit
+
+The optional UI kit is a separately versioned Go module:
+
+```sh
+go get github.com/metruzanca/gothic/ui
+```
+
+It provides headless primitives: `Button`, `Field`, `Checkbox`, `Switch`,
+`Tabs`, `Accordion`, and a stateful `Combobox`. The kit ships markup and
+behavior, not CSS. Style parts with `data-part` and state with `data-*`.
+
+See [ui/README.md](https://github.com/metruzanca/gothic/blob/main/ui/README.md)
+and the Gothicbook demo in
+[cathedral/examples/gothicbook](https://github.com/metruzanca/cathedral/tree/main/examples/gothicbook).
