@@ -36,32 +36,48 @@ a router, or an auth system. Bring the backend you already run:
 package app
 
 import (
+	"context"
+
 	"github.com/metruzanca/gothic"
 	. "github.com/metruzanca/gothic/html"
 )
 
-type Message struct{ Text string }
-
 type Model struct {
-	Draft    string
-	Messages []Message
+	Count       int
+	ServerCount int
+	History     []string
 }
 
-type DraftChanged struct{ Text string }
-type PostClicked struct{}
+type Increment struct{}
+type IncrementServerClicked struct{}
+type ServerIncremented struct{ Count int }
+type ServerFailed struct{ Message string }
+
+type Procedures interface {
+	gothic.RPCService
+	IncrementServer(ctx context.Context) (int, error)
+}
 
 func (m Model) Init() gothic.Cmd { return nil }
 
 func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 	switch msg := msg.(type) {
-	case DraftChanged:
-		m.Draft = msg.Text
-	case PostClicked:
-		if m.Draft == "" {
-			return m, nil
+	case Increment:
+		m.Count++
+		m.History = append(m.History, "client")
+	case IncrementServerClicked:
+		return m, func() gothic.Msg {
+			count, err := IncrementServer()
+			if err != nil {
+				return ServerFailed{Message: err.Error()}
+			}
+			return ServerIncremented{Count: count}
 		}
-		m.Messages = append(m.Messages, Message{Text: m.Draft})
-		m.Draft = ""
+	case ServerIncremented:
+		m.ServerCount = msg.Count
+		m.History = append(m.History, "server")
+	case ServerFailed:
+		m.History = append(m.History, msg.Message)
 	}
 	return m, nil
 }
@@ -71,19 +87,20 @@ func (m Model) View() gothic.Component {
 }
 
 func App(model Model) gothic.Component {
-	return Div(
+	return Main(
 		Attrs{Class("app")},
-		Input(Attrs{
-			Value(model.Draft),
-			OnInput(func(e gothic.Event) gothic.Msg {
-				return DraftChanged{Text: e.TargetValue()}
-			}),
-			OnEnter(PostClicked{}),
-		}),
-		Button(Attrs{OnClick(PostClicked{})}, Static("Post")),
-		Ul(nil, For(model.Messages, func(message Message, i int) gothic.Component {
-			return Keyed(i, Li(nil, Text(message.Text)))
-		})),
+		H1(nil, Static("Hello, gothic")),
+		Div(
+			Attrs{Class("counters")},
+			Button(
+				Attrs{OnClick(Increment{})},
+				Static("Client count: "), Text(model.Count),
+			),
+			Button(
+				Attrs{OnClick(IncrementServerClicked{})},
+				Static("Server count: "), Text(model.ServerCount),
+			),
+		),
 	)
 }
 ```
