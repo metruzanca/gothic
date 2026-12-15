@@ -27,6 +27,33 @@ var ErrNoViews = errors.New("no view functions")
 const gothicImport = "github.com/metruzanca/gothic"
 const htmlImport = "github.com/metruzanca/gothic/html"
 
+// htmlNames are the exported view helpers and element constructors in the
+// html package. They let a dot import resolve bare calls like Div(...) as html
+// calls instead of component calls.
+var htmlNames = map[string]bool{
+	"Class": true, "ClassIf": true, "Attr": true, "Bind": true,
+	"Value": true, "Checked": true, "Focus": true, "Scroll": true,
+	"Route": true, "Visit": true,
+	"OnClick": true, "OnEnter": true, "OnEscape": true, "OnBlur": true,
+	"OnDblClick": true, "OnFocus": true, "OnKeyNav": true, "OnKeyNavFunc": true,
+	"OnScroll": true, "OnMouseEnter": true, "OnMouseLeave": true, "OnMouseDown": true,
+	"OnChange": true, "OnChangeMsg": true, "OnInput": true, "OnInputMsg": true,
+	"Div": true, "Section": true, "Header": true, "Footer": true, "Ul": true,
+	"Li": true, "P": true, "Span": true, "Strong": true, "H1": true,
+	"Label": true, "A": true, "Button": true, "Input": true, "Textarea": true,
+	"Select": true, "Option": true, "Form": true, "Details": true, "Summary": true,
+	"Dl": true, "Dt": true, "Dd": true, "Br": true, "Main": true, "Article": true,
+	"Nav": true, "Aside": true, "H2": true, "H3": true, "H4": true, "Img": true,
+	"Ol": true, "Pre": true, "Code": true, "Em": true, "Blockquote": true,
+	"Hr": true, "Table": true, "Thead": true, "Tbody": true, "Tr": true,
+	"Th": true, "Td": true, "Static": true, "Children": true, "Group": true,
+	"On": true, "OnFunc": true, "Slot": true, "Text": true, "Island": true,
+	"IslandProps": true, "IslandNamed": true, "IslandPropsNamed": true,
+	"If": true, "For": true, "Keyed": true, "Emit": true, "Tag": true,
+	"EventKey": true, "EventTargetValue": true, "EventTargetChecked": true,
+	"EventTargetScrollTop": true,
+}
+
 // File is one parsed Go source file.
 type File struct {
 	Path        string
@@ -208,7 +235,7 @@ func looksLikeView(fn *ast.FuncDecl, file *File) bool {
 	if !ok {
 		return false
 	}
-	_, ok = file.isHTMLSelector(call)
+	_, ok = file.htmlCallName(call)
 	return ok
 }
 
@@ -274,25 +301,33 @@ func islandConstructor(fn *ast.FuncDecl, file *File) (modelType, name string) {
 	return "", ""
 }
 
-func (f *File) isHTMLCall(call *ast.CallExpr, name string) bool {
-	sel, ok := call.Fun.(*ast.SelectorExpr)
-	if !ok || sel.Sel.Name != name {
-		return false
-	}
-	id, ok := sel.X.(*ast.Ident)
-	return ok && f.HTMLAlias != "" && id.Name == f.HTMLAlias
+func (f *File) htmlDotImport() bool {
+	return f.HTMLAlias == "."
 }
 
-func (f *File) isHTMLSelector(call *ast.CallExpr) (string, bool) {
-	sel, ok := call.Fun.(*ast.SelectorExpr)
-	if !ok {
+// htmlCallName resolves calls into the html package, either through its import
+// alias or through a dot import.
+func (f *File) htmlCallName(call *ast.CallExpr) (string, bool) {
+	switch fun := call.Fun.(type) {
+	case *ast.SelectorExpr:
+		id, ok := fun.X.(*ast.Ident)
+		if !ok || f.HTMLAlias == "" || f.HTMLAlias == "." || id.Name != f.HTMLAlias {
+			return "", false
+		}
+		return fun.Sel.Name, true
+	case *ast.Ident:
+		if !f.htmlDotImport() || !htmlNames[fun.Name] {
+			return "", false
+		}
+		return fun.Name, true
+	default:
 		return "", false
 	}
-	id, ok := sel.X.(*ast.Ident)
-	if !ok || f.HTMLAlias == "" || id.Name != f.HTMLAlias {
-		return "", false
-	}
-	return sel.Sel.Name, true
+}
+
+func (f *File) isHTMLCall(call *ast.CallExpr, name string) bool {
+	got, ok := f.htmlCallName(call)
+	return ok && got == name
 }
 
 func returnsGothicComponent(fn *ast.FuncDecl, alias string) bool {
@@ -415,15 +450,11 @@ func (t *translator) rewriteEventHelpers(expr ast.Expr) ast.Expr {
 		if !ok {
 			return true
 		}
-		sel, ok := call.Fun.(*ast.SelectorExpr)
+		name, ok := t.file.htmlCallName(call)
 		if !ok {
 			return true
 		}
-		id, ok := sel.X.(*ast.Ident)
-		if !ok || id.Name != t.file.HTMLAlias {
-			return true
-		}
-		switch sel.Sel.Name {
+		switch name {
 		case "EventKey":
 			c.Replace(selector(ast.NewIdent("event"), "key"))
 			return false
@@ -530,11 +561,11 @@ func (t *translator) translateNode(expr ast.Expr) (parser.Node, error) {
 		}
 		return child, nil
 	}
+	if name, ok := t.file.htmlCallName(call); ok {
+		return t.translateElement(call, name)
+	}
 	if sel, ok := call.Fun.(*ast.SelectorExpr); ok {
 		if id, ok := sel.X.(*ast.Ident); ok {
-			if t.file.HTMLAlias != "" && id.Name == t.file.HTMLAlias {
-				return t.translateElement(call, sel.Sel.Name)
-			}
 			if _, imported := t.file.Imports[id.Name]; imported && id.Name != t.file.GothicAlias {
 				return t.translateComponentCall(call, id.Name+"."+sel.Sel.Name)
 			}
@@ -669,15 +700,11 @@ func (t *translator) translateAttrs(expr ast.Expr) ([]parser.Attribute, error) {
 		if !ok {
 			return nil, parser.PosError(t.pos(elt.Pos()), "use an html attribute helper", "unsupported attribute %s", formatExpr(elt))
 		}
-		sel, ok := call.Fun.(*ast.SelectorExpr)
+		name, ok := t.file.htmlCallName(call)
 		if !ok {
 			return nil, parser.PosError(t.pos(call.Pos()), "use an html attribute helper", "unsupported attribute call")
 		}
-		id, ok := sel.X.(*ast.Ident)
-		if !ok || t.file.HTMLAlias == "" || id.Name != t.file.HTMLAlias {
-			return nil, parser.PosError(t.pos(call.Pos()), "use an html attribute helper", "unsupported attribute call")
-		}
-		attr, err := t.translateAttrCall(call, sel.Sel.Name)
+		attr, err := t.translateAttrCall(call, name)
 		if err != nil {
 			return nil, err
 		}
@@ -858,12 +885,7 @@ func (t *translator) rewriteEmit(expr ast.Expr) ast.Expr {
 		if !ok {
 			return true
 		}
-		sel, ok := call.Fun.(*ast.SelectorExpr)
-		if !ok || sel.Sel.Name != "Emit" {
-			return true
-		}
-		id, ok := sel.X.(*ast.Ident)
-		if !ok || id.Name != t.file.HTMLAlias {
+		if !t.file.isHTMLCall(call, "Emit") {
 			return true
 		}
 		call.Fun = ast.NewIdent("emit")
@@ -944,12 +966,7 @@ func stringLit(args []ast.Expr, i int) (string, bool) {
 }
 
 func (t *translator) isHTMLCall(call *ast.CallExpr, name string) bool {
-	sel, ok := call.Fun.(*ast.SelectorExpr)
-	if !ok || sel.Sel.Name != name {
-		return false
-	}
-	id, ok := sel.X.(*ast.Ident)
-	return ok && t.file.HTMLAlias != "" && id.Name == t.file.HTMLAlias
+	return t.file.isHTMLCall(call, name)
 }
 
 func (t *translator) pos(p token.Pos) parser.NodePosition {
