@@ -37,8 +37,10 @@ package app
 
 import (
 	"github.com/metruzanca/gothic"
-	"github.com/metruzanca/gothic/html"
+	. "github.com/metruzanca/gothic/html"
 )
+
+type Message struct{ Text string }
 
 type Model struct {
 	Draft    string
@@ -54,6 +56,12 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 	switch msg := msg.(type) {
 	case DraftChanged:
 		m.Draft = msg.Text
+	case PostClicked:
+		if m.Draft == "" {
+			return m, nil
+		}
+		m.Messages = append(m.Messages, Message{Text: m.Draft})
+		m.Draft = ""
 	}
 	return m, nil
 }
@@ -63,18 +71,18 @@ func (m Model) View() gothic.Component {
 }
 
 func App(model Model) gothic.Component {
-	return html.Div(
-		html.Attrs{html.Class("app")},
-		html.Input(html.Attrs{
-			html.Value(model.Draft),
-			html.OnInput(func(e gothic.Event) gothic.Msg {
+	return Div(
+		Attrs{Class("app")},
+		Input(Attrs{
+			Value(model.Draft),
+			OnInput(func(e gothic.Event) gothic.Msg {
 				return DraftChanged{Text: e.TargetValue()}
 			}),
-			html.OnEnter(PostClicked{}),
+			OnEnter(PostClicked{}),
 		}),
-		html.Button(html.Attrs{html.OnClick(PostClicked{})}, html.Static("Post")),
-		html.Ul(nil, html.For(model.Messages, func(message Message, i int) gothic.Component {
-			return html.Keyed(i, html.Li(nil, html.Text(message.Text)))
+		Button(Attrs{OnClick(PostClicked{})}, Static("Post")),
+		Ul(nil, For(model.Messages, func(message Message, i int) gothic.Component {
+			return Keyed(i, Li(nil, Text(message.Text)))
 		})),
 	)
 }
