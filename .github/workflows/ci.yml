@@ -67,5 +67,3 @@ jobs:
           (cd laravel/example/todomvc && go tool gothic generate .)
           git diff --exit-code
 
-      - name: Build docs image
-        run: docker build -t gothic.run .

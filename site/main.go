@@ -181,7 +181,7 @@ const headScript = `<script>
 </script>`
 
 func main() {
-	site, err := loadSite(docsDir(), sources)
+	site, err := loadSite(sources)
 	if err != nil {
 		log.Fatalf("load docs: %v\n\nRun `make docs` or set DOCS_DIR to a gothic checkout ending in README.md and docs/.", err)
 	}
@@ -190,7 +190,7 @@ func main() {
 	if port := os.Getenv("PORT"); port != "" {
 		addr = ":" + port
 	}
-	log.Printf("gothic docs %s listening on %s (markdown from %s)", site.Ref, addr, docsDir())
+	log.Printf("gothic docs %s listening on %s (embedded site content)", site.Ref, addr)
 	srv := &http.Server{
 		Addr:              addr,
 		Handler:           newMux(site),
@@ -230,13 +230,6 @@ func assetHandler(contentType string, data []byte) http.HandlerFunc {
 		w.Header().Set("Cache-Control", "public, max-age=3600")
 		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(data))
 	}
-}
-
-func docsDir() string {
-	if dir := os.Getenv("DOCS_DIR"); dir != "" {
-		return dir
-	}
-	return ".."
 }
 
 func pageHandler(site *Site) http.HandlerFunc {

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"embed"
 	"fmt"
 	"io/fs"
 	"os"
@@ -11,6 +12,9 @@ import (
 
 	"github.com/metruzanca/gothic/site/markdown"
 )
+
+//go:embed content
+var contentFS embed.FS
 
 const repoURL = "https://github.com/metruzanca/gothic"
 
@@ -92,7 +96,15 @@ type Site struct {
 	bySource map[string]string
 }
 
-func loadSite(dir string, list []Source) (*Site, error) {
+func loadSite(list []Source) (*Site, error) {
+	fsys, err := fs.Sub(contentFS, "content")
+	if err != nil {
+		return nil, err
+	}
+	return newSite(fsys, list, siteRef())
+}
+
+func siteRef() string {
 	ref := os.Getenv("RAILWAY_GIT_COMMIT_SHA")
 	if len(ref) > 12 {
 		ref = ref[:12]
@@ -100,7 +112,7 @@ func loadSite(dir string, list []Source) (*Site, error) {
 	if ref == "" {
 		ref = gothicVersion()
 	}
-	return newSite(os.DirFS(dir), list, ref)
+	return ref
 }
 
 func newSite(fsys fs.FS, list []Source, ref string) (*Site, error) {

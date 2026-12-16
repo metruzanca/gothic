@@ -17,12 +17,14 @@ as a framework you swap your server for.
 
 ## Content
 
-The site reads the repository directly. There is no content sync step.
+The site owns its beginner-facing markdown in `site/content/`, embedded into the
+binary with `//go:embed`. The repository-root `README.md` and `docs/` are
+maintainer and developer docs, including ADRs, and can differ from the site.
 
-- `../README.md` is the landing page.
-- `../docs/` holds the guide, reference pages, and integration guides under
-  `docs/guides/`: `backends.md` at `/guides/backends` and `laravel.md` at
-  `/guides/laravel`.
+- `site/content/README.md` is the landing page.
+- `site/content/docs/` holds the guide, reference pages, and integration guides:
+  `docs/guides/backends.md` at `/guides/backends` and `docs/guides/laravel.md`
+  at `/guides/laravel`.
 - `sources` in `content.go` maps each markdown file to a route, title, and
   sidebar group. Its order drives the sidebar and previous/next links.
 - Edit links point at the main `gothic` repository. At deploy time the ref comes
@@ -47,14 +49,14 @@ mise run check
 
 The task formats with goimports, lints, shellchecks the live-check script, and
 runs `make test`. `make generate` deletes generated view artifacts first so
-checks match a clean Docker build. Tests use `testdata/content` for isolated
-fixtures and load `../README.md` and `../docs` for real-content and internal-link
-checks.
+checks match a clean Railpack build. Tests run against the embedded
+`site/content/` and use in-memory fixtures for isolated cases.
 
 ## Deploy
 
-A push to `main` deploys through Railway, which builds the repository-root
-`Dockerfile`. The service listens on `PORT` and serves `/healthz`.
+A push to `main` deploys through Railway, which builds `/site` with Railpack and
+`site/railpack.json`. Serverless sleep is enabled. The service listens on `PORT`
+and serves `/healthz`.
 
 After pushing, verify the latest Railway deployment reaches `SUCCESS`. If it
 fails, check the build logs or deployment diagnosis. Then run:

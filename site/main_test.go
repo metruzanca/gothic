@@ -2,12 +2,13 @@ package main
 
 import (
 	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"regexp"
 	"strings"
 	"testing"
+	"testing/fstest"
 )
 
 var (
@@ -32,7 +33,11 @@ var testSources = []Source{
 
 func testSite(t *testing.T) *Site {
 	t.Helper()
-	site, err := newSite(os.DirFS("testdata/content"), testSources, "v0.4.0")
+	fsys, err := fs.Sub(contentFS, "content")
+	if err != nil {
+		t.Fatal(err)
+	}
+	site, err := newSite(fsys, testSources, "v0.4.0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -279,10 +284,7 @@ func TestManifestRoutesAreUnique(t *testing.T) {
 }
 
 func TestRealContent(t *testing.T) {
-	if _, err := os.Stat("../README.md"); err != nil {
-		t.Skip("repository README.md not found")
-	}
-	site, err := loadSite("..", sources)
+	site, err := loadSite(sources)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -300,7 +302,10 @@ func TestRealContent(t *testing.T) {
 }
 
 func TestSourceEditURL(t *testing.T) {
-	site, err := newSite(os.DirFS("testdata/content"), []Source{
+	fsys := fstest.MapFS{
+		"README.md": &fstest.MapFile{Data: []byte("# Test\n")},
+	}
+	site, err := newSite(fsys, []Source{
 		{Path: "README.md", Route: "/docs"},
 	}, "v0.4.0")
 	if err != nil {
@@ -314,10 +319,7 @@ func TestSourceEditURL(t *testing.T) {
 var internalHref = regexp.MustCompile(`href="(/[^"#]*)"`)
 
 func TestInternalLinks(t *testing.T) {
-	if _, err := os.Stat("../README.md"); err != nil {
-		t.Skip("repository README.md not found")
-	}
-	site, err := loadSite("..", sources)
+	site, err := loadSite(sources)
 	if err != nil {
 		t.Fatal(err)
 	}

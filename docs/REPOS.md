@@ -36,7 +36,7 @@ Core source layout:
 | `ui/` | Headless UI kit |
 | `laravel/` | Laravel Go adapter nested module |
 | `examples/` | Run examples using chi and standard `net/http` |
-| `site/` | Documentation site served at gothic.run |
+| `site/` | Documentation site served at gothic.run, with its own markdown in `site/content/` |
 
 During local multi-repo development, use an untracked `go.work` file in each
 consumer repository. Do not commit `replace github.com/metruzanca/gothic => ...`
