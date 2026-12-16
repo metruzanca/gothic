@@ -224,6 +224,7 @@ type gen struct {
 	propsTypes       map[string]bool
 	externalCalls    map[string]ExternalCall
 	externalTypes    map[string]bool
+	inExternalFunc   bool
 	externalQueue    []*ExternalFunc
 	externalQueued   map[string]bool
 	curFset          *token.FileSet
@@ -2377,10 +2378,11 @@ func (g *gen) composite(e *ast.CompositeLit, ctx exprCtx) (string, error) {
 		if g.propsTypes[t.Name] {
 			return g.objectLiteral(e, ctx)
 		}
-		if g.externalTypes[t.Name] {
+		external := g.externalTypes[t.Name]
+		if external && g.inExternalFunc {
 			return g.objectLiteral(e, ctx)
 		}
-		if _, ok := g.app.Messages[t.Name]; !ok {
+		if _, ok := g.app.Messages[t.Name]; !ok && !external {
 			return "", g.exprErr(ctx, "declare the message struct in the prelude", "unknown message type %s", t.Name)
 		}
 		parts := []string{fmt.Sprintf("tag: %s", jsString(t.Name))}
@@ -2842,9 +2844,9 @@ func (g *gen) emitExternalFunc(b *strings.Builder, target *ExternalFunc) error {
 	if fn == nil || fn.Body == nil {
 		return fmt.Errorf("external function %s has no body", target.Name)
 	}
-	prevFset, prevSrc := g.curFset, g.curSrc
-	g.curFset, g.curSrc = target.Fset, target.Source
-	defer func() { g.curFset, g.curSrc = prevFset, prevSrc }()
+	prevFset, prevSrc, prevExt := g.curFset, g.curSrc, g.inExternalFunc
+	g.curFset, g.curSrc, g.inExternalFunc = target.Fset, target.Source, true
+	defer func() { g.curFset, g.curSrc, g.inExternalFunc = prevFset, prevSrc, prevExt }()
 
 	ctx := &exprCtx{locals: map[string]bool{}, allowJS: true}
 	var params []string
