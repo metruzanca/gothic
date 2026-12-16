@@ -170,6 +170,8 @@ func expandNode(n Node, env map[string]ast.Expr, attrEnv map[string][]Attribute,
 				el.Attributes = append(el.Attributes, &RouteAttr{})
 			case *VisitAttr:
 				el.Attributes = append(el.Attributes, &VisitAttr{})
+			case *RovingAttr:
+				el.Attributes = append(el.Attributes, &RovingAttr{Selector: a.Selector, Activate: a.Activate})
 			case *SpreadAttr:
 				key := attrRefKey(a.Expr)
 				if key == "" {
@@ -428,6 +430,8 @@ func substAttrs(attrs []Attribute, env map[string]ast.Expr, attrEnv map[string][
 			out = append(out, &RouteAttr{})
 		case *VisitAttr:
 			out = append(out, &VisitAttr{})
+		case *RovingAttr:
+			out = append(out, &RovingAttr{Selector: a.Selector, Activate: a.Activate})
 		case *SpreadAttr:
 			if key := attrRefKey(a.Expr); key != "" {
 				if nested, ok := attrEnv[key]; ok {

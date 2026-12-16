@@ -53,7 +53,7 @@ var htmlNames = map[string]bool{
 var attrNames = map[string]bool{
 	"Class": true, "ClassIf": true, "Attr": true, "Bind": true,
 	"Value": true, "Checked": true, "Focus": true, "Scroll": true,
-	"Route": true, "Visit": true, "Spread": true, "Popover": true, "Dialog": true,
+	"Route": true, "Visit": true, "Spread": true, "Popover": true, "Dialog": true, "Roving": true,
 }
 
 // eventNames are the exported helpers in the html/event package.
@@ -904,6 +904,21 @@ func (t *translator) translateAttrCall(call *ast.CallExpr, name string) (parser.
 		return &parser.ExprAttr{Name: "popover", Expr: firstArg(call)}, nil
 	case "Dialog":
 		return &parser.ExprAttr{Name: "dialog", Expr: firstArg(call)}, nil
+	case "Roving":
+		if len(call.Args) != 2 {
+			return nil, parser.PosError(t.pos(call.Pos()), "attr.Roving takes a selector and activate boolean", "invalid attr.Roving call")
+		}
+		selector, ok := stringLit(call.Args, 0)
+		if !ok {
+			return nil, parser.PosError(t.pos(call.Pos()), "use a string literal selector", "attr.Roving expects a string literal selector")
+		}
+		activate := true
+		if id, ok := call.Args[1].(*ast.Ident); ok && id.Name == "false" {
+			activate = false
+		} else if id, ok := call.Args[1].(*ast.Ident); !ok || id.Name != "true" {
+			return nil, parser.PosError(t.pos(call.Pos()), "use true or false", "attr.Roving activate must be a boolean literal")
+		}
+		return &parser.RovingAttr{Selector: selector, Activate: activate}, nil
 	case "On":
 		if len(call.Args) != 2 {
 			return nil, parser.PosError(t.pos(call.Pos()), "event.On takes an event name and message", "invalid event.On call")

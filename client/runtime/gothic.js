@@ -796,9 +796,41 @@ export function dialog(root, marker, open, skipComponents = true) {
   } catch (_) {}
 }
 
+export function roving(root, marker, selector, activate, skipComponents = true) {
+  const container = findEl(root, `[data-gothic-roving="${marker}"]`, skipComponents);
+  if (!container || container.__gothicRoving) return;
+  container.__gothicRoving = true;
+  container.addEventListener("keydown", (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const items = [...container.querySelectorAll(selector)].filter((el) => !el.disabled && el.getAttribute("aria-disabled") !== "true");
+    if (!items.length) return;
+    let index = items.indexOf(document.activeElement);
+    if (index < 0) index = 0;
+    const key = event.key;
+    if (key === "Home") index = 0;
+    else if (key === "End") index = items.length - 1;
+    else if (key === "ArrowRight" || key === "ArrowDown") index = (index + 1) % items.length;
+    else if (key === "ArrowLeft" || key === "ArrowUp") index = (index - 1 + items.length) % items.length;
+    else if (key === "Enter" || key === " ") {
+      const active = document.activeElement;
+      if (active && container.contains(active) && !["BUTTON", "A", "INPUT"].includes(active.tagName)) {
+        event.preventDefault();
+        active.click();
+      }
+      return;
+    } else return;
+    event.preventDefault();
+    const next = items[index];
+    if (!next.hasAttribute("tabindex") && next.tabIndex < 0) next.tabIndex = -1;
+    next.focus();
+    if (activate) next.click();
+  });
+}
+
 export function focusLocal(root, marker, active) { return focus(root, marker, active, false); }
 
 export function scrollLocal(root, marker, active) { return scroll(root, marker, active, false); }
+export function rovingLocal(root, marker, selector, activate) { return roving(root, marker, selector, activate, false); }
 export function popoverLocal(root, marker, open) { return popover(root, marker, open, false); }
 export function dialogLocal(root, marker, open) { return dialog(root, marker, open, false); }
 export function listLocal(root, marker, render, hydrate, key) { return list(root, marker, render, hydrate, key, false); }

@@ -17,6 +17,7 @@ const (
 	Spread
 	Popover
 	Dialog
+	Roving
 )
 
 // Attribute is one element attribute.

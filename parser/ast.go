@@ -203,6 +203,14 @@ type VisitAttr struct{}
 
 func (*VisitAttr) attr() {}
 
+// RovingAttr adds arrow-key roving focus inside an element.
+type RovingAttr struct {
+	Selector string
+	Activate bool
+}
+
+func (*RovingAttr) attr() {}
+
 // SpreadAttr expands an attribute list passed through component props.
 // Expr names a prop field, such as props.Attrs.
 type SpreadAttr struct {

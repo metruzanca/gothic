@@ -129,6 +129,7 @@ type counts struct {
 	scrollN    int
 	popoverN   int
 	dialogN    int
+	rovingN    int
 	textN      int
 	ifN        int
 	eachN      int
@@ -222,6 +223,9 @@ func numberElement(e *elementNode, c *counts) error {
 		case internalattr.Dialog:
 			internalattr.SetMarker(raw, c.dialogN)
 			c.dialogN++
+		case internalattr.Roving:
+			internalattr.SetMarker(raw, c.rovingN)
+			c.rovingN++
 		}
 	}
 	for _, child := range e.children {
@@ -566,6 +570,8 @@ func renderElement(ctx context.Context, w io.Writer, e *elementNode, c *counts, 
 			if truthy(value) {
 				b.WriteString(" open")
 			}
+		case internalattr.Roving:
+			fmt.Fprintf(&b, ` data-gothic-roving="%d"`, marker)
 		case internalattr.Event, internalattr.Route, internalattr.Visit:
 			eventMarkers = append(eventMarkers, fmt.Sprintf("%d", marker))
 		}

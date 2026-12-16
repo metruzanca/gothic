@@ -58,3 +58,8 @@ func Popover(open any) Attribute { return attribute.New(attribute.Popover, "", o
 
 // Dialog syncs a native dialog element with an open boolean.
 func Dialog(open any) Attribute { return attribute.New(attribute.Dialog, "", open) }
+
+// Roving adds arrow-key roving focus for matching descendants or the element.
+func Roving(selector string, activate bool) Attribute {
+	return attribute.New(attribute.Roving, selector, activate)
+}
