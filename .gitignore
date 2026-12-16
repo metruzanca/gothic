@@ -1,12 +1,11 @@
 /todo.db
 /todo.db-*
 .gothic/
-/examples/todo/*.db
-/examples/todo/*.db-*
+/examples/todomvc/cmd/todomvc/*.db
+/examples/todomvc/cmd/todomvc/*.db-*
 /examples/router/router
 /examples/virtual/virtual
 /examples/gothicbook/gothicbook
 /examples/gothicbook/out
-!/examples/todo/
 
 /laravel/example/todomvc/todomvc

@@ -1,5 +1,3 @@
-//go:generate go tool gothic generate .
-
 package main
 
 import (
@@ -14,16 +12,30 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/metruzanca/gothic"
+	app "github.com/metruzanca/gothic/examples/todomvc/src"
 	_ "modernc.org/sqlite"
 )
 
 //go:embed style.css
 var styleCSS []byte
 
+// This file is the server side of the app. It has three jobs:
+//
+//  1. Persist todos in SQLite.
+//  2. Implement the procedures declared in src/app.go.
+//  3. Serve the first HTML paint, including the initial model.
+//
+// The UI code lives in src/app.go, and its comments start the tour. The
+// wiring here assumes that file.
+
+// store is a thin SQLite wrapper. There is no auth and one shared list, which
+// keeps the example focused on gothic instead of tenancy.
 type store struct {
 	db *sql.DB
 }
 
+// openStore opens the database and creates the table on first run. The app uses
+// an in-memory database unless DB_PATH is set.
 func openStore(path string) (*store, error) {
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
@@ -38,7 +50,7 @@ func openStore(path string) (*store, error) {
 			completed INTEGER NOT NULL DEFAULT 0
 		)
 	`); err != nil {
-		_ = db.Close()
+		db.Close()
 		return nil, err
 	}
 	return &store{db: db}, nil
@@ -48,21 +60,24 @@ func (s *store) close() error {
 	return s.db.Close()
 }
 
-func (s *store) list(ctx context.Context) (TodoData, error) {
+// list reads the full list and computes the derived fields the view needs. The
+// server owns these counts so the browser never recomputes them after an edit,
+// a filter change, or a reload.
+func (s *store) list(ctx context.Context) (app.TodoData, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id, title, completed FROM todos ORDER BY id`)
 	if err != nil {
-		return TodoData{}, err
+		return app.TodoData{}, err
 	}
-	defer func() { _ = rows.Close() }()
+	defer rows.Close()
 
-	todos := make([]Todo, 0)
+	todos := make([]app.Todo, 0)
 	active := 0
 	completed := 0
 	for rows.Next() {
-		var todo Todo
+		var todo app.Todo
 		var done int
 		if err := rows.Scan(&todo.ID, &todo.Title, &done); err != nil {
-			return TodoData{}, err
+			return app.TodoData{}, err
 		}
 		todo.Completed = done != 0
 		if todo.Completed {
@@ -73,14 +88,14 @@ func (s *store) list(ctx context.Context) (TodoData, error) {
 		todos = append(todos, todo)
 	}
 	if err := rows.Err(); err != nil {
-		return TodoData{}, err
+		return app.TodoData{}, err
 	}
 
 	word := "items"
 	if active == 1 {
 		word = "item"
 	}
-	return TodoData{
+	return app.TodoData{
 		Todos:          todos,
 		ActiveCount:    active,
 		CompletedCount: completed,
@@ -100,6 +115,7 @@ func (s *store) add(ctx context.Context, title string) error {
 	return err
 }
 
+// setTitle deletes the row when the new title is blank, matching TodoMVC.
 func (s *store) setTitle(ctx context.Context, id int64, title string) error {
 	title = strings.TrimSpace(title)
 	if title == "" {
@@ -129,35 +145,43 @@ func (s *store) clearCompleted(ctx context.Context) error {
 	return err
 }
 
-type procedures struct {
+// procedures implements the Procedures interface declared in src/app.go. The
+// generator produced RegisterProcedures, which adapts these methods to JSON
+// RPC: arguments are decoded, context comes from the request, and a returned
+// error becomes an RPC error.
+//
+// In the browser, an error from one of these methods ends up as TodoFailed,
+// which Update stores in model.Failure. Procedures are never called directly
+// from Update; they are always called inside a Cmd.
+type proceduresImpl struct {
 	store *store
 }
 
-func (p procedures) ListTodos(ctx context.Context) (TodoData, error) {
+func (p proceduresImpl) ListTodos(ctx context.Context) (app.TodoData, error) {
 	return p.store.list(ctx)
 }
 
-func (p procedures) AddTodo(ctx context.Context, title string) error {
+func (p proceduresImpl) AddTodo(ctx context.Context, title string) error {
 	return p.store.add(ctx, title)
 }
 
-func (p procedures) SetTodoTitle(ctx context.Context, args SetTodoTitleArgs) error {
+func (p proceduresImpl) SetTodoTitle(ctx context.Context, args app.SetTodoTitleArgs) error {
 	return p.store.setTitle(ctx, args.ID, args.Title)
 }
 
-func (p procedures) ToggleTodo(ctx context.Context, id int64) error {
+func (p proceduresImpl) ToggleTodo(ctx context.Context, id int64) error {
 	return p.store.toggle(ctx, id)
 }
 
-func (p procedures) SetAllCompleted(ctx context.Context, completed bool) error {
+func (p proceduresImpl) SetAllCompleted(ctx context.Context, completed bool) error {
 	return p.store.setAllCompleted(ctx, completed)
 }
 
-func (p procedures) DeleteTodo(ctx context.Context, id int64) error {
+func (p proceduresImpl) DeleteTodo(ctx context.Context, id int64) error {
 	return p.store.delete(ctx, id)
 }
 
-func (p procedures) ClearCompleted(ctx context.Context) error {
+func (p proceduresImpl) ClearCompleted(ctx context.Context) error {
 	return p.store.clearCompleted(ctx)
 }
 
@@ -170,31 +194,30 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer func() { _ = st.close() }()
+	defer st.close()
 
 	addr := ":8080"
 	if port := os.Getenv("PORT"); port != "" {
 		addr = ":" + port
 	}
-
 	log.Fatal(http.ListenAndServe(addr, newRouter(st)))
 }
 
 func newRouter(st *store) http.Handler {
-	var registered gothic.ProcedureList
-	RegisterProcedures(&registered, procedures{store: st})
+	var procedures gothic.ProcedureList
+	app.RegisterProcedures(&procedures, proceduresImpl{store: st})
 
 	r := chi.NewRouter()
 	r.Handle("/_gothic/*", gothic.Assets())
-	r.Method(http.MethodPost, "/_gothic/rpc/{name}", gothic.RPC(registered))
+	r.Method(http.MethodPost, "/_gothic/rpc/{name}", gothic.RPC(procedures))
 	r.Get("/style.css", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/css; charset=utf-8")
 		_, _ = w.Write(styleCSS)
 	})
 	r.Handle("/*", gothic.PageHandler(
-		gothic.NewAppFunc(func(r *http.Request) Model {
+		gothic.NewAppFunc(func(r *http.Request) app.Model {
 			data, err := st.list(r.Context())
-			model := NewModelAt(data, r.URL.Path)
+			model := app.NewModel(data)
 			if err != nil {
 				model.Failure = err.Error()
 			}
