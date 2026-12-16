@@ -74,6 +74,14 @@ type Text struct {
 
 func (*Text) node() {}
 
+// Raw is trusted static HTML markup.
+type Raw struct {
+	NodePosition
+	Value string
+}
+
+func (*Raw) node() {}
+
 // Interpolation is an inline { expression } node.
 type Interpolation struct {
 	NodePosition

@@ -38,14 +38,14 @@ var htmlNames = map[string]bool{
 	"Div": true, "Section": true, "Header": true, "Footer": true, "Ul": true,
 	"Li": true, "P": true, "Span": true, "Strong": true, "H1": true,
 	"Label": true, "A": true, "Button": true, "Input": true, "Textarea": true,
-	"Select": true, "Option": true, "Form": true, "Details": true, "Summary": true,
+	"Select": true, "Option": true, "Form": true, "Details": true, "Summary": true, "Dialog": true,
 	"Dl": true, "Dt": true, "Dd": true, "Br": true, "Main": true, "Article": true,
 	"Nav": true, "Aside": true, "H2": true, "H3": true, "H4": true, "Img": true,
 	"Ol": true, "Pre": true, "Code": true, "Em": true, "Blockquote": true,
 	"Hr": true, "Table": true, "Thead": true, "Tbody": true, "Tr": true,
 	"Th": true, "Td": true, "Static": true, "Children": true, "Group": true,
 	"Slot": true, "Text": true, "Island": true,
-	"IslandProps": true, "IslandNamed": true, "IslandPropsNamed": true,
+	"IslandProps": true, "IslandNamed": true, "IslandPropsNamed": true, "Raw": true,
 	"If": true, "For": true, "Keyed": true, "Emit": true, "Tag": true,
 }
 
@@ -64,7 +64,7 @@ var eventNames = map[string]bool{
 	"OnChange": true, "OnChangeMsg": true, "OnInput": true, "OnInputMsg": true,
 	"On": true, "OnFunc": true,
 	"EventKey": true, "EventTargetValue": true, "EventTargetChecked": true,
-	"EventTargetScrollTop": true,
+	"EventTargetScrollTop": true, "EventNewState": true,
 }
 
 // File is one parsed Go source file.
@@ -547,6 +547,9 @@ func (t *translator) rewriteEventHelpers(expr ast.Expr) ast.Expr {
 		case "EventTargetScrollTop":
 			c.Replace(selector(selector(ast.NewIdent("event"), "target"), "scrollTop"))
 			return false
+		case "EventNewState":
+			c.Replace(selector(ast.NewIdent("event"), "newState"))
+			return false
 		}
 		return true
 	}, nil)
@@ -571,6 +574,13 @@ func (t *translator) translateNode(expr ast.Expr) (parser.Node, error) {
 	call, ok := expr.(*ast.CallExpr)
 	if !ok {
 		return nil, parser.PosError(t.pos(expr.Pos()), "use an html element call", "unsupported view expression %s", formatExpr(expr))
+	}
+	if t.isHTMLCall(call, "Raw") {
+		value, ok := stringLit(call.Args, 0)
+		if !ok || len(call.Args) != 1 {
+			return nil, parser.PosError(t.pos(call.Pos()), "use a string literal for html.Raw", "html.Raw expects one string literal")
+		}
+		return &parser.Raw{NodePosition: t.pos(call.Pos()), Value: value}, nil
 	}
 	if t.isHTMLCall(call, "Static") {
 		value, ok := stringLit(call.Args, 0)
@@ -1033,6 +1043,9 @@ func rewriteEvent(expr ast.Expr, param string) ast.Expr {
 			return false
 		case "TargetScrollTop":
 			c.Replace(selector(selector(ast.NewIdent("event"), "target"), "scrollTop"))
+			return false
+		case "NewState":
+			c.Replace(selector(ast.NewIdent("event"), "newState"))
 			return false
 		case "PreventDefault":
 			c.Replace(&ast.CallExpr{Fun: selector(ast.NewIdent("event"), "preventDefault")})

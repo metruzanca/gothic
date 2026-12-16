@@ -7,6 +7,9 @@
 package html
 
 import (
+	"context"
+	"io"
+
 	"github.com/metruzanca/gothic"
 	"github.com/metruzanca/gothic/html/attr"
 	"github.com/metruzanca/gothic/internal/attribute"
@@ -17,6 +20,16 @@ type Attr []attr.Attribute
 
 // Element constructors. Each returns a gothic.Component that renders one HTML
 // element with the given attributes and children.
+
+type rawNode struct{ value string }
+
+func (n *rawNode) Render(ctx context.Context, w io.Writer) error {
+	_, err := io.WriteString(w, n.value)
+	return err
+}
+
+// Raw renders trusted static HTML markup verbatim.
+func Raw(markup string) gothic.Component { return &rawNode{value: markup} }
 
 func element(tag string, attrs Attr, children ...gothic.Component) gothic.Component {
 	return &elementNode{tag: tag, attrs: attribute.Flatten(attrs), children: children}
@@ -110,6 +123,11 @@ func Option(attrs Attr, children ...gothic.Component) gothic.Component {
 // Form renders a form element.
 func Form(attrs Attr, children ...gothic.Component) gothic.Component {
 	return element("form", attrs, children...)
+}
+
+// Dialog renders a dialog element.
+func Dialog(attrs Attr, children ...gothic.Component) gothic.Component {
+	return element("dialog", attrs, children...)
 }
 
 // Details renders a details element.

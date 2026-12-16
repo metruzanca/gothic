@@ -945,6 +945,12 @@ func (g *gen) branchNodes(nodes []parser.Node, ctx exprCtx, build *strings.Build
 		switch c := node.(type) {
 		case *parser.Text:
 			fmt.Fprintf(build, "  frag.appendChild(document.createTextNode(%s));\n", jsString(c.Value))
+		case *parser.Raw:
+			rawVar := fmt.Sprintf("__raw%d", g.varN)
+			g.varN++
+			fmt.Fprintf(build, "  const %s = document.createElement(\"template\");\n", rawVar)
+			fmt.Fprintf(build, "  %s.innerHTML = %s;\n", rawVar, jsString(c.Value))
+			fmt.Fprintf(build, "  frag.appendChild(%s.content);\n", rawVar)
 		case *parser.Interpolation:
 			idx := g.textN
 			g.textN++
@@ -1144,6 +1150,8 @@ func (g *gen) emitDOM(sb *strings.Builder, el *parser.Element, locals map[string
 		switch c := child.(type) {
 		case *parser.Text:
 			fmt.Fprintf(sb, "  %s.appendChild(document.createTextNode(%s));\n", v, jsString(c.Value))
+		case *parser.Raw:
+			fmt.Fprintf(sb, "  %s.insertAdjacentHTML(\"beforeend\", %s);\n", v, jsString(c.Value))
 		case *parser.Interpolation:
 			idx := g.textN
 			g.textN++

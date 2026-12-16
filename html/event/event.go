@@ -82,3 +82,6 @@ func EventTargetChecked() bool { return false }
 
 // EventTargetScrollTop returns the event target scroll position in the browser.
 func EventTargetScrollTop() int { return 0 }
+
+// EventNewState returns newState for a native popover toggle event.
+func EventNewState() string { return "" }

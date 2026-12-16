@@ -149,6 +149,8 @@ func expandNode(n Node, env map[string]ast.Expr, attrEnv map[string][]Attribute,
 	switch n := n.(type) {
 	case *Text:
 		return &Text{NodePosition: n.NodePosition, Value: n.Value}, nil
+	case *Raw:
+		return &Raw{NodePosition: n.NodePosition, Value: n.Value}, nil
 	case *Interpolation:
 		return &Interpolation{NodePosition: n.NodePosition, Expr: substExpr(n.Expr, env)}, nil
 	case *Element:

@@ -141,6 +141,8 @@ func numberNode(n gothic.Component, c *counts) error {
 		return numberElement(n, c)
 	case *staticTextNode:
 		return nil
+	case *rawNode:
+		return nil
 	case *textNode:
 		n.marker = c.textN
 		c.textN++
@@ -261,6 +263,9 @@ func renderNodeKey(ctx context.Context, w io.Writer, n gothic.Component, c *coun
 		return renderElement(ctx, w, n, c, key, false, key != "")
 	case *staticTextNode:
 		_, err := io.WriteString(w, stdhtml.EscapeString(n.value))
+		return err
+	case *rawNode:
+		_, err := io.WriteString(w, n.value)
 		return err
 	case *textNode:
 		if _, err := io.WriteString(w, fmt.Sprintf("<!--g:text:%d:open-->", n.marker)); err != nil {
