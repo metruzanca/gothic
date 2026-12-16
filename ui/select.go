@@ -91,6 +91,7 @@ func SelectTrigger(state SelectState, props SelectTriggerProps, children ...goth
 			attr.Bind("aria-controls", state.ID+"-popup"),
 			attr.Bind("aria-expanded", dom.If(state.Open, "true", "false")),
 			attr.Bind("data-open", dom.If(state.Open, "true", "")),
+			attr.Bind("style", "anchor-name: --"+state.ID+"-anchor"),
 			attr.Spread(props.Attrs),
 			event.OnClick(SelectOpenChanged{ID: state.ID, Open: !state.Open}),
 		},
@@ -115,10 +116,12 @@ func SelectPopup(state SelectState, props SelectPopupProps, children ...gothic.C
 			attr.Attr("data-part", "select-popup"),
 			attr.Bind("id", state.ID+"-popup"),
 			attr.Attr("role", "listbox"),
+			attr.Roving("[role=option]", false),
 			attr.Bind("aria-labelledby", state.ID+"-trigger"),
 			attr.Attr("popover", "auto"),
 			attr.Popover(state.Open),
 			attr.Bind("data-open", dom.If(state.Open, "true", "")),
+			attr.Bind("style", "position-anchor: --"+state.ID+"-anchor; position-area: bottom span-right; inset: auto"),
 			attr.Spread(props.Attrs),
 			event.OnFunc("toggle", func(e gothic.Event) gothic.Msg {
 				return SelectOpenChanged{ID: state.ID, Open: e.NewState() == "open"}

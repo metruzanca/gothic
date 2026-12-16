@@ -83,7 +83,7 @@ func TestTodoApp(t *testing.T) {
 	js, _ := io.ReadAll(res.Body)
 	res.Body.Close()
 	for _, want := range []string{
-		`import { attr, classToggle, entries, focus, ifBlock, len, list, on, px, readState, scroll, rpc, routeParams, routeBuild, visitClick, text, virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState }`,
+		`import { attr, classToggle, dialog, entries, focus, ifBlock, len, list, on, popover, px, readState, roving, scroll, rpc, routeParams, routeBuild, visitClick, text, virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState }`,
 		`window.addEventListener("popstate"`,
 		`{tag: "LocationChanged", Path: window.location.pathname, Query: window.location.search, Hash: window.location.hash}`,
 		`list(root, "0", (todo, i) => {`,

@@ -73,6 +73,7 @@ func TabsList(state TabsState, props TabsListProps, children ...gothic.Component
 			attr.Attr("data-part", "tabs-list"),
 			attr.Attr("role", "tablist"),
 			attr.Bind("aria-label", dom.Str(props.Label)),
+			attr.Roving("[role=tab]", true),
 			attr.Spread(props.Attrs),
 		},
 		html.Children(children...),

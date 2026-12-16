@@ -67,6 +67,7 @@ func PopoverTrigger(state PopoverState, props PopoverTriggerProps, children ...g
 			attr.Bind("popovertarget", state.ID+"-content"),
 			attr.Bind("aria-expanded", dom.If(state.Open, "true", "false")),
 			attr.Bind("data-open", dom.If(state.Open, "true", "")),
+			attr.Bind("style", "anchor-name: --"+state.ID+"-anchor"),
 			attr.Spread(props.Attrs),
 		},
 		html.Children(children...),
@@ -81,6 +82,7 @@ func PopoverContent(state PopoverState, props PopoverContentProps, children ...g
 			attr.Attr("popover", "auto"),
 			attr.Popover(state.Open),
 			attr.Bind("data-open", dom.If(state.Open, "true", "")),
+			attr.Bind("style", "position-anchor: --"+state.ID+"-anchor; position-area: bottom span-right; inset: auto"),
 			attr.Spread(props.Attrs),
 			event.OnFunc("toggle", func(e gothic.Event) gothic.Msg {
 				return PopoverOpenChanged{ID: state.ID, Open: e.NewState() == "open"}
