@@ -89,6 +89,16 @@ The end of a stateful component instance's lifecycle, when its model is
 discarded and late command results are ignored.
 _Avoid_: Destroy, detach, teardown
 
+**Dispose**:
+Ending an app or component lifetime by aborting in-flight work, clearing
+timers, stopping subscriptions, and running the optional `Destroy` method.
+_Avoid_: Teardown, cleanup
+
+**Lifetime**:
+The cancellation and resource scope owned by one app or one component
+instance, spanning its commands, timers, procedure calls, and subscriptions.
+_Avoid_: Scope, context
+
 **Props**:
 The struct of values passed from a caller to a component.
 _Avoid_: Arguments, attributes, parameters
@@ -156,6 +166,16 @@ _Avoid_: Callback, event, signal
 **Command (Cmd)**:
 A client-side unit of work that produces a message when it finishes.
 _Avoid_: Task, effect, job
+
+**Command failure**:
+The message the runtime delivers when a command throws or rejects, represented
+by `gothic.CommandFailed`.
+_Avoid_: Error event, crash
+
+**Subscription**:
+A declarative external event source returned by a model's `Subscriptions`
+method, started and stopped as model state changes.
+_Avoid_: Watcher, listener, stream
 
 **Dispatch**:
 Delivering a message to a model's update loop.

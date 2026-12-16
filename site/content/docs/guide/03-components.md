@@ -83,6 +83,27 @@ Call `Tabs(TabsProps{Items: model.Tabs})`. Props changes dispatch
 `gothic.PropsChanged`. `Init` is optional and runs on mount when defined.
 Removing the branch or keyed item unmounts the component and resets its state.
 
+Stateful components can also define `Subscriptions` and `Destroy` with the same
+API as the app model. Each instance owns its own subscriptions, commands, and
+timers:
+
+```go
+func (m ClockModel) Subscriptions() []gothic.Sub {
+	if !m.Running {
+		return nil
+	}
+	return []gothic.Sub{gothic.Every(time.Second, Tick{})}
+}
+
+func (m ClockModel) Destroy() {
+	// Optional user cleanup after automatic disposal.
+}
+```
+
+Unmounting a component cancels its in-flight commands and loaders, clears its
+timers, and stops its subscriptions. A rejected component command delivers
+`gothic.CommandFailed` to the component's `Update`.
+
 Each stateful component is rendered with a wrapper, a state script, and an
 island id. Its compiled client code lives in the generated
 `app_components_gothic.js` module beside the app module when the app has local

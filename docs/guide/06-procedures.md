@@ -73,6 +73,12 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 Commands are `func() gothic.Msg` closures. Compose several with `gothic.Batch`
 or `gothic.Sequence`, and return a message for every success and failure path.
 
+Client procedure calls are bound to the command's lifetime. Disposing a
+component or app, or replacing a previous `gothic.Latest` command, aborts the
+HTTP request. If a command lets a procedure error escape instead of handling it,
+the runtime dispatches `gothic.CommandFailed` with the procedure name, message,
+and code.
+
 ## Implement on the server
 
 The implementation is ordinary Go on your host. It owns the database, session,

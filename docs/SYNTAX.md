@@ -189,8 +189,8 @@ type Procedures interface {
 ```
 
 The generator emits `RegisterProcedures` and client stubs. Procedure calls work
-from `Update` and commands. Commands are `func() gothic.Msg` closures returned
-by `Init` or `Update`; use `gothic.Batch` and `gothic.Sequence` to compose them.
+from commands. Commands are `func() gothic.Msg` closures returned by `Init` or
+`Update`; use `gothic.Batch` and `gothic.Sequence` to compose them.
 For the client call pattern and server wiring with `gothic.ProcedureList` and
 the Laravel adapter, see [Procedures](guide/06-procedures.md) in the guide.
 
@@ -213,11 +213,13 @@ focus, reload, navigation, and measurements.
 
 ## Client Go subset
 
-`Init`, `Update`, commands, and view expressions compile a growing Go subset:
-field access, indexing and two-index slicing, map literals and indexing, `len`,
-`delete`, `append`, assignments, `++`/`--`, `if`, range loops over slices and
-maps with `break`/`continue`, non-type switches, procedure calls, and command
-closures. Three-index slices, `&^=`, labels, `goto`, `fallthrough`, and variable
+`Init`, `Update`, `Subscriptions`, `Destroy`, commands, and view expressions
+compile a growing Go subset: field access, indexing and two-index slicing, map
+literals and indexing, `len`, `delete`, `append`, assignments, `++`/`--`, `if`,
+range loops over slices and maps with `break`/`continue`, non-type switches,
+procedure calls in commands, `gothic.Tick`, `gothic.Latest`, subscription
+helpers, Go duration constants, built-in messages, and command closures.
+Three-index slices, `&^=`, labels, `goto`, `fallthrough`, and variable
 declarations in view expressions are not supported.
 
 ## Diagnostics and tooling

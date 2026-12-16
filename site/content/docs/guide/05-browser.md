@@ -45,3 +45,18 @@ event.OnScroll(func(e gothic.Event) gothic.Msg {
 
 `dom.Px`, `dom.Str`, `dom.StrOr`, `dom.True`, `dom.If`, `dom.ID`, `dom.Ptr`, and
 `dom.BoolPtr` format values consistently on server and client.
+
+## Send bridge
+
+Each mounted app has a serialized send handle. Browser code that lives outside
+Go event bindings can inject a message into the update loop:
+
+```js
+window.__gothicSend("app", { tag: "RefreshClicked" })
+```
+
+The first argument is the root id written on the server, normally the lowercase
+view name (`"app"`). The second argument is the JSON shape of a Go message:
+`tag` is the message type name and the remaining keys match its fields. Messages
+injected this way go through the same queue, update, render, and lifetime
+cleanup as view events. The handle is removed when the app is disposed.
