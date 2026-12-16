@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { createLifetime, createLoop, runCommand } from "./gothic.js";
+import { createLifetime, createLoop, createSubscriptions, runCommand } from "./gothic.js";
 
 function deferred() {
   let resolve;
@@ -258,4 +258,107 @@ test("runCommand Latest cancels the previous command at the same key", async () 
 
   assert.equal(firstAborted, true);
   assert.deepEqual(sent, [{ tag: "Second" }]);
+});
+
+function fakeEvents() {
+  const listeners = new Map();
+  return {
+    addEventListener(name, fn) {
+      if (!listeners.has(name)) listeners.set(name, new Set());
+      listeners.get(name).add(fn);
+    },
+    removeEventListener(name, fn) {
+      if (listeners.has(name)) listeners.get(name).delete(fn);
+    },
+    emit(name, event) {
+      for (const fn of [...(listeners.get(name) || [])]) fn(event);
+    },
+    count(name) {
+      return listeners.has(name) ? listeners.get(name).size : 0;
+    },
+  };
+}
+
+test("createSubscriptions runs and stops Every timers", () => {
+  const lifetime = createLifetime();
+  const sent = [];
+  const timers = new Map();
+  let next = 0;
+  const env = {
+    setInterval(fn, ms) {
+      const id = ++next;
+      timers.set(id, { fn, ms });
+      return id;
+    },
+    clearInterval(id) {
+      timers.delete(id);
+    },
+  };
+  const subs = createSubscriptions(lifetime, (msg) => sent.push(msg), env);
+
+  subs.sync([{ id: "tick", kind: "every", duration: 2000000000, msg: { tag: "A" } }]);
+  assert.equal(timers.size, 1);
+  assert.equal([...timers.values()][0].ms, 2000);
+  [...timers.values()][0].fn();
+  assert.deepEqual(sent, [{ tag: "A" }]);
+
+  subs.sync([{ id: "tick", kind: "every", duration: 2000000000, msg: { tag: "B" } }]);
+  assert.equal(timers.size, 1);
+  [...timers.values()][0].fn();
+  assert.deepEqual(sent, [{ tag: "A" }, { tag: "B" }]);
+
+  subs.sync([{ id: "tick", kind: "every", duration: 500000000, msg: { tag: "B" } }]);
+  assert.equal(timers.size, 1);
+  assert.equal([...timers.values()][0].ms, 500);
+
+  subs.sync([]);
+  assert.equal(timers.size, 0);
+
+  subs.sync([{ id: "tick", kind: "every", duration: 500000000, msg: { tag: "C" } }]);
+  assert.equal(timers.size, 1);
+  lifetime.dispose();
+  assert.equal(timers.size, 0);
+});
+
+test("createSubscriptions delivers visibility, online, and resize events", () => {
+  const lifetime = createLifetime();
+  const sent = [];
+  const win = fakeEvents();
+  win.innerWidth = 800;
+  win.innerHeight = 600;
+  const doc = fakeEvents();
+  doc.visibilityState = "visible";
+  const subs = createSubscriptions(lifetime, (msg) => sent.push(msg), { window: win, document: doc });
+
+  subs.sync([
+    { id: "vis", kind: "visibility" },
+    { id: "net", kind: "online" },
+    { id: "size", kind: "resize" },
+  ]);
+  assert.deepEqual(sent, [{ tag: "Resize", Width: 800, Height: 600 }]);
+
+  doc.visibilityState = "hidden";
+  doc.emit("visibilitychange");
+  win.emit("offline");
+  win.innerWidth = 1024;
+  win.innerHeight = 768;
+  win.emit("resize");
+  assert.deepEqual(sent.slice(1), [
+    { tag: "VisibilityChanged", Visible: false },
+    { tag: "OnlineChanged", Online: false },
+    { tag: "Resize", Width: 1024, Height: 768 },
+  ]);
+
+  assert.equal(doc.count("visibilitychange"), 1);
+  assert.equal(win.count("online"), 1);
+  assert.equal(win.count("resize"), 1);
+
+  subs.sync([]);
+  assert.equal(doc.count("visibilitychange"), 0);
+  assert.equal(win.count("online"), 0);
+  assert.equal(win.count("resize"), 0);
+
+  subs.sync([{ id: "vis2", kind: "visibility" }]);
+  lifetime.dispose();
+  assert.equal(doc.count("visibilitychange"), 0);
 });

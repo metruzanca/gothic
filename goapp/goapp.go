@@ -19,8 +19,10 @@ type App struct {
 	Init      *ast.FuncDecl
 	Update    *ast.FuncDecl
 	// Load initializes a component model from the request on the server.
-	Load     *ast.FuncDecl
-	Commands map[string]*ast.FuncDecl
+	Load *ast.FuncDecl
+	// Subscriptions declares the client event sources the app needs.
+	Subscriptions *ast.FuncDecl
+	Commands      map[string]*ast.FuncDecl
 	// ReferencedCommands are the command functions returned by Init or Update.
 	ReferencedCommands map[string]bool
 	// ProceduresType is the interface that embeds gothic.RPCService.
@@ -41,6 +43,7 @@ type Component struct {
 	Init               *ast.FuncDecl
 	Update             *ast.FuncDecl
 	Load               *ast.FuncDecl
+	Subscriptions      *ast.FuncDecl
 	Commands           map[string]*ast.FuncDecl
 	ReferencedCommands map[string]bool
 }
@@ -140,6 +143,8 @@ func parseSource(name string, src []byte, requireApp bool) (*App, error) {
 						app.Init = d
 					case "Update":
 						app.Update = d
+					case "Subscriptions":
+						app.Subscriptions = d
 					}
 					continue
 				}
@@ -162,6 +167,8 @@ func parseSource(name string, src []byte, requireApp bool) (*App, error) {
 					comp.Update = d
 				case "Load":
 					comp.Load = d
+				case "Subscriptions":
+					comp.Subscriptions = d
 				}
 				continue
 			}
@@ -199,6 +206,7 @@ func (a *App) ComponentApp(modelType string) *App {
 		Init:               comp.Init,
 		Update:             comp.Update,
 		Load:               comp.Load,
+		Subscriptions:      comp.Subscriptions,
 		Commands:           a.Commands,
 		ReferencedCommands: comp.ReferencedCommands,
 		ProceduresType:     a.ProceduresType,
@@ -420,6 +428,9 @@ func (a *App) Merge(other *App) {
 		if _, exists := a.Messages[name]; !exists {
 			a.Messages[name] = fields
 		}
+	}
+	if a.Subscriptions == nil {
+		a.Subscriptions = other.Subscriptions
 	}
 	if a.Components == nil {
 		a.Components = map[string]*Component{}

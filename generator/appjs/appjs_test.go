@@ -135,7 +135,7 @@ func TestGenerate(t *testing.T) {
 	}
 	src := string(out)
 	for _, want := range []string{
-		`import { attr, classToggle, createLifetime, createLoop, dialog, entries, focus, ifBlock, len, list, on, popover, px, readState, registerApp, roving, runCommand, scroll, rpc, routeParams, routeBuild, visitClick, text, virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState } from "/_gothic/runtime.js";`,
+		`import { attr, classToggle, createLifetime, createLoop, createSubscriptions, dialog, entries, focus, ifBlock, len, list, on, popover, px, readState, registerApp, roving, runCommand, scroll, rpc, routeParams, routeBuild, visitClick, text, virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState } from "/_gothic/runtime.js";`,
 		`const Ping = (__scope) => rpc("Ping", [], __scope);`,
 		`on(root, "0", "click", (event) => dispatch({tag: "PingClicked"}));`,
 		`const renderList0 = list(root, "0", (m, __i0) => {`,
@@ -2199,7 +2199,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 	src := string(out)
 	for _, want := range []string{
 		`"height:" + px(model.Top)`,
-		`import { attr, classToggle, createLifetime, createLoop, dialog, entries, focus, ifBlock, len, list, on, popover, px, readState, registerApp, roving, runCommand, scroll, rpc, routeParams, routeBuild, visitClick, text, virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState }`,
+		`import { attr, classToggle, createLifetime, createLoop, createSubscriptions, dialog, entries, focus, ifBlock, len, list, on, popover, px, readState, registerApp, roving, runCommand, scroll, rpc, routeParams, routeBuild, visitClick, text, virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState }`,
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("generated JS missing %q\n\n%s", want, src)
@@ -2879,5 +2879,111 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 	_, err = appjs.Generate(view, app, appjs.Options{FileName: "p.gth"})
 	if err == nil || !strings.Contains(err.Error(), "can only be called from commands") {
 		t.Fatalf("error = %v", err)
+	}
+}
+
+func TestGenerateSubscriptions(t *testing.T) {
+	view, err := parser.ParseViews("subs.gth", []byte(`package app
+
+view App(model Model) {
+	<div>{ model.Polls }</div>
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, err := goapp.ParseSource("app.go", []byte(`package app
+
+type Model struct {
+	Polling bool
+	Polls   int
+}
+type Poll struct{}
+
+func (m Model) Init() Cmd { return nil }
+func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
+func (m Model) Subscriptions() []gothic.Sub {
+	if !m.Polling {
+		return nil
+	}
+	return []gothic.Sub{
+		gothic.Every(time.Second, Poll{}),
+		gothic.OnVisibility(),
+		gothic.OnOnline(),
+		gothic.OnResize(),
+	}
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := appjs.Generate(view, app, appjs.Options{
+		FileName:   "subs.gth",
+		RuntimeURL: "/_gothic/runtime.js",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(out)
+	for _, want := range []string{
+		`function subscriptions(m) {`,
+		`if (!m.Polling) {`,
+		`return null;`,
+		`kind: "every", duration: 1000000000, msg: {tag: "Poll"}`,
+		`kind: "visibility"`,
+		`kind: "online"`,
+		`kind: "resize"`,
+		`const subscriptionManager = createSubscriptions(lifetime, dispatch);`,
+		`subscriptionManager.sync(subscriptions(model));`,
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("generated JS missing %q\n\n%s", want, src)
+		}
+	}
+}
+
+func TestGenerateComponentSubscriptions(t *testing.T) {
+	view, err := parser.ParseViews("clk.gth", []byte(`package ui
+
+view Clock(model ClockModel) {
+	<div>{ model.Now }</div>
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, err := goapp.ParseComponents("clock.go", []byte(`package ui
+
+type ClockModel struct{ Now int }
+type Tick struct{}
+
+func (m ClockModel) Init() Cmd { return nil }
+func (m ClockModel) Update(msg Msg) (ClockModel, Cmd) { return m, nil }
+func (m ClockModel) Subscriptions() []gothic.Sub {
+	return []gothic.Sub{gothic.Every(time.Second, Tick{})}
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := appjs.GenerateComponents([]*generator.Stateful{{
+		Name: "Clock", View: view.Templates[0], App: app.ComponentApp("ClockModel"),
+		ModelJSON: `{"Now":0}`, ModelType: "ClockModel",
+		MountFunc: "mountClock", CreateFunc: "createClock",
+	}}, appjs.Options{FileName: "clock.gth"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(out)
+	for _, want := range []string{
+		`function subscriptions(m) {`,
+		`return [{ id: "clock.go:9:22", kind: "every", duration: 1000000000, msg: {tag: "Tick"} }];`,
+		`const subscriptionManager = createSubscriptions(lifetime, dispatch);`,
+		`subscriptionManager.sync(subscriptions(model));`,
+		`destroy() { if (!lifetime.alive) return; lifetime.dispose(); loop.dispose(); }`,
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("generated component JS missing %q\n\n%s", want, src)
+		}
 	}
 }

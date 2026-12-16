@@ -206,6 +206,105 @@ export function runCommand(cmd, lifetime, send) {
   })();
 }
 
+export function createSubscriptions(lifetime, send, env = {}) {
+  const win = env.window !== undefined ? env.window : (typeof window !== "undefined" ? window : null);
+  const doc = env.document !== undefined ? env.document : (typeof document !== "undefined" ? document : null);
+  const setIntervalFn = env.setInterval || globalThis.setInterval;
+  const clearIntervalFn = env.clearInterval || globalThis.clearInterval;
+  const active = new Map();
+
+  function stopEntry(entry) {
+    if (entry && typeof entry.stop === "function") entry.stop();
+  }
+
+  function start(sub, entry) {
+    if (!lifetime.alive) return null;
+    switch (sub.kind) {
+      case "every": {
+        const ms = Math.max(0, Number(sub.duration) / 1e6);
+        const timer = setIntervalFn(() => {
+          if (!lifetime.alive) return;
+          const msg = entry.descriptor.msg;
+          if (msg != null) send(msg);
+        }, ms);
+        entry.stop = () => clearIntervalFn(timer);
+        return true;
+      }
+      case "visibility": {
+        if (!doc || typeof doc.addEventListener !== "function") return null;
+        const handler = () => {
+          const hidden = doc.visibilityState === "hidden" || !!doc.hidden;
+          send({ tag: "VisibilityChanged", Visible: !hidden });
+        };
+        doc.addEventListener("visibilitychange", handler);
+        entry.stop = () => doc.removeEventListener("visibilitychange", handler);
+        return true;
+      }
+      case "online": {
+        if (!win || typeof win.addEventListener !== "function") return null;
+        const onOnline = () => send({ tag: "OnlineChanged", Online: true });
+        const onOffline = () => send({ tag: "OnlineChanged", Online: false });
+        win.addEventListener("online", onOnline);
+        win.addEventListener("offline", onOffline);
+        entry.stop = () => {
+          win.removeEventListener("online", onOnline);
+          win.removeEventListener("offline", onOffline);
+        };
+        return true;
+      }
+      case "resize": {
+        if (!win || typeof win.addEventListener !== "function") return null;
+        const handler = () => {
+          send({ tag: "Resize", Width: Number(win.innerWidth) || 0, Height: Number(win.innerHeight) || 0 });
+        };
+        win.addEventListener("resize", handler);
+        entry.stop = () => win.removeEventListener("resize", handler);
+        handler();
+        return true;
+      }
+      default:
+        return null;
+    }
+  }
+
+  function sync(subs) {
+    if (!lifetime.alive) return;
+    const next = new Map();
+    for (const sub of subs || []) {
+      if (!sub || !sub.id) continue;
+      next.set(sub.id, sub);
+    }
+    for (const [id, entry] of active) {
+      if (!next.has(id)) {
+        stopEntry(entry);
+        active.delete(id);
+      }
+    }
+    for (const [id, sub] of next) {
+      const previous = active.get(id);
+      if (previous) {
+        if (previous.descriptor.kind === sub.kind) {
+          if (sub.kind !== "every" || previous.descriptor.duration === sub.duration) {
+            previous.descriptor = sub;
+            continue;
+          }
+        }
+        stopEntry(previous);
+        active.delete(id);
+      }
+      const entry = { descriptor: sub, stop: null };
+      if (start(sub, entry)) active.set(id, entry);
+    }
+  }
+
+  lifetime.onDispose(() => {
+    for (const entry of active.values()) stopEntry(entry);
+    active.clear();
+  });
+
+  return { sync };
+}
+
 export function registerApp(root, dispose) {
   let onPageHide = null;
   const run = () => {
