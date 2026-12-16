@@ -281,11 +281,18 @@ func loadExternalGoComponents(s *source, appSrc []byte, registry viewparser.Comp
 			if statefulNames[t.Name] || isStatefulTemplate(t, pkgApp) {
 				continue
 			}
-			if len(t.ParamList) == 1 && t.ParamList[0].Name == "props" {
-				if spec, ok := pkgApp.Messages[t.ParamList[0].Type]; ok {
-					orig := t.ParamList[0].Type
+			propsIdx := -1
+			for i := len(t.ParamList) - 1; i >= 0; i-- {
+				if t.ParamList[i].Name == "props" {
+					propsIdx = i
+					break
+				}
+			}
+			if propsIdx >= 0 {
+				if spec, ok := pkgApp.Messages[t.ParamList[propsIdx].Type]; ok {
+					orig := t.ParamList[propsIdx].Type
 					qualified := manifest.Alias + "." + orig
-					t.ParamList[0].Type = qualified
+					t.ParamList[propsIdx].Type = qualified
 					fields := make([]viewparser.Param, len(spec))
 					for i, field := range spec {
 						fields[i] = viewparser.Param{Name: field.Name, Type: field.Type}

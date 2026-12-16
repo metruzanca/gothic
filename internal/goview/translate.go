@@ -447,9 +447,6 @@ func (t *translator) translateTemplate(name string, fn *ast.FuncDecl, stateful b
 	if len(params) == 0 {
 		return nil, parser.PosError(pos, "a view takes one model or props parameter", "view %s must take one parameter", name)
 	}
-	if !stateful && len(params) > 1 {
-		return nil, parser.PosError(pos, "a view takes one model or props parameter", "view %s must take one parameter", name)
-	}
 	if stateful && len(params) > 2 {
 		return nil, parser.PosError(pos, "a stateful view takes a model and an optional props parameter", "stateful view %s must take at most two parameters", name)
 	}
@@ -745,31 +742,40 @@ func (t *translator) translateTag(call *ast.CallExpr) (parser.Node, error) {
 
 func (t *translator) translateComponentCall(call *ast.CallExpr, name string) (parser.Node, error) {
 	cc := &parser.ComponentCall{NodePosition: t.pos(call.Pos()), Name: name}
-	index := 0
-	if len(call.Args) > 0 {
-		if lit, ok := call.Args[0].(*ast.CompositeLit); ok {
-			for _, elt := range lit.Elts {
-				kv, ok := elt.(*ast.KeyValueExpr)
-				if !ok {
-					return nil, parser.PosError(t.pos(elt.Pos()), "name every props field", "component %s props must use named fields", name)
-				}
-				key, ok := kv.Key.(*ast.Ident)
-				if !ok {
-					return nil, parser.PosError(t.pos(kv.Key.Pos()), "use a field name", "invalid component prop")
-				}
-				if lit, ok := kv.Value.(*ast.CompositeLit); ok && t.file.isAttrLiteral(lit) {
-					attrs, err := t.translateAttrs(kv.Value)
-					if err != nil {
-						return nil, err
-					}
-					t.rewriteAttrList(attrs)
-					cc.Props = append(cc.Props, parser.Prop{Name: key.Name, Attrs: attrs})
-					continue
-				}
-				cc.Props = append(cc.Props, parser.Prop{Name: key.Name, Value: kv.Value})
-			}
-			index = 1
+	propsIndex := -1
+	for i, arg := range call.Args {
+		if _, ok := arg.(*ast.CompositeLit); ok {
+			propsIndex = i
+			break
 		}
+	}
+	index := 0
+	if propsIndex >= 0 {
+		for i := 0; i < propsIndex; i++ {
+			cc.Args = append(cc.Args, call.Args[i])
+		}
+		lit := call.Args[propsIndex].(*ast.CompositeLit)
+		for _, elt := range lit.Elts {
+			kv, ok := elt.(*ast.KeyValueExpr)
+			if !ok {
+				return nil, parser.PosError(t.pos(elt.Pos()), "name every props field", "component %s props must use named fields", name)
+			}
+			key, ok := kv.Key.(*ast.Ident)
+			if !ok {
+				return nil, parser.PosError(t.pos(kv.Key.Pos()), "use a field name", "invalid component prop")
+			}
+			if lit, ok := kv.Value.(*ast.CompositeLit); ok && t.file.isAttrLiteral(lit) {
+				attrs, err := t.translateAttrs(kv.Value)
+				if err != nil {
+					return nil, err
+				}
+				t.rewriteAttrList(attrs)
+				cc.Props = append(cc.Props, parser.Prop{Name: key.Name, Attrs: attrs})
+				continue
+			}
+			cc.Props = append(cc.Props, parser.Prop{Name: key.Name, Value: kv.Value})
+		}
+		index = propsIndex + 1
 	}
 	for _, arg := range call.Args[index:] {
 		child, err := t.translateNode(arg)

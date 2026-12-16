@@ -255,6 +255,9 @@ func expandComponentCall(call *ComponentCall, env map[string]ast.Expr, attrEnv m
 		return nil, fmt.Errorf("unknown component %s", call.Name)
 	}
 	if component.Stateful {
+		if len(call.Args) > 0 {
+			return nil, fmt.Errorf("stateful component %s does not accept leading arguments yet", call.Name)
+		}
 		props := make([]Prop, len(call.Props))
 		for i, prop := range call.Props {
 			if len(prop.Attrs) > 0 {
@@ -274,7 +277,11 @@ func expandComponentCall(call *ComponentCall, env map[string]ast.Expr, attrEnv m
 				return nil, fmt.Errorf("stateful component %s declares gothic.Children; render { props.Children } in its view", call.Name)
 			}
 		}
-		return &ComponentCall{NodePosition: call.NodePosition, Name: call.Name, Key: substExpr(call.Key, env), Props: props, Children: children}, nil
+		args := make([]ast.Expr, len(call.Args))
+		for i, arg := range call.Args {
+			args[i] = substExpr(arg, env)
+		}
+		return &ComponentCall{NodePosition: call.NodePosition, Name: call.Name, Key: substExpr(call.Key, env), Args: args, Props: props, Children: children}, nil
 	}
 	for _, name := range stack {
 		if name == call.Name {
@@ -285,18 +292,32 @@ func expandComponentCall(call *ComponentCall, env map[string]ast.Expr, attrEnv m
 		return nil, fmt.Errorf("component %s must have exactly one root element", call.Name)
 	}
 
-	if len(component.ParamList) != 1 || component.ParamList[0].Name != "props" {
-		return nil, fmt.Errorf("component %s must take one props struct: view %s(props %sProps)", call.Name, call.Name, call.Name)
+	propsIndex := -1
+	for i := len(component.ParamList) - 1; i >= 0; i-- {
+		if _, ok := propsTypes[component.ParamList[i].Type]; ok {
+			propsIndex = i
+			break
+		}
 	}
-	spec, ok := propsTypes[component.ParamList[0].Type]
-	if !ok {
-		return nil, fmt.Errorf("component %s: props type %s not found", call.Name, component.ParamList[0].Type)
+	if propsIndex < 0 {
+		if len(component.ParamList) == 1 && component.ParamList[0].Name == "props" {
+			return nil, fmt.Errorf("component %s: props type %s not found", call.Name, component.ParamList[0].Type)
+		}
+		return nil, fmt.Errorf("component %s must take one props struct", call.Name)
 	}
+	leading := component.ParamList[:propsIndex]
+	if len(call.Args) != len(leading) {
+		return nil, fmt.Errorf("component %s: got %d leading arguments, want %d", call.Name, len(call.Args), len(leading))
+	}
+	spec := propsTypes[component.ParamList[propsIndex].Type]
 	literal, fieldValues, attrValues, err := propsStructLiteral(component, spec, call, env, attrEnv)
 	if err != nil {
 		return nil, err
 	}
 	childEnv := map[string]ast.Expr{"props": literal}
+	for i, param := range leading {
+		childEnv[param.Name] = substExpr(call.Args[i], env)
+	}
 	for name, value := range fieldValues {
 		childEnv["props."+name] = value
 	}

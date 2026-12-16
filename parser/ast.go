@@ -123,6 +123,7 @@ type ComponentCall struct {
 	NodePosition
 	Name     string
 	Key      ast.Expr
+	Args     []ast.Expr
 	Props    []Prop
 	Children []Node
 }
