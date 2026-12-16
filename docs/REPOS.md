@@ -11,6 +11,12 @@ Archived repositories:
 - `get-hired` and `sherpa` stay frozen on their pinned gothic and Cathedral
   versions until their frameworks settle.
 
+User-facing reference and guide pages are mirrored between `docs/` and
+`site/content/docs/`: `SYNTAX.md`, `PITCH.md`, `MODULES.md`, `PLAN.md`,
+`RELEASING.md`, and `docs/guide/*.md`. `mise run check` fails when a mirrored
+pair differs. Maintainer-only pages such as this one and
+`docs/KNOWN_LIMITATIONS.md` live only in `docs/`.
+
 Generated view artifacts live beside the Go view package:
 
 - `*_gothic.js` is the compiled client module.

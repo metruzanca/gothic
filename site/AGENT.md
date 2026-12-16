@@ -25,6 +25,9 @@ maintainer and developer docs, including ADRs, and can differ from the site.
 - `site/content/docs/` holds the guide, reference pages, and integration guides:
   `docs/guides/backends.md` at `/guides/backends` and `docs/guides/laravel.md`
   at `/guides/laravel`.
+- The shared reference and guide pages (`SYNTAX.md`, `PITCH.md`, `MODULES.md`,
+  `PLAN.md`, `RELEASING.md`, and `docs/guide/*.md`) mirror the repository
+  `docs/` copies. Edit both; root `mise run check` diffs the pairs.
 - `sources` in `content.go` maps each markdown file to a route, title, and
   sidebar group. Its order drives the sidebar and previous/next links.
 - Edit links point at the main `gothic` repository. At deploy time the ref comes
