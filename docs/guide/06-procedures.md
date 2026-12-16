@@ -139,22 +139,22 @@ func main() {
 `gothic.Handler(app, procedures, doc)` composes the page, assets, and RPC routes
 on a stdlib mux when you do not need extra routes.
 
-With Cathedral, the server is already a registrar:
+With chi, mount the same pieces on a router:
 
 ```go
-s := cathedral.NewServer()
-RegisterProcedures(s, counter)
-s.MountApp("/", gothic.NewApp(Model{}), gothic.WithDocument(gothic.Document{
-	Title: "Counter",
-}))
-log.Fatal(s.ListenAndServe(":8080"))
+r := chi.NewRouter()
+r.Handle("/_gothic/*", gothic.Assets())
+r.Method(http.MethodPost, "/_gothic/rpc/{name}", gothic.RPC(procedures))
+r.Handle("/*", gothic.PageHandler(app, gothic.Document{Title: "Counter"}))
 ```
 
-With laravel-gothic, register on the Laravel router so procedures run through
-its session, CSRF, validation, and error handling:
+The examples under `examples/` use this shape.
+
+With the Laravel adapter, register on the Laravel router so procedures run
+through its session, CSRF, validation, and error handling:
 
 ```go
-RegisterProcedures(gothic.NewRegistrar(route), procedures{})
+RegisterProcedures(gothiclaravel.NewRegistrar(route), procedures{})
 ```
 
 See the [Laravel guide](https://gothic.run/guides/laravel) for the full host
@@ -162,8 +162,8 @@ setup.
 
 `gothic.RPC` accepts JSON and enforces POST, JSON or form content type,
 same-origin checks, and a request body limit. Hosts that own sessions or CSRF
-should register procedures through their own registrar instead, as Cathedral and
-laravel-gothic do.
+should register procedures through their own registrar instead, as the Laravel
+adapter does.
 
 ## Limits
 

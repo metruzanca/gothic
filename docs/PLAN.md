@@ -2,8 +2,8 @@
 
 > Status: proof of concept on the v0 line. Views are plain Go functions using
 > `github.com/metruzanca/gothic/html`. Stateful components are islands with
-> their own models. Hosts live in Cathedral, laravel-gothic, and other Go
-> servers.
+> their own models. The Laravel adapter lives in `laravel/`, and examples use chi
+> and standard `net/http`.
 
 ## Overview
 

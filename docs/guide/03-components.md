@@ -147,4 +147,4 @@ behavior, not CSS. Style parts with `data-part` and state with `data-*`.
 
 See [ui/README.md](https://github.com/metruzanca/gothic/blob/main/ui/README.md)
 and the Gothicbook demo in
-[cathedral/examples/gothicbook](https://github.com/metruzanca/cathedral/tree/main/examples/gothicbook).
+[examples/gothicbook](https://github.com/metruzanca/gothic/tree/main/examples/gothicbook).

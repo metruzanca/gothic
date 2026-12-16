@@ -72,8 +72,8 @@ go build
 - **Full hydration.** The client adopts server HTML instead of rebuilding it.
 - **Typed procedures.** Server functions become generated Go registrars and
   typed client calls.
-- **Host-agnostic.** Bring Cathedral, laravel-gothic, or any chi or `net/http`
-  server.
+- **Host-agnostic.** Bring Laravel Go with `gothic/laravel`, or any chi or
+  `net/http` server you own.
 
 ## Status
 

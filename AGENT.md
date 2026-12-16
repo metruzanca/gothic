@@ -19,15 +19,13 @@ gothic is the UI layer: the view compiler, client runtime, components,
 hydration, documents, `route`, `dom`, the CLI, and the mountable render and
 asset handlers. It owns no router, server, session, auth, or middleware.
 
-The chi server, middleware, CSRF, health checks, HTTP helpers, `gothicest`,
-sessions, auth, and runnable examples live in
-[cathedral](https://github.com/metruzanca/cathedral). Do not add server code
-back to this module.
+This repository also contains the Laravel adapter in `laravel/` and runnable
+examples in `examples/`. Core gothic still owns no router, session, auth, or
+persistence; examples use chi and standard `net/http`, and Laravel owns the
+backend in `laravel/`.
 
 ## Repositories
 
-- [cathedral](https://github.com/metruzanca/cathedral): reference host and examples.
-- [laravel-gothic](https://github.com/metruzanca/laravel-gothic): Laravel Go integration.
 - [gothic.run](https://github.com/metruzanca/gothic.run): documentation site.
 
 For local checkouts, check commands, generated artifact paths, and the

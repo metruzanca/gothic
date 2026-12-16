@@ -4,7 +4,7 @@ Gothic is the UI part of a full-stack Go app, split into small Go modules
 with independent versions. Core gothic contains the compiler, client runtime,
 views, components, hydration, documents, `route`, `dom`, and the render and
 asset handlers. It owns no server, router, session, or auth: bring Laravel Go
-with laravel-gothic, Cathedral, or a chi or `net/http` server of your own.
+with `gothic/laravel`, or a chi or `net/http` server of your own.
 
 | Module | Import path | Tag prefix | Depends on |
 |---|---|---|---|
@@ -12,6 +12,7 @@ with laravel-gothic, Cathedral, or a chi or `net/http` server of your own.
 | UI kit | `github.com/metruzanca/gothic/ui` | `ui/vX.Y.Z` | core |
 | Browser | `github.com/metruzanca/gothic/browser` | `browser/vX.Y.Z` | standard library |
 | Virtual | `github.com/metruzanca/gothic/virtual` | `virtual/vX.Y.Z` | standard library |
+| Laravel | `github.com/metruzanca/gothic/laravel` | `laravel/vX.Y.Z` | core, Laravel Go |
 
 Current releases:
 
@@ -21,6 +22,7 @@ Current releases:
 | UI kit | `ui/v0.5.0` |
 | Browser | `browser/v0.1.0` |
 | Virtual | `virtual/v0.1.0` |
+| Laravel | pre-release |
 
 ## Core
 
@@ -74,12 +76,18 @@ Headless window math for long lists. Use `WindowFor` for fixed rows and
 `VariableWindow` or `WindowForRows` for measured rows. The view stays in your
 app.
 
-## Hosts
+## Laravel
 
-The server, sessions, auth, test server, and runnable examples live in
-[cathedral](https://github.com/metruzanca/cathedral). The Laravel Go
-integration lives in
-[laravel-gothic](https://github.com/metruzanca/laravel-gothic).
+`github.com/metruzanca/gothic/laravel` (package `gothiclaravel`) runs gothic
+inside a Laravel Go application. Laravel owns routing, sessions, auth, CSRF,
+validation, and persistence. The module lives in `laravel/` and has its own
+release tag prefix, `laravel/vX.Y.Z`.
+
+## Examples
+
+Runnable examples live in `examples/`. They use chi and the gothic mountable
+handlers instead of a custom host. Gothicbook is a nested module deployed to the
+Gothic UI Railway service.
 
 ## Local development
 

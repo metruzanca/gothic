@@ -1,6 +1,6 @@
 # Releasing
 
-Release tags are the published versions. Gothic is split into four Go modules
+Release tags are the published versions. Gothic is split into five Go modules
 with independent versions:
 
 | Module | Path | Tag |
@@ -9,9 +9,7 @@ with independent versions:
 | UI kit | `github.com/metruzanca/gothic/ui` | `ui/vX.Y.Z` |
 | Browser | `github.com/metruzanca/gothic/browser` | `browser/vX.Y.Z` |
 | Virtual | `github.com/metruzanca/gothic/virtual` | `virtual/vX.Y.Z` |
-
-Cathedral and laravel-gothic are separate repositories with their own module
-tags.
+| Laravel adapter | `github.com/metruzanca/gothic/laravel` | `laravel/vX.Y.Z` |
 
 Only release the modules that changed. Tags are never moved or deleted. If a
 release is wrong, publish a new patch version. Releases stay on the v0 line
@@ -24,7 +22,7 @@ the tag, so the tagged commits are reachable from the default branch.
 
 ## Dependency order
 
-- `ui` requires a tagged core version.
+- `ui` and `laravel` require a tagged core version.
 - `browser` and `virtual` have no core dependency.
 
 Release core first when core changed. Then bump and tag the submodules that
@@ -48,7 +46,7 @@ semantic version understood by Go, such as `v1.2.3` or `v0.4.0`.
 ## Submodule release
 
 Each submodule tag uses the module directory as a prefix: `ui/vX.Y.Z`,
-`browser/vX.Y.Z`, or `virtual/vX.Y.Z`, never a plain `vX.Y.Z`.
+`browser/vX.Y.Z`, `virtual/vX.Y.Z`, or `laravel/vX.Y.Z`, never a plain `vX.Y.Z`.
 
 1. Bump the core requirement when the submodule depends on core:
 
@@ -71,6 +69,8 @@ git rm ui/go.work
 (cd ui && go test ./...)
 (cd browser && go test ./...)
 (cd virtual && go test ./...)
+(cd laravel && go test ./...)
+(cd laravel/example/todomvc && go test ./...)
 ```
 
 4. Commit the version bump, tag, and push:

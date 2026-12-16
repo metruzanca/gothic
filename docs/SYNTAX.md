@@ -184,9 +184,8 @@ type Procedures interface {
 The generator emits `RegisterProcedures` and client stubs. Procedure calls work
 from `Update` and commands. Commands are `func() gothic.Msg` closures returned
 by `Init` or `Update`; use `gothic.Batch` and `gothic.Sequence` to compose them.
-For the client call pattern and server wiring with `gothic.ProcedureList`,
-Cathedral, and laravel-gothic, see [Procedures](guide/06-procedures.md) in the
-guide.
+For the client call pattern and server wiring with `gothic.ProcedureList` and
+the Laravel adapter, see [Procedures](guide/06-procedures.md) in the guide.
 
 No-JS forms can post url-encoded fields to `/_gothic/rpc/<Name>` when the
 procedure takes one struct argument. Fields starting with `_` are reserved.

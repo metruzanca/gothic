@@ -1,17 +1,20 @@
 # Repository map
 
-The gothic project spans several local repositories. Keep multi-repo changes on
-matching branches and check them sequentially with `scripts/check-all.sh`.
+The active project lives in two local repositories. Check them sequentially
+with `scripts/check-all.sh` from `gothic`.
 
 | Repository | Local path | Role | Check |
 |---|---|---|---|
-| gothic | `../gothic` | Core compiler, runtime, `html` views, `ui`, `browser`, `virtual` | `mise run check` |
-| cathedral | `../cathedral` | Reference server, sessions, auth, examples | `mise run check` |
-| laravel-gothic | `../laravel-gothic` | Laravel Go integration and TodoMVC example | `mise run check` |
+| gothic | `../gothic` | Core compiler, runtime, `html` views, `ui`, `browser`, `virtual`, `laravel`, `examples` | `mise run check` |
 | gothic.run | `../gothic.run` | Documentation site | `mise run check` |
-| gothic-todomvc | `../gothic-todomvc` | Standalone TodoMVC example | `go generate ./src && go test ./...` |
-| get-hired | `../get-hired` | Personal job board app | `go generate ./... && go test ./...` |
-| sherpa | `../sherpa` | Bot with gothic admin app | `go generate ./internal/admin && go test ./...` |
+
+Frozen or archived repositories:
+
+- `cathedral` is archived. Old pinned versions remain fetchable for consumers
+  that still require it.
+- `laravel-gothic` is archived after the adapter moved to `gothic/laravel`.
+- `get-hired` and `sherpa` stay on their pinned gothic and Cathedral versions
+  until their frameworks settle.
 
 Generated view artifacts live beside the Go view package:
 
@@ -36,11 +39,9 @@ Core source layout:
 | `browser/` | Curated browser APIs |
 | `virtual/` | Long-list window math |
 | `ui/` | Headless UI kit |
+| `laravel/` | Laravel Go adapter nested module |
+| `examples/` | Run examples using chi and standard `net/http` |
 
 During local multi-repo development, use an untracked `go.work` file in each
 consumer repository. Do not commit `replace github.com/metruzanca/gothic => ...`
 lines in `go.mod`. Releases pin published versions after core and UI are tagged.
-
-Cathedral owns server, session, auth, CSRF, and `gothicest`; those packages moved
-out of core gothic. The Laravel integration and all example apps are consumers
-of the core modules.

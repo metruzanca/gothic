@@ -4,8 +4,6 @@ Gothic is a UI layer that compiles one application and its views into a server
 renderer and a client update loop. This glossary fixes the language used to
 describe that model.
 
-Host terms such as Server, Server scope, Session, Account, Guard, and CSRF live
-in [cathedral's glossary](https://github.com/metruzanca/cathedral/blob/main/GLOSSARY.md).
 
 ## Application
 

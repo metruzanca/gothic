@@ -5,10 +5,10 @@ that build HTML with `github.com/metruzanca/gothic/html`. One build renders on
 the server and compiles state and views to JavaScript for the browser, with no
 WebAssembly and no npm on the happy path.
 
-Bring a backend: [Cathedral](https://github.com/metruzanca/cathedral) is the
-minimalist in-house host, [laravel-gothic](https://github.com/metruzanca/laravel-gothic)
-runs gothic inside Laravel Go, and any chi or `net/http` server can mount gothic
-directly.
+Bring a backend: [gothic/laravel](https://github.com/metruzanca/gothic/tree/main/laravel)
+runs gothic inside Laravel Go when you want sessions, auth, CSRF, validation,
+and routing handled for you. Otherwise mount gothic on chi or `net/http` and
+keep your own minimal Go stack.
 
 This guide is meant to be read in order.
 
@@ -19,6 +19,6 @@ This guide is meant to be read in order.
 5. [Browser interop](05-browser.md)
 6. [Procedures](06-procedures.md)
 
-If you prefer to learn by reading code, Cathedral's `examples/` directory has
-working apps for every feature in this guide. For the full reference, keep
+If you prefer to learn by reading code, the repository's `examples/` directory
+has working apps for every feature in this guide. For the full reference, keep
 [SYNTAX.md](../SYNTAX.md) open.

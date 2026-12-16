@@ -12,13 +12,14 @@ view to JavaScript for the browser. There is no custom template syntax, no
 WebAssembly, and no npm on the happy path.
 
 Keep your server, router, sessions, auth, and database. Gothic is not a server,
-a router, or an auth system. Bring the backend you already run:
+a router, or an auth system. There are two ways to integrate it:
 
-- **Laravel Go** with [laravel-gothic](https://github.com/metruzanca/laravel-gothic).
-- **Cathedral**, the in-house minimalist chi host with sessions, auth, and
-  runnable examples.
-- **Your own backend**: mount gothic on any chi or `net/http` server with
-  `gothic.Handler`, `gothic.PageHandler`, and `gothic.Assets`.
+- **Laravel Go** with `gothic/laravel`: Laravel handles routing, sessions, auth,
+  CSRF, validation, and the HTML shell; gothic renders the pages and runs the
+  update loop.
+- **Your own Go backend**: mount gothic on any chi or `net/http` server with
+  `gothic.Handler`, `gothic.PageHandler`, and `gothic.Assets`. You own routing,
+  sessions, auth, and persistence.
 
 ## Goals
 
@@ -102,12 +103,16 @@ Stateful components are islands: a model type with `Init`, `Update`, `Load`,
 and `View` methods, plus a constructor that calls `html.Island` or
 `html.IslandProps`.
 
-## Hosts
+## Examples
 
-- [Cathedral](https://github.com/metruzanca/cathedral): reference host,
-  sessions, auth, and examples.
-- [laravel-gothic](https://github.com/metruzanca/laravel-gothic): Laravel Go
-  integration.
+Runnable examples live in [`examples/`](examples): Guestbook, components,
+nested components, pages, TodoMVC, router, virtualized lists, and Gothicbook.
+Each uses chi and standard `net/http`.
+
+## Laravel
+
+The Laravel Go adapter lives in [`laravel/`](laravel). It is a separate Go module
+(`github.com/metruzanca/gothic/laravel`) with package name `gothiclaravel`.
 
 ## Learn more
 
