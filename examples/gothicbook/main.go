@@ -14,6 +14,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/metruzanca/gothic"
+	"github.com/metruzanca/gothic/kit"
 )
 
 //go:embed style.css
@@ -102,7 +103,7 @@ func newRouter(counter *counterStore) http.Handler {
 			Description: "A tiny design system demo for the installable gothic UI kit.",
 			Image:       ogImageHref,
 			Icons:       []gothic.Icon{{Href: "/gothic-mark.svg", Type: "image/svg+xml"}},
-			Styles:      []string{styleHref},
+			Styles:      []string{styleHref, kit.StylesheetURL()},
 			ExtraHead:   themeScript,
 		},
 	))

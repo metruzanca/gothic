@@ -1,6 +1,7 @@
 package main
 
 //gothic:components github.com/metruzanca/gothic/ui
+//gothic:components github.com/metruzanca/gothic/kit
 
 import (
 	"context"
@@ -11,6 +12,7 @@ import (
 	"github.com/metruzanca/gothic/html"
 	"github.com/metruzanca/gothic/html/attr"
 	"github.com/metruzanca/gothic/html/event"
+	"github.com/metruzanca/gothic/kit"
 	"github.com/metruzanca/gothic/ui"
 )
 
@@ -27,24 +29,22 @@ type AccordionEntry struct {
 }
 
 type Model struct {
-	Path             string
-	Page             string
-	Wordmark         string
-	Count            int
-	Error            string
-	Name             string
-	NameError        string
-	Done             bool
-	Notify           bool
-	Tabs             []TabEntry
-	ActiveTab        string
-	Accordion        []AccordionEntry
-	OpenAccordion    string
-	Fruits           []ui.ComboboxItem
-	FruitValue       string
-	FruitLabel       string
-	FruitValues      []string
-	FruitValueLabels []string
+	Path           string
+	Page           string
+	Wordmark       string
+	Count          int
+	Error          string
+	Name           string
+	NameError      string
+	Done           ui.CheckboxState
+	Notify         ui.SwitchState
+	Tabs           []TabEntry
+	TabsState      ui.TabsState
+	Accordion      []AccordionEntry
+	AccordionState ui.AccordionState
+	Fruits         []ui.ComboboxItem
+	Fruit          ui.ComboboxState
+	FruitsMulti    ui.ComboboxState
 }
 
 type LocationChanged struct {
@@ -70,17 +70,17 @@ type Procedures interface {
 
 func NewModelAt(path string, count int) Model {
 	m := Model{
-		Path:             path,
-		Page:             pageForPath(path),
-		Wordmark:         wordmarkHref,
-		Count:            count,
-		Name:             "Ada",
-		ActiveTab:        "profile",
-		OpenAccordion:    "one",
-		FruitValue:       "banana",
-		FruitLabel:       "Banana",
-		FruitValues:      []string{"apple", "fig"},
-		FruitValueLabels: []string{"Apple", "Fig"},
+		Path:           path,
+		Page:           pageForPath(path),
+		Wordmark:       wordmarkHref,
+		Count:          count,
+		Name:           "Ada",
+		TabsState:      ui.TabsState{ID: "settings", Value: "profile"},
+		AccordionState: ui.AccordionState{ID: "faq", Value: "one"},
+		Done:           ui.NewCheckboxState("done"),
+		Notify:         ui.NewSwitchState("notify"),
+		Fruit:          ui.ComboboxState{ID: "fruit", Value: "banana"},
+		FruitsMulti:    ui.ComboboxState{ID: "fruits-multi", Values: []string{"apple", "fig"}},
 		Tabs: []TabEntry{
 			{ID: "profile", Label: "Profile", Panel: "Profile settings. The App owns the active tab."},
 			{ID: "notifications", Label: "Notifications", Panel: "Notification settings. Keyboard navigation is handled with onkeynav."},
@@ -166,42 +166,18 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		} else {
 			m.NameError = ""
 		}
-	case DoneChanged:
-		m.Done = !m.Done
-	case NotifyChanged:
-		m.Notify = !m.Notify
-	case TabClicked:
-		m.ActiveTab = msg.ID
-	case TabKey:
-		index := 0
-		for i, tab := range m.Tabs {
-			if tab.ID == m.ActiveTab {
-				index = i
-			}
-		}
-		switch msg.Key {
-		case "ArrowRight":
-			index = (index + 1) % len(m.Tabs)
-		case "ArrowLeft":
-			index = (index - 1 + len(m.Tabs)) % len(m.Tabs)
-		case "Home":
-			index = 0
-		case "End":
-			index = len(m.Tabs) - 1
-		}
-		m.ActiveTab = m.Tabs[index].ID
-	case AccordionClicked:
-		if m.OpenAccordion == msg.ID {
-			m.OpenAccordion = ""
-		} else {
-			m.OpenAccordion = msg.ID
-		}
+	case ui.CheckboxCheckedChanged:
+		m.Done, _ = m.Done.Update(msg)
+	case ui.SwitchCheckedChanged:
+		m.Notify, _ = m.Notify.Update(msg)
+	case ui.TabsValueChanged:
+		m.TabsState, _ = m.TabsState.Update(msg)
+	case ui.AccordionValueChanged:
+		m.AccordionState, _ = m.AccordionState.Update(msg)
 	case ui.ComboboxValueChanged:
-		m.FruitValue = msg.Value
-		m.FruitLabel = msg.Label
+		m.Fruit, _ = m.Fruit.Update(msg)
 	case ui.ComboboxValuesChanged:
-		m.FruitValues = msg.Values
-		m.FruitValueLabels = msg.Labels
+		m.FruitsMulti, _ = m.FruitsMulti.Update(msg)
 	}
 	return m, nil
 }
@@ -263,9 +239,9 @@ func (model Model) View() gothic.Component {
 				html.If(model.Page == "button",
 					html.Div(
 						html.Attr{attr.Class("row")},
-						ui.Button(ui.ButtonProps{Variant: dom.Ptr("primary"), Onclick: IncrementClicked{}}, html.Static("Increment on the server")),
-						ui.Button(ui.ButtonProps{Onclick: nil}, html.Static("Secondary")),
-						ui.Button(ui.ButtonProps{Disabled: dom.BoolPtr(true), Onclick: nil}, html.Static("Disabled")),
+						kit.Button(kit.ButtonProps{Variant: kit.ButtonPrimary, Onclick: IncrementClicked{}}, html.Static("Increment on the server")),
+						kit.Button(kit.ButtonProps{Variant: kit.ButtonSecondary}, html.Static("Secondary")),
+						kit.Button(kit.ButtonProps{Disabled: dom.BoolPtr(true)}, html.Static("Disabled")),
 					),
 				),
 				html.If(model.Page == "button",
@@ -278,8 +254,8 @@ func (model Model) View() gothic.Component {
 					html.Header(html.Attr{attr.Class("page-head")}, html.P(html.Attr{attr.Class("eyebrow")}, html.Static("primitive")), html.H1(nil, html.Static("Field"))),
 				),
 				html.If(model.Page == "field",
-					ui.Field(
-						ui.FieldProps{
+					kit.Field(
+						kit.FieldProps{
 							ID:          "name",
 							Label:       "Your name",
 							Description: dom.Ptr("The label and description are linked by id."),
@@ -298,8 +274,8 @@ func (model Model) View() gothic.Component {
 				html.If(model.Page == "field",
 					html.Div(
 						html.Attr{attr.Class("stack")},
-						ui.Checkbox(ui.CheckboxProps{ID: "done", Checked: model.Done, Onchange: DoneChanged{}}, html.Static("Done")),
-						ui.Switch(ui.SwitchProps{ID: "notify", Checked: model.Notify, Onchange: NotifyChanged{}}, html.Static("Notify me")),
+						kit.Checkbox(model.Done, kit.CheckboxProps{}, html.Static("Done")),
+						kit.Switch(model.Notify, kit.SwitchProps{}, html.Static("Notify me")),
 					),
 				),
 				html.If(model.Page == "field",
@@ -309,32 +285,24 @@ func (model Model) View() gothic.Component {
 					html.Header(html.Attr{attr.Class("page-head")}, html.P(html.Attr{attr.Class("eyebrow")}, html.Static("primitive")), html.H1(nil, html.Static("Tabs"))),
 				),
 				html.If(model.Page == "tabs",
-					ui.Tabs(
-						ui.TabsProps{},
-						ui.TabsList(
-							ui.TabsListProps{
-								Label:    dom.Ptr("Account settings"),
-								Onkeynav: TabKey{Key: event.EventKey()},
-							},
+					kit.Tabs(
+						model.TabsState,
+						kit.TabsProps{},
+						kit.TabsList(
+							model.TabsState,
+							kit.TabsListProps{Label: dom.Ptr("Account settings")},
 							html.For(model.Tabs, func(tab TabEntry, i int) gothic.Component {
-								return ui.TabsTrigger(
-									ui.TabsTriggerProps{
-										ID:       dom.ID("settings-tab", i),
-										Controls: dom.Ptr(dom.ID("settings-panel", i)),
-										Active:   model.ActiveTab == tab.ID,
-										Onclick:  TabClicked{ID: tab.ID},
-									},
+								return kit.TabsTrigger(
+									model.TabsState,
+									kit.TabsTriggerProps{Value: tab.ID},
 									html.Text(tab.Label),
 								)
 							}),
 						),
 						html.For(model.Tabs, func(tab TabEntry, i int) gothic.Component {
-							return ui.TabsPanel(
-								ui.TabsPanelProps{
-									ID:         dom.ID("settings-panel", i),
-									LabelledBy: dom.Ptr(dom.ID("settings-tab", i)),
-									Active:     model.ActiveTab == tab.ID,
-								},
+							return kit.TabsPanel(
+								model.TabsState,
+								kit.TabsPanelProps{Value: tab.ID},
 								html.Text(tab.Panel),
 							)
 						}),
@@ -344,26 +312,21 @@ func (model Model) View() gothic.Component {
 					html.Header(html.Attr{attr.Class("page-head")}, html.P(html.Attr{attr.Class("eyebrow")}, html.Static("primitive")), html.H1(nil, html.Static("Accordion"))),
 				),
 				html.If(model.Page == "accordion",
-					ui.Accordion(
-						ui.AccordionProps{},
+					kit.Accordion(
+						model.AccordionState,
+						kit.AccordionProps{},
 						html.For(model.Accordion, func(item AccordionEntry, i int) gothic.Component {
-							return ui.AccordionItem(
-								ui.AccordionItemProps{Open: model.OpenAccordion == item.ID},
-								ui.AccordionTrigger(
-									ui.AccordionTriggerProps{
-										ID:       dom.ID("accordion-trigger", i),
-										Controls: dom.Ptr(dom.ID("accordion-panel", i)),
-										Expanded: model.OpenAccordion == item.ID,
-										Onclick:  AccordionClicked{ID: item.ID},
-									},
+							return kit.AccordionItem(
+								model.AccordionState,
+								kit.AccordionItemProps{Value: item.ID},
+								kit.AccordionTrigger(
+									model.AccordionState,
+									kit.AccordionTriggerProps{Value: item.ID},
 									html.Text(item.Title),
 								),
-								ui.AccordionPanel(
-									ui.AccordionPanelProps{
-										ID:         dom.ID("accordion-panel", i),
-										LabelledBy: dom.Ptr(dom.ID("accordion-trigger", i)),
-										Expanded:   model.OpenAccordion == item.ID,
-									},
+								kit.AccordionPanel(
+									model.AccordionState,
+									kit.AccordionPanelProps{Value: item.ID},
 									html.Text(item.Body),
 								),
 							)
@@ -374,13 +337,9 @@ func (model Model) View() gothic.Component {
 					html.Header(html.Attr{attr.Class("page-head")}, html.P(html.Attr{attr.Class("eyebrow")}, html.Static("primitive")), html.H1(nil, html.Static("Combobox"))),
 				),
 				html.If(model.Page == "combobox",
-					ui.Combobox(ui.ComboboxProps{
-						ID:          "fruit",
+					kit.Combobox(model.Fruit, kit.ComboboxProps{
 						Items:       model.Fruits,
 						FieldLabel:  dom.Ptr("Fruit"),
-						Value:       dom.Ptr(model.FruitValue),
-						Label:       dom.Ptr(model.FruitLabel),
-						Values:      nil,
 						Placeholder: dom.Ptr("Pick a fruit"),
 						Name:        dom.Ptr("fruit"),
 						Clearable:   dom.BoolPtr(true),
@@ -388,17 +347,15 @@ func (model Model) View() gothic.Component {
 					}),
 				),
 				html.If(model.Page == "combobox",
-					html.P(html.Attr{attr.Class("server-count")}, html.Static("Selected: "), html.Text(model.FruitLabel), html.Static(" ("), html.Text(model.FruitValue), html.Static(")")),
+					html.P(html.Attr{attr.Class("server-count")}, html.Static("Selected: "), html.Text(model.Fruit.Value)),
 				),
 				html.If(model.Page == "combobox",
 					html.H2(nil, html.Static("Multiple")),
 				),
 				html.If(model.Page == "combobox",
-					ui.Combobox(ui.ComboboxProps{
-						ID:          "fruits-multi",
+					kit.Combobox(model.FruitsMulti, kit.ComboboxProps{
 						Items:       model.Fruits,
 						FieldLabel:  dom.Ptr("Favourite fruits"),
-						Values:      model.FruitValues,
 						Multiple:    dom.BoolPtr(true),
 						Placeholder: dom.Ptr("Pick several fruits"),
 						Name:        dom.Ptr("fruits"),
