@@ -99,12 +99,18 @@ func compileGoDir(dir string) ([]artifactGroup, int, error) {
 	}
 	stateful = append(stateful, external...)
 	propsTypeNames := usedPropsTypes(registry, stateful)
+	externalCalls, externalTypes, err := loadExternalCalls(dir)
+	if err != nil {
+		return nil, 0, err
+	}
 	jsSrc, err := appjs.Generate(expanded, app, appjs.Options{
 		FileName:            translated.AppFile.Path,
 		RuntimeURL:          "../runtime.js",
 		Stateful:            stateful,
 		ComponentsModuleURL: generator.ComponentsModuleURL(base),
 		PropsTypes:          propsTypeNames,
+		ExternalCalls:       externalCalls,
+		ExternalTypes:       externalTypes,
 	})
 	if err != nil {
 		return nil, 0, err

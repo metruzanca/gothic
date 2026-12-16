@@ -405,3 +405,93 @@ func (m Model) View() gothic.Component {
 		}
 	}
 }
+
+func TestGenerateExternalStateReducer(t *testing.T) {
+	repoRoot, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	gomod := "module example.com/extapp\n\ngo 1.26.0\n\nrequire github.com/metruzanca/gothic v0.0.0\n\nreplace github.com/metruzanca/gothic => " + repoRoot + "\n"
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(gomod), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "widget"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	widgetSrc := `package widget
+
+import "github.com/metruzanca/gothic"
+
+type ValueChanged struct {
+	ID    string
+	Value string
+}
+
+type State struct {
+	ID    string
+	Value string
+}
+
+func NewState(id string) State {
+	return State{ID: id}
+}
+
+func (s State) Update(msg gothic.Msg) (State, gothic.Cmd) {
+	switch msg := msg.(type) {
+	case ValueChanged:
+		if msg.ID == s.ID {
+			s.Value = msg.Value
+		}
+	}
+	return s, nil
+}
+`
+	if err := os.WriteFile(filepath.Join(dir, "widget", "widget.go"), []byte(widgetSrc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	appSrc := `package main
+
+import (
+	"github.com/metruzanca/gothic"
+	"github.com/metruzanca/gothic/html"
+	"github.com/metruzanca/gothic/html/attr"
+	"example.com/extapp/widget"
+)
+
+type Model struct {
+	Tabs widget.State
+}
+
+func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
+	m.Tabs, _ = m.Tabs.Update(msg)
+	return m, nil
+}
+
+func (m Model) View() gothic.Component {
+	return html.Div(html.Attr{attr.Class("app")}, html.Span(nil, html.Text(m.Tabs.Value)))
+}
+`
+	if err := os.WriteFile(filepath.Join(dir, "app.go"), []byte(appSrc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	if err := Generate(dir, &out); err != nil {
+		t.Fatal(err)
+	}
+	js, err := os.ReadFile(filepath.Join(dir, "app_gothic.js"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`function ext_widget_State_Update(s, msg) {`,
+		`s = {...s};`,
+		`case "ValueChanged":`,
+		`const __gothicErr1 = ext_widget_State_Update(m.Tabs, msg);`,
+		`m.Tabs = __gothicErr1[0];`,
+	} {
+		if !strings.Contains(string(js), want) {
+			t.Errorf("generated JS missing %q\n\n%s", want, js)
+		}
+	}
+}

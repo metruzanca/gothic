@@ -8,6 +8,7 @@ import (
 	"go/ast"
 	"go/format"
 	"go/token"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -28,6 +29,27 @@ type Options struct {
 	ProcedureNames map[string]bool
 	// PropsTypes are struct types that must compile to plain props objects.
 	PropsTypes map[string]bool
+	// ExternalCalls maps call expression positions to pure Go functions or
+	// methods from imported packages that must be compiled into the module.
+	ExternalCalls map[string]ExternalCall
+	// ExternalTypes are type names from external packages compiled into the
+	// module, so struct literals become plain object literals.
+	ExternalTypes map[string]bool
+}
+
+// ExternalCall describes an external pure Go function or method call.
+type ExternalCall struct {
+	Target *ExternalFunc
+}
+
+// ExternalFunc is a pure Go function or method compiled into the app module.
+type ExternalFunc struct {
+	Name            string
+	Decl            *ast.FuncDecl
+	Fset            *token.FileSet
+	Source          []byte
+	Method          bool
+	PointerReceiver bool
 }
 
 // Generate renders the JavaScript application module for the view and app.
@@ -60,6 +82,11 @@ func Generate(view *parser.File, app *goapp.App, opts Options) ([]byte, error) {
 		appModule:       true,
 		allowProcedures: true,
 		propsTypes:      opts.PropsTypes,
+		externalCalls:   opts.ExternalCalls,
+		externalTypes:   opts.ExternalTypes,
+		externalQueued:  map[string]bool{},
+		curFset:         app.Fset,
+		curSrc:          app.Source,
 	}
 
 	var bindings strings.Builder
@@ -117,6 +144,9 @@ func Generate(view *parser.File, app *goapp.App, opts Options) ([]byte, error) {
 		}
 	}
 
+	if err := g.emitExternalFuncs(&b); err != nil {
+		return nil, wrapFile(opts.FileName, err)
+	}
 	if g.visitUsed {
 		b.WriteString("globalThis.__gothicVisit = true;\n")
 	}
@@ -192,6 +222,12 @@ type gen struct {
 	allowProcedures  bool
 	procedureNames   map[string]bool
 	propsTypes       map[string]bool
+	externalCalls    map[string]ExternalCall
+	externalTypes    map[string]bool
+	externalQueue    []*ExternalFunc
+	externalQueued   map[string]bool
+	curFset          *token.FileSet
+	curSrc           []byte
 }
 
 func (g *gen) helper(name string) string {
@@ -1336,11 +1372,11 @@ type exprCtx struct {
 }
 
 func (g *gen) appPos(pos token.Pos) parser.NodePosition {
-	if g.app == nil || g.app.Fset == nil {
+	if g.curFset == nil {
 		return parser.NodePosition{}
 	}
-	p := g.app.Fset.Position(pos)
-	return parser.NodePosition{File: p.Filename, Line: p.Line, Col: p.Column, Source: sourceLine(g.app.Source, p.Line)}
+	p := g.curFset.Position(pos)
+	return parser.NodePosition{File: p.Filename, Line: p.Line, Col: p.Column, Source: sourceLine(g.curSrc, p.Line)}
 }
 
 func sourceLine(src []byte, line int) string {
@@ -1539,6 +1575,25 @@ func (g *gen) assign(b *strings.Builder, s *ast.AssignStmt, ctx *exprCtx, pad st
 		if !ok {
 			return fmt.Errorf("two-value assignment requires a call")
 		}
+		if !g.isProcedureCall(call) {
+			callExpr, err := g.expr(call, *ctx)
+			if err != nil {
+				return err
+			}
+			tmp := g.temp()
+			fmt.Fprintf(b, "%sconst %s = %s;\n", pad, tmp, callExpr)
+			for i, lhs := range s.Lhs {
+				name, ok := identName(lhs)
+				if !ok {
+					return fmt.Errorf("two-value assignment requires identifiers")
+				}
+				if name == "_" {
+					continue
+				}
+				fmt.Fprintf(b, "%sconst %s = %s[%d];\n", pad, name, tmp, i)
+			}
+			return nil
+		}
 		a, ok := identName(s.Lhs[0])
 		if !ok {
 			return fmt.Errorf("two-value assignment requires identifiers")
@@ -1558,6 +1613,29 @@ func (g *gen) assign(b *strings.Builder, s *ast.AssignStmt, ctx *exprCtx, pad st
 		fmt.Fprintf(b, "%s} catch (%s) {\n", pad, tmp)
 		fmt.Fprintf(b, "%s  %s = %s;\n", pad, errName, tmp)
 		fmt.Fprintf(b, "%s}\n", pad)
+		return nil
+	}
+	if len(s.Lhs) == 2 && len(s.Rhs) == 1 && s.Tok == token.ASSIGN {
+		call, ok := s.Rhs[0].(*ast.CallExpr)
+		if !ok {
+			return fmt.Errorf("two-value assignment requires a call")
+		}
+		callExpr, err := g.expr(call, *ctx)
+		if err != nil {
+			return err
+		}
+		tmp := g.temp()
+		fmt.Fprintf(b, "%sconst %s = %s;\n", pad, tmp, callExpr)
+		for i, lhs := range s.Lhs {
+			if name, ok := identName(lhs); ok && name == "_" {
+				continue
+			}
+			lhsExpr, err := g.expr(lhs, *ctx)
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(b, "%s%s = %s[%d];\n", pad, lhsExpr, tmp, i)
+		}
 		return nil
 	}
 	if len(s.Lhs) != 1 || len(s.Rhs) != 1 {
@@ -1891,6 +1969,9 @@ func (g *gen) expr(e ast.Expr, ctx exprCtx) (string, error) {
 			if !g.hasProcedure(id.Name) {
 				return "", g.exprErr(ctx, "declare the procedure on the Procedures interface", "%s is not a declared procedure", id.Name)
 			}
+		}
+		if target, ok := g.lookupExternalCall(e.Fun.Pos()); ok {
+			return g.externalCallExpr(e, target, ctx)
 		}
 		fun, err := g.expr(e.Fun, ctx)
 		if err != nil {
@@ -2296,6 +2377,9 @@ func (g *gen) composite(e *ast.CompositeLit, ctx exprCtx) (string, error) {
 		if g.propsTypes[t.Name] {
 			return g.objectLiteral(e, ctx)
 		}
+		if g.externalTypes[t.Name] {
+			return g.objectLiteral(e, ctx)
+		}
 		if _, ok := g.app.Messages[t.Name]; !ok {
 			return "", g.exprErr(ctx, "declare the message struct in the prelude", "unknown message type %s", t.Name)
 		}
@@ -2513,7 +2597,8 @@ func GenerateComponents(components []*generator.Stateful, opts Options) ([]byte,
 			t: comp.View, app: comp.App, modelName: modelName,
 			localHelpers: true, procedureNames: opts.ProcedureNames, propsTypes: opts.PropsTypes,
 			stateful: all, allowNested: true, componentModule: true, parentDispatch: "emit",
-			allowProcedures: true,
+			allowProcedures: true, externalCalls: opts.ExternalCalls, externalTypes: opts.ExternalTypes, externalQueued: map[string]bool{},
+			curFset: comp.App.Fset, curSrc: comp.App.Source,
 		}
 		updatePropParam, err := g.updatePropsParamName(comp)
 		if err != nil {
@@ -2640,7 +2725,8 @@ func GenerateComponents(components []*generator.Stateful, opts Options) ([]byte,
 			t: comp.View, app: comp.App, modelName: modelName,
 			localHelpers: true, procedureNames: opts.ProcedureNames, propsTypes: opts.PropsTypes,
 			stateful: all, allowNested: true, componentModule: true, parentDispatch: "emit",
-			allowProcedures: true,
+			allowProcedures: true, externalCalls: opts.ExternalCalls, externalTypes: opts.ExternalTypes, externalQueued: map[string]bool{},
+			curFset: comp.App.Fset, curSrc: comp.App.Source,
 		}
 		locals := map[string]bool{}
 		for _, p := range comp.Props {
@@ -2688,4 +2774,140 @@ func jsIdent(name string) string {
 		}
 	}
 	return b.String()
+}
+
+func (g *gen) callKey(pos token.Pos) string {
+	if g.curFset == nil {
+		return ""
+	}
+	p := g.curFset.PositionFor(pos, false)
+	file := p.Filename
+	if abs, err := filepath.Abs(file); err == nil {
+		file = abs
+	}
+	return filepath.Clean(file) + ":" + strconv.Itoa(p.Line) + ":" + strconv.Itoa(p.Column)
+}
+
+func (g *gen) lookupExternalCall(pos token.Pos) (*ExternalFunc, bool) {
+	if len(g.externalCalls) == 0 {
+		return nil, false
+	}
+	call, ok := g.externalCalls[g.callKey(pos)]
+	if !ok || call.Target == nil {
+		return nil, false
+	}
+	if !g.externalQueued[call.Target.Name] {
+		g.externalQueued[call.Target.Name] = true
+		g.externalQueue = append(g.externalQueue, call.Target)
+	}
+	return call.Target, true
+}
+
+func (g *gen) externalCallExpr(e *ast.CallExpr, target *ExternalFunc, ctx exprCtx) (string, error) {
+	args := make([]string, 0, len(e.Args)+1)
+	if target.Method {
+		sel, ok := e.Fun.(*ast.SelectorExpr)
+		if !ok {
+			return "", g.exprErr(ctx, "call external methods on a value", "external method call must use a receiver")
+		}
+		recv, err := g.expr(sel.X, ctx)
+		if err != nil {
+			return "", err
+		}
+		args = append(args, recv)
+	}
+	for _, a := range e.Args {
+		v, err := g.expr(a, ctx)
+		if err != nil {
+			return "", err
+		}
+		args = append(args, v)
+	}
+	return fmt.Sprintf("%s(%s)", target.Name, strings.Join(args, ", ")), nil
+}
+
+func (g *gen) emitExternalFuncs(b *strings.Builder) error {
+	for len(g.externalQueue) > 0 {
+		target := g.externalQueue[0]
+		g.externalQueue = g.externalQueue[1:]
+		if err := g.emitExternalFunc(b, target); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (g *gen) emitExternalFunc(b *strings.Builder, target *ExternalFunc) error {
+	fn := target.Decl
+	if fn == nil || fn.Body == nil {
+		return fmt.Errorf("external function %s has no body", target.Name)
+	}
+	prevFset, prevSrc := g.curFset, g.curSrc
+	g.curFset, g.curSrc = target.Fset, target.Source
+	defer func() { g.curFset, g.curSrc = prevFset, prevSrc }()
+
+	ctx := &exprCtx{locals: map[string]bool{}, allowJS: true}
+	var params []string
+	recvName := ""
+	if fn.Recv != nil && len(fn.Recv.List) > 0 {
+		if len(fn.Recv.List[0].Names) > 0 {
+			recvName = fn.Recv.List[0].Names[0].Name
+		} else {
+			recvName = "recv"
+		}
+		ctx.locals[recvName] = true
+		params = append(params, recvName)
+	}
+	paramIndex := 0
+	if fn.Type.Params != nil {
+		for _, field := range fn.Type.Params.List {
+			if _, ok := field.Type.(*ast.Ellipsis); ok {
+				return parser.PosError(g.appPos(fn.Pos()), "use a fixed parameter list", "external variadic functions are not supported")
+			}
+			if len(field.Names) == 0 {
+				name := fmt.Sprintf("p%d", paramIndex)
+				paramIndex++
+				ctx.locals[name] = true
+				params = append(params, name)
+				continue
+			}
+			for _, name := range field.Names {
+				ctx.locals[name.Name] = true
+				params = append(params, name.Name)
+			}
+		}
+	}
+	resultCount := 0
+	if fn.Type.Results != nil {
+		for _, field := range fn.Type.Results.List {
+			if len(field.Names) == 0 {
+				resultCount++
+			} else {
+				resultCount += len(field.Names)
+			}
+		}
+	}
+	ctx.inUpdate = resultCount == 2
+	if resultCount > 2 {
+		return parser.PosError(g.appPos(fn.Pos()), "return one value or a pair", "external functions with %d results are not supported", resultCount)
+	}
+	fmt.Fprintf(b, "function %s(%s) {\n", target.Name, strings.Join(params, ", "))
+	if recvName != "" && !target.PointerReceiver {
+		fmt.Fprintf(b, "  %s = {...%s};\n", recvName, recvName)
+	}
+	for _, st := range fn.Body.List {
+		if err := g.stmt(b, st, ctx, 1); err != nil {
+			return err
+		}
+	}
+	b.WriteString("}\n\n")
+	return nil
+}
+
+func (g *gen) isProcedureCall(c *ast.CallExpr) bool {
+	id, ok := c.Fun.(*ast.Ident)
+	if !ok {
+		return false
+	}
+	return g.hasProcedure(id.Name) || g.procedureNames[id.Name]
 }
