@@ -1,0 +1,8 @@
+**/*_gothic.go
+**/*_gothic.js
+/content/
+/gothic.run
+
+# local multi-repo workspace
+go.work
+go.work.sum

@@ -19,17 +19,14 @@ gothic is the UI layer: the view compiler, client runtime, components,
 hydration, documents, `route`, `dom`, the CLI, and the mountable render and
 asset handlers. It owns no router, server, session, auth, or middleware.
 
-This repository also contains the Laravel adapter in `laravel/` and runnable
-examples in `examples/`. Core gothic still owns no router, session, auth, or
-persistence; examples use chi and standard `net/http`, and Laravel owns the
-backend in `laravel/`.
+This repository also contains the Laravel adapter in `laravel/`, runnable
+examples in `examples/`, and the documentation site in `site/`. Core gothic
+still owns no router, session, auth, or persistence; examples use chi and
+standard `net/http`, and Laravel owns the backend in `laravel/`.
 
-## Repositories
-
-- [gothic.run](https://github.com/metruzanca/gothic.run): documentation site.
-
-For local checkouts, check commands, generated artifact paths, and the
-multi-repo workflow, read [docs/REPOS.md](docs/REPOS.md).
+For local checkouts, generated artifact paths, and the repository layout, read
+[docs/REPOS.md](docs/REPOS.md). The docs site has its own instructions in
+[site/AGENT.md](site/AGENT.md).
 
 ## Verification
 

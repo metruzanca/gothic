@@ -52,6 +52,7 @@ jobs:
           (cd laravel/example/todomvc && go build ./... && go test ./...)
           (cd examples && go build ./... && go vet ./... && go test ./...)
           (cd examples/gothicbook && go build ./... && go test ./...)
+          (cd site && mise run check)
 
       - name: Check client JavaScript
         run: |
@@ -65,3 +66,6 @@ jobs:
           (cd examples/gothicbook && go tool gothic generate .)
           (cd laravel/example/todomvc && go tool gothic generate .)
           git diff --exit-code
+
+      - name: Build docs image
+        run: docker build -t gothic.run .

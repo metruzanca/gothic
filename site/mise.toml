@@ -1,0 +1,35 @@
+[tools]
+golangci-lint = "2.14.0"
+shellcheck = "0.11.0"
+
+[tasks.generate]
+description = "Regenerate view artifacts from a clean state"
+run = "make generate"
+
+[tasks.test]
+description = "Generate and run tests"
+run = "make test"
+
+[tasks.run]
+description = "Generate and serve the docs locally"
+run = "make run"
+
+[tasks.build]
+description = "Generate and build the site binary"
+run = "make build"
+
+[tasks.check-live]
+description = "Check the deployed site health and key routes"
+run = "./scripts/check-live.sh"
+
+[tasks.check]
+description = "Format, lint, and test the site from a clean generated state"
+run = """
+golangci-lint fmt
+golangci-lint run ./...
+test -z "$(gofmt -l .)"
+go build ./...
+go vet ./...
+shellcheck scripts/check-live.sh
+make test
+"""

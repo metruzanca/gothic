@@ -1,20 +1,15 @@
 # Repository map
 
-The active project lives in two local repositories. Check them sequentially
-with `scripts/check-all.sh` from `gothic`.
+The active project lives in one repository: `gothic`. Run `mise run check`
+from its root. That check covers core, nested modules, examples, Laravel, and
+the documentation site.
 
-| Repository | Local path | Role | Check |
-|---|---|---|---|
-| gothic | `../gothic` | Core compiler, runtime, `html` views, `ui`, `browser`, `virtual`, `laravel`, `examples` | `mise run check` |
-| gothic.run | `../gothic.run` | Documentation site | `mise run check` |
+Archived repositories:
 
-Frozen or archived repositories:
-
-- `cathedral` is archived. Old pinned versions remain fetchable for consumers
-  that still require it.
-- `laravel-gothic` is archived after the adapter moved to `gothic/laravel`.
-- `get-hired` and `sherpa` stay on their pinned gothic and Cathedral versions
-  until their frameworks settle.
+- `cathedral`, `laravel-gothic`, and `gothic-todomvc` are archived. Their code
+  lives here in `examples/`, `laravel/`, and `examples/todomvc/`.
+- `get-hired` and `sherpa` stay frozen on their pinned gothic and Cathedral
+  versions until their frameworks settle.
 
 Generated view artifacts live beside the Go view package:
 
@@ -41,6 +36,7 @@ Core source layout:
 | `ui/` | Headless UI kit |
 | `laravel/` | Laravel Go adapter nested module |
 | `examples/` | Run examples using chi and standard `net/http` |
+| `site/` | Documentation site served at gothic.run |
 
 During local multi-repo development, use an untracked `go.work` file in each
 consumer repository. Do not commit `replace github.com/metruzanca/gothic => ...`

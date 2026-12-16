@@ -1,0 +1,15 @@
+version: "2"
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+
+linters:
+  default: standard
+  exclusions:
+    rules:
+      - path: taste/taste\.go
+        linters:
+          - staticcheck
+        text: ST1001
