@@ -48,12 +48,14 @@ type libraryComponent struct {
 	Create    string        `json:"create"`
 	PropsType string        `json:"props_type,omitempty"`
 	Children  bool          `json:"children,omitempty"`
+	Args      []libraryProp `json:"args,omitempty"`
 	Props     []libraryProp `json:"props"`
 }
 
 type libraryProp struct {
-	Name string `json:"name"`
-	Type string `json:"type"`
+	Name     string `json:"name"`
+	Type     string `json:"type"`
+	Optional bool   `json:"optional,omitempty"`
 }
 
 type Artifact struct {
@@ -79,7 +81,7 @@ func propsTypesFromMessages(messages map[string][]goapp.Field) viewparser.PropsT
 	for name, fields := range messages {
 		params := make([]viewparser.Param, len(fields))
 		for i, field := range fields {
-			params[i] = viewparser.Param{Name: field.Name, Type: field.Type}
+			params[i] = viewparser.Param{Name: field.Name, Type: field.Type, Optional: field.Optional}
 		}
 		out[name] = viewparser.PropsType{Name: name, Fields: params}
 	}
@@ -252,7 +254,7 @@ func statefulProps(t *viewparser.Template, messages map[string][]goapp.Field) (s
 				return "", nil, false, viewparser.PosError(t.NodePosition, "rename one of the ambiguous fields", "stateful component %s: props fields %s and %s differ only by case", t.Name, prev.Name, f.Name)
 			}
 		}
-		props = append(props, viewparser.Param{Name: f.Name, Type: f.Type})
+		props = append(props, viewparser.Param{Name: f.Name, Type: f.Type, Optional: f.Optional})
 	}
 	return p.Type, props, acceptsChildren, nil
 }

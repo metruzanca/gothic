@@ -7,6 +7,7 @@ import (
 	"go/parser"
 	"go/token"
 	"os"
+	"strings"
 )
 
 // App is the parsed application model, messages, Update method, commands, and
@@ -49,6 +50,7 @@ type Field struct {
 	Name     string
 	Type     string
 	Embedded bool
+	Optional bool
 }
 
 // Procedure is a method declared on the procedure interface.
@@ -351,12 +353,13 @@ func fieldsOf(st *ast.StructType) []Field {
 	var fields []Field
 	for _, f := range st.Fields.List {
 		typ := exprString(f.Type)
+		optional := fieldOptional(f)
 		if len(f.Names) == 0 {
-			fields = append(fields, Field{Name: embeddedName(f.Type), Type: typ, Embedded: true})
+			fields = append(fields, Field{Name: embeddedName(f.Type), Type: typ, Embedded: true, Optional: optional})
 			continue
 		}
 		for _, name := range f.Names {
-			fields = append(fields, Field{Name: name.Name, Type: typ})
+			fields = append(fields, Field{Name: name.Name, Type: typ, Optional: optional})
 		}
 	}
 	return fields
@@ -438,4 +441,12 @@ func (a *App) Merge(other *App) {
 		a.ProceduresType = other.ProceduresType
 		a.Procedures = append(a.Procedures, other.Procedures...)
 	}
+}
+
+func fieldOptional(f *ast.Field) bool {
+	if f.Tag == nil {
+		return false
+	}
+	tag := strings.Trim(f.Tag.Value, "`")
+	return strings.Contains(tag, `gothic:"optional"`)
 }

@@ -162,11 +162,7 @@ func localStatefulComponents(all []*generator.Stateful) []*generator.Stateful {
 }
 
 func isStatefulTemplate(t *viewparser.Template, app *goapp.App) bool {
-	if len(t.ParamList) == 0 {
-		return false
-	}
-	comp := app.Components[t.ParamList[0].Type]
-	return comp != nil && comp.Update != nil
+	return t.Stateful
 }
 
 func parseGoPackageDecls(res *goview.Result, requireModel bool) (*goapp.App, error) {
@@ -249,7 +245,11 @@ func loadExternalGoComponents(s *source, appSrc []byte, registry viewparser.Comp
 			statefulNames[comp.Name] = true
 			props := make([]viewparser.Param, len(comp.Props))
 			for i, p := range comp.Props {
-				props[i] = viewparser.Param{Name: p.Name, Type: p.Type}
+				props[i] = viewparser.Param{Name: p.Name, Type: p.Type, Optional: p.Optional}
+			}
+			args := make([]viewparser.Param, len(comp.Args))
+			for i, p := range comp.Args {
+				args[i] = viewparser.Param{Name: p.Name, Type: p.Type, Optional: p.Optional}
 			}
 			out = append(out, &generator.Stateful{
 				Name:            manifest.Alias + "." + comp.Name,
@@ -257,6 +257,7 @@ func loadExternalGoComponents(s *source, appSrc []byte, registry viewparser.Comp
 				MountFunc:       comp.Mount,
 				CreateFunc:      comp.Create,
 				PropsType:       comp.PropsType,
+				Args:            args,
 				Props:           props,
 				AcceptsChildren: comp.Children,
 				RendersChildren: comp.Children,
@@ -295,7 +296,7 @@ func loadExternalGoComponents(s *source, appSrc []byte, registry viewparser.Comp
 					t.ParamList[propsIdx].Type = qualified
 					fields := make([]viewparser.Param, len(spec))
 					for i, field := range spec {
-						fields[i] = viewparser.Param{Name: field.Name, Type: field.Type}
+						fields[i] = viewparser.Param{Name: field.Name, Type: field.Type, Optional: field.Optional}
 					}
 					propsTypes[qualified] = viewparser.PropsType{Name: qualified, Fields: fields}
 				}
@@ -390,6 +391,7 @@ func compileGoLibraryDir(dir string, cfg libraryConfig) ([]artifactGroup, int, e
 			ModelType:       modelType,
 			ModelJSON:       modelJSON,
 			PropsType:       propsType,
+			Args:            componentConstructorArgs(translated, name),
 			Props:           props,
 			AcceptsChildren: acceptsChildren,
 			RendersChildren: rendersChildren,
@@ -411,11 +413,15 @@ func compileGoLibraryDir(dir string, cfg libraryConfig) ([]artifactGroup, int, e
 	for _, comp := range stateful {
 		props := make([]libraryProp, len(comp.Props))
 		for i, p := range comp.Props {
-			props[i] = libraryProp{Name: p.Name, Type: p.Type}
+			props[i] = libraryProp{Name: p.Name, Type: p.Type, Optional: p.Optional}
+		}
+		args := make([]libraryProp, len(comp.Args))
+		for i, p := range comp.Args {
+			args[i] = libraryProp{Name: p.Name, Type: p.Type, Optional: p.Optional}
 		}
 		manifest.Components = append(manifest.Components, libraryComponent{
 			Name: comp.Name, Go: comp.GoName, Mount: comp.MountFunc, Create: comp.CreateFunc,
-			PropsType: comp.PropsType, Children: comp.RendersChildren, Props: props,
+			PropsType: comp.PropsType, Children: comp.RendersChildren, Args: args, Props: props,
 		})
 	}
 	manifestBytes, err := json.MarshalIndent(manifest, "", "  ")
@@ -439,4 +445,50 @@ func compileGoLibraryDir(dir string, cfg libraryConfig) ([]artifactGroup, int, e
 		{Path: filepath.Join(dir, cfg.Manifest), Data: manifestBytes},
 	}
 	return []artifactGroup{{source: filepath.Join(dir, "library.go"), artifacts: artifacts}}, 1, nil
+}
+
+// componentConstructorArgs returns the leading parameters of a library
+// component constructor before its props parameter.
+func componentConstructorArgs(res *goview.Result, name string) []viewparser.Param {
+	for _, file := range res.Files {
+		for _, decl := range file.AST.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok || fn.Recv != nil || fn.Name.Name != name || fn.Type.Params == nil {
+				continue
+			}
+			var fields []viewparser.Param
+			for _, field := range fn.Type.Params.List {
+				if _, ok := field.Type.(*ast.Ellipsis); ok {
+					continue
+				}
+				typ := simpleTypeText(field.Type)
+				for _, ident := range field.Names {
+					fields = append(fields, viewparser.Param{Name: ident.Name, Type: typ})
+				}
+			}
+			if len(fields) == 0 {
+				return nil
+			}
+			// The props parameter is the final named parameter.
+			if fields[len(fields)-1].Name == "props" {
+				return fields[:len(fields)-1]
+			}
+			return nil
+		}
+	}
+	return nil
+}
+
+func simpleTypeText(e ast.Expr) string {
+	switch t := e.(type) {
+	case *ast.Ident:
+		return t.Name
+	case *ast.StarExpr:
+		return "*" + simpleTypeText(t.X)
+	case *ast.SelectorExpr:
+		return simpleTypeText(t.X) + "." + t.Sel.Name
+	case *ast.ArrayType:
+		return "[]" + simpleTypeText(t.Elt)
+	}
+	return "any"
 }

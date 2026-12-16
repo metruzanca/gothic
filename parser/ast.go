@@ -11,8 +11,9 @@ type File struct {
 
 // Param is a named view parameter.
 type Param struct {
-	Name string
-	Type string
+	Name     string
+	Type     string
+	Optional bool
 }
 
 // Template is a view declared with view.
@@ -129,11 +130,12 @@ func (*Fragment) node() {}
 // ComponentCall invokes a component view with named props and optional children.
 type ComponentCall struct {
 	NodePosition
-	Name     string
-	Key      ast.Expr
-	Args     []ast.Expr
-	Props    []Prop
-	Children []Node
+	Name           string
+	Key            ast.Expr
+	Args           []ast.Expr
+	Props          []Prop
+	Children       []Node
+	SpreadChildren bool
 }
 
 func (*ComponentCall) node() {}

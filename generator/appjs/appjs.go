@@ -517,6 +517,24 @@ func (g *gen) componentProps(comp *generator.Stateful, call *parser.ComponentCal
 	}
 	used := map[string]bool{}
 	values := map[string]string{}
+	if len(call.Args) != len(comp.Args) {
+		return "", parser.NodeError(call, "match the component's leading arguments", "component %s: got %d leading arguments, want %d", call.Name, len(call.Args), len(comp.Args))
+	}
+	for i, arg := range call.Args {
+		field, ok, err := matchPropField(comp.Props, comp.Args[i].Name)
+		if err != nil {
+			return "", parser.NodeError(call, "rename the prop field to avoid ambiguity", "component %s: %v", call.Name, err)
+		}
+		if !ok {
+			return "", parser.NodeError(call, "add a matching state field to the component props", "component %s: no prop field for leading argument %q", call.Name, comp.Args[i].Name)
+		}
+		expr, err := g.expr(arg, ctx)
+		if err != nil {
+			return "", err
+		}
+		used[field.Name] = true
+		values[field.Name] = expr
+	}
 	for _, prop := range call.Props {
 		field, ok, err := matchPropField(comp.Props, prop.Name)
 		if err != nil {
@@ -539,7 +557,9 @@ func (g *gen) componentProps(comp *generator.Stateful, call *parser.ComponentCal
 	for _, field := range comp.Props {
 		value, ok := values[field.Name]
 		if !ok {
-			if strings.HasPrefix(field.Type, "*") {
+			if field.Optional {
+				value = zeroPropJS(field.Type)
+			} else if strings.HasPrefix(field.Type, "*") {
 				value = "null"
 			} else {
 				return "", parser.NodeError(call, "provide all props, or make the field a pointer for optional props", "component %s: missing prop %q", call.Name, field.Name)
@@ -2944,4 +2964,16 @@ func (g *gen) isProcedureCall(c *ast.CallExpr) bool {
 		return false
 	}
 	return g.hasProcedure(id.Name) || g.procedureNames[id.Name]
+}
+
+func zeroPropJS(typ string) string {
+	switch typ {
+	case "string":
+		return `""`
+	case "bool":
+		return "false"
+	case "int", "int8", "int16", "int32", "int64", "uint", "uint8", "uint16", "uint32", "uint64", "float32", "float64":
+		return "0"
+	}
+	return "null"
 }

@@ -22,6 +22,7 @@ type Stateful struct {
 	ModelType       string
 	ModelJSON       string
 	PropsType       string
+	Args            []parser.Param
 	Props           []parser.Param
 	AcceptsChildren bool
 	RendersChildren bool

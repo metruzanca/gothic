@@ -52,3 +52,6 @@ func (Event) Key() string { return "" }
 
 // TargetScrollTop returns the scroll position of the event target.
 func (Event) TargetScrollTop() int { return 0 }
+
+// NewState returns the new open state of a native popover toggle event.
+func (Event) NewState() string { return "" }

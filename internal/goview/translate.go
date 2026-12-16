@@ -264,8 +264,14 @@ func looksLikeView(fn *ast.FuncDecl, file *File) bool {
 	if !ok {
 		return false
 	}
-	_, ok = file.htmlCallName(call)
-	return ok
+	if _, ok := file.htmlCallName(call); ok {
+		return true
+	}
+	switch call.Fun.(type) {
+	case *ast.Ident, *ast.SelectorExpr:
+		return true
+	}
+	return false
 }
 
 func isIslandConstructor(fn *ast.FuncDecl, file *File) bool {
@@ -467,6 +473,7 @@ func (t *translator) translateTemplate(name string, fn *ast.FuncDecl, stateful b
 		Name:         name,
 		Params:       paramText,
 		ParamList:    params,
+		Stateful:     stateful,
 		Children:     []parser.Node{node},
 	}
 	t.rewriteNodeExprs(tpl.Children)
@@ -787,7 +794,14 @@ func (t *translator) translateComponentCall(call *ast.CallExpr, name string) (pa
 		}
 		index = propsIndex + 1
 	}
-	for _, arg := range call.Args[index:] {
+	end := len(call.Args)
+	if call.Ellipsis.IsValid() && end > index {
+		if id, ok := call.Args[end-1].(*ast.Ident); ok && id.Name == "children" {
+			cc.SpreadChildren = true
+			end--
+		}
+	}
+	for _, arg := range call.Args[index:end] {
 		child, err := t.translateNode(arg)
 		if err != nil {
 			return nil, err
