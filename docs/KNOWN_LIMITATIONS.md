@@ -82,14 +82,18 @@ acceptable.
 - There are no source maps and no JavaScript minification.
 - There is no formatter for generated JavaScript output.
 
-## Related planned work
+## UI composition limits
 
-The compound UI and context work has its own limits that are not solved by page
-state:
+Gothic has no component context by design. State flows from the app model
+through explicit values and props and returns as messages, as recorded in
+[ADR 0001](adr/0001-no-component-context.md). Compound primitives therefore take
+embeddable state values such as `ui.TabsState` and pass the whole state to each
+part instead of hiding shared state behind providers.
 
-- no typed context provider or consumer,
-- no scoped dispatch to the nearest component,
-- no portals,
-- stateful component children must render in one static region.
+- Stateful component children must render in one static region.
+- Popup positioning uses the native Popover API and CSS anchor positioning;
+  browsers without anchor positioning fall back to centered popovers.
+- Advanced typeahead and focus management beyond roving arrow-key navigation
+  are still being expanded as primitives are refined.
 
-See [context.plan.md](archive/context.plan.md) for the historical design and ordering.
+See [context.plan.md](archive/context.plan.md) for the historical alternatives that were considered.
