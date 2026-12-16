@@ -48,6 +48,10 @@ jobs:
           (cd ui && go test ./...)
           (cd browser && go test ./...)
           (cd virtual && go test ./...)
+          (cd laravel && go build ./... && go vet ./... && go test ./...)
+          (cd laravel/example/todomvc && go build ./... && go test ./...)
+          (cd examples && go build ./... && go vet ./... && go test ./...)
+          (cd examples/gothicbook && go build ./... && go test ./...)
 
       - name: Check client JavaScript
         run: |
@@ -57,4 +61,7 @@ jobs:
       - name: Check generated files
         run: |
           go run ./cmd/gothic generate ./ui
+          (cd examples && go tool gothic generate .)
+          (cd examples/gothicbook && go tool gothic generate .)
+          (cd laravel/example/todomvc && go tool gothic generate .)
           git diff --exit-code

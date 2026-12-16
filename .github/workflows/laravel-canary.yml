@@ -1,0 +1,43 @@
+name: laravel-canary
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  latest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: laravel/go.mod
+          cache: true
+
+      - uses: jdx/mise-action@v2
+        with:
+          install: true
+
+      - name: Upgrade to gothic main and the latest Laravel Go
+        run: |
+          cd laravel
+          go get github.com/metruzanca/gothic@main go.laravel.com@latest
+          go mod tidy
+
+      - name: Test the adapter
+        run: |
+          cd laravel
+          go test ./...
+
+      - name: Test the example
+        run: |
+          cd laravel/example/todomvc
+          go get github.com/metruzanca/gothic@main go.laravel.com@latest
+          go mod tidy
+          go build ./...
+          go test ./...
