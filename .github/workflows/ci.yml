@@ -26,44 +26,7 @@ jobs:
         with:
           install: true
 
-      - name: Lint
-        run: mise exec -- golangci-lint run ./...
-
-      - name: Format
+      - name: Check
         run: |
-          mise exec -- golangci-lint fmt
+          mise run check
           git diff --exit-code
-          test -z "$(gofmt -l .)"
-
-      - name: Build and vet
-        run: |
-          go build ./...
-          go vet ./...
-
-      - name: Test
-        run: go test -count=1 ./...
-
-      - name: Test nested modules
-        run: |
-          (cd ui && go test ./...)
-          (cd browser && go test ./...)
-          (cd virtual && go test ./...)
-          (cd laravel && go build ./... && go vet ./... && go test ./...)
-          (cd laravel/example/todomvc && go build ./... && go test ./...)
-          (cd examples && go build ./... && go vet ./... && go test ./...)
-          (cd examples/gothicbook && go build ./... && go test ./...)
-          (cd site && mise run check)
-
-      - name: Check client JavaScript
-        run: |
-          node --check client/runtime/gothic.js
-          node --check client/dev/dev.js
-
-      - name: Check generated files
-        run: |
-          go run ./cmd/gothic generate ./ui
-          (cd examples && go tool gothic generate .)
-          (cd examples/gothicbook && go tool gothic generate .)
-          (cd laravel/example/todomvc && go tool gothic generate .)
-          git diff --exit-code
-
