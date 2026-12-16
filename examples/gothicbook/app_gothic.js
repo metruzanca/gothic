@@ -2532,7 +2532,48 @@ function update(m, msg) {
   case "LocationChanged":
   {
     m.Path = msg.Path;
-    m.Page = pageForPath(msg.Path);
+    m.Page = "notfound";
+    switch (msg.Path) {
+    case "/":
+      m.Page = "overview";
+      break;
+    case "/button":
+      m.Page = "button";
+      break;
+    case "/field":
+      m.Page = "field";
+      break;
+    case "/checkbox":
+      m.Page = "checkbox";
+      break;
+    case "/switch":
+      m.Page = "switch";
+      break;
+    case "/tabs":
+      m.Page = "tabs";
+      break;
+    case "/accordion":
+      m.Page = "accordion";
+      break;
+    case "/combobox":
+      m.Page = "combobox";
+      break;
+    case "/popover":
+      m.Page = "popover";
+      break;
+    case "/dialog":
+      m.Page = "dialog";
+      break;
+    case "/menu":
+      m.Page = "menu";
+      break;
+    case "/select":
+      m.Page = "select";
+      break;
+    case "/tooltip":
+      m.Page = "tooltip";
+      break;
+    }
     break;
   }
   case "IncrementClicked":
