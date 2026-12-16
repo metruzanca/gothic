@@ -135,16 +135,27 @@ their stateful components. Add the package to an app with:
 
 ## UI kit
 
-The optional UI kit is a separately versioned Go module:
+The optional UI primitives live in a separately versioned Go module:
 
 ```sh
 go get github.com/metruzanca/gothic/ui
 ```
 
 It provides headless primitives: `Button`, `Field`, `Checkbox`, `Switch`,
-`Tabs`, `Accordion`, and a stateful `Combobox`. The kit ships markup and
-behavior, not CSS. Style parts with `data-part` and state with `data-*`.
+`Tabs`, `Accordion`, `Combobox`, `Popover`, `Dialog`, `Menu`, `Select`, and
+`Tooltip`. State lives in embeddable app-model values such as `ui.TabsState`
+and `ui.CheckboxState`; parts take the state value first and derive ARIA IDs and
+typed change messages from it. There is no component context: state flows from
+the app model through props and returns through messages.
 
-See [ui/README.md](https://github.com/metruzanca/gothic/blob/main/ui/README.md)
+Styled components, a theme stylesheet, and lucide-go icons live in the optional
+`kit` module:
+
+```sh
+go get github.com/metruzanca/gothic/kit
+```
+
+See [ui/README.md](https://github.com/metruzanca/gothic/blob/main/ui/README.md),
+[kit/README.md](https://github.com/metruzanca/gothic/blob/main/kit/README.md),
 and the Gothicbook demo in
 [examples/gothicbook](https://github.com/metruzanca/gothic/tree/main/examples/gothicbook).

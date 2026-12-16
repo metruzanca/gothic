@@ -74,14 +74,18 @@ the view subset into the client compiler AST and emits JavaScript.
 | `dom/` | Shared attribute formatting |
 | `browser/` | Curated client-only browser API |
 | `virtual/` | Long-list window math |
-| `ui/` | Headless UI kit |
+| `ui/` | Headless UI primitives |
+| `kit/` | Styled components, theme, icons |
 
 ## Next
 
 - Broaden the client Go subset and improve generator diagnostics with type
   information.
 - Add source maps and richer view builder helpers.
-- Improve stateful component composition and context patterns.
+- Keep compound primitives controlled by embeddable app-model state. Gothic has
+  no component context by design (see `docs/adr/0001-no-component-context.md`).
+- Continue broadening accessible keyboard behavior and popup positioning
+  fallbacks.
 - Continue migrating hosts and examples as the v0 API settles.
 
 Releases stay on v0 until the API is stable enough for other developers.

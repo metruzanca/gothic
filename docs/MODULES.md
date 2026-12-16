@@ -9,7 +9,8 @@ with `gothic/laravel`, or a chi or `net/http` server of your own.
 | Module | Import path | Tag prefix | Depends on |
 |---|---|---|---|
 | Gothic | `github.com/metruzanca/gothic` | `vX.Y.Z` | standard library |
-| UI kit | `github.com/metruzanca/gothic/ui` | `ui/vX.Y.Z` | core |
+| UI primitives | `github.com/metruzanca/gothic/ui` | `ui/vX.Y.Z` | core |
+| Kit | `github.com/metruzanca/gothic/kit` | `kit/vX.Y.Z` | core, ui |
 | Browser | `github.com/metruzanca/gothic/browser` | `browser/vX.Y.Z` | standard library |
 | Virtual | `github.com/metruzanca/gothic/virtual` | `virtual/vX.Y.Z` | standard library |
 | Laravel | `github.com/metruzanca/gothic/laravel` | `laravel/vX.Y.Z` | core, Laravel Go |
@@ -19,7 +20,8 @@ Current releases:
 | Module | Version |
 |---|---|
 | Core | `v0.6.0` |
-| UI kit | `ui/v0.5.0` |
+| UI primitives | `ui/v0.5.0` |
+| Kit | unreleased |
 | Browser | `browser/v0.1.0` |
 | Virtual | `virtual/v0.1.0` |
 | Laravel | pre-release |
@@ -40,20 +42,40 @@ A host serves three things:
 - `gothic.Assets()` for the runtime, generated modules, and the dev client.
 - Generated procedures through a `gothic.ProcedureRegistrar`.
 
-## UI kit
+## UI primitives
 
 ```sh
 go get github.com/metruzanca/gothic/ui
 ```
 
-Headless compound primitives: `Button`, `Field`, `Checkbox`, `Switch`,
-`Tabs`, `Accordion`, and a stateful `Combobox`. The kit ships markup and
-behavior, not CSS. Style parts with `data-part` and state with `data-*`.
+Headless primitives: `Button`, `Field`, `Checkbox`, `Switch`, `Tabs`,
+`Accordion`, `Combobox`, `Popover`, `Dialog`, `Menu`, `Select`, and `Tooltip`.
+State lives in embeddable values in the app model, such as `ui.TabsState` and
+`ui.CheckboxState`; parts take the state value first and pick what they need.
+Primitives ship markup and behavior, not CSS or icons.
 
 Add the package to an app with:
 
 ```go
 //gothic:components github.com/metruzanca/gothic/ui
+```
+
+## Kit
+
+```sh
+go get github.com/metruzanca/gothic/kit
+```
+
+Styled components, a themed stylesheet compiled with rocketwind, and default
+icons from lucide-go. Kit consumes `ui` state types and messages directly.
+Include the embedded stylesheet with `kit.StylesheetURL()` in
+`gothic.Document.Styles`.
+
+Add both component packages to an app with:
+
+```go
+//gothic:components github.com/metruzanca/gothic/ui
+//gothic:components github.com/metruzanca/gothic/kit
 ```
 
 ## Browser
@@ -105,6 +127,7 @@ Each module has its own tag:
 
 - core: `vX.Y.Z`
 - UI: `ui/vX.Y.Z`
+- Kit: `kit/vX.Y.Z`
 - browser: `browser/vX.Y.Z`
 - virtual: `virtual/vX.Y.Z`
 

@@ -11,6 +11,7 @@ go build ./...
 go vet ./...
 go test -count=1 ./...
 (cd ui && go test ./...)
+(cd kit && go test ./...)
 (cd browser && go test ./...)
 (cd virtual && go test ./...)
 (cd laravel && golangci-lint fmt && golangci-lint run ./... && go build ./... && go vet ./... && go test ./...)
@@ -23,6 +24,11 @@ node --check client/dev/dev.js
 before="$(sha256sum ui/ui_gothic.go ui/ui_gothic.js ui/gothic-components.json)"
 go run ./cmd/gothic generate ./ui
 after="$(sha256sum ui/ui_gothic.go ui/ui_gothic.js ui/gothic-components.json)"
+test "$before" = "$after"
+before="$(sha256sum kit/classes.go kit/kit.css kit/kit_gothic.go kit/kit_gothic.js kit/gothic-components.json)"
+(cd kit && go run ./cmd/genkitcss)
+go run ./cmd/gothic generate ./kit
+after="$(sha256sum kit/classes.go kit/kit.css kit/kit_gothic.go kit/kit_gothic.js kit/gothic-components.json)"
 test "$before" = "$after"
 (cd examples && go tool gothic generate .)
 (cd examples/gothicbook && go tool gothic generate .)

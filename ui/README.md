@@ -1,7 +1,8 @@
-# gothic UI kit
+# gothic ui
 
-A headless, accessible component kit for gothic. The kit ships markup and
-behavior. It does not ship CSS, class names, or a stylesheet mount.
+Headless, accessible primitives for gothic. `ui` ships markup, state structs,
+and behavior. It does not ship CSS, class names, a stylesheet mount, or icons.
+See `github.com/metruzanca/gothic/kit` for styled components and a theme.
 
 Add the package to an app prelude:
 
@@ -9,117 +10,117 @@ Add the package to an app prelude:
 //gothic:components github.com/metruzanca/gothic/ui
 ```
 
-Every part carries `data-part="<primitive>-<part>"` and state is exposed through
-`data-*` attributes. Style them from your own stylesheet:
+Every part carries `data-part="<primitive>-<part>"`, state is exposed through
+`data-*` attributes, and every part accepts `Attrs html.Attr` for classes,
+styles, data attributes, and aria attributes. Primitive ARIA state remains
+authoritative. Parts that render an icon expose an empty slot; callers supply
+the content.
 
-```css
-[data-part="button"] { /* ... */ }
-[data-part="button"][data-variant="primary"] { /* ... */ }
-[data-part="tabs-trigger"][data-active="true"] { /* ... */ }
+## State
+
+Meaningful state belongs in the app model. Embed state values in your model and
+delegate messages to their `Update` methods:
+
+```go
+type Model struct {
+	Tabs    ui.TabsState
+	Done    ui.CheckboxState
+	Fruit   ui.ComboboxState
+}
+
+func NewModel() Model {
+	return Model{
+		Tabs:  ui.TabsState{ID: "settings", Value: "profile"},
+		Done:  ui.NewCheckboxState("done"),
+		Fruit: ui.NewComboboxState("fruit"),
+	}
+}
+
+func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
+	switch msg := msg.(type) {
+	case ui.TabsValueChanged:
+		m.Tabs, _ = m.Tabs.Update(msg)
+	case ui.CheckboxCheckedChanged:
+		m.Done, _ = m.Done.Update(msg)
+	case ui.ComboboxValueChanged:
+		m.Fruit, _ = m.Fruit.Update(msg)
+	}
+	return m, nil
+}
 ```
 
-## Primitives
-
-**Pure and controlled**
-
-- `Button` with `type`, `variant`, `disabled`, `aria-label`, and `onclick`
-- `Field` with `id`, `label`, optional `description` and `error`, and children
-- `Checkbox` with `id`, `checked`, optional `name`, `value`, `disabled`, and `required`
-- `Switch` with the same props as `Checkbox`
-- `Tabs`, `TabsList`, `TabsTrigger`, `TabsPanel`
-- `Accordion`, `AccordionItem`, `AccordionTrigger`, `AccordionPanel`
-
-**Stateful**
-
-- `Combobox` with local filtering, keyboard navigation, and a hidden input for
-  native forms
-
-The App owns state for the controlled primitives. For example:
+Each state value carries its instance `ID`. Its `Update` ignores messages for
+other IDs, so the same primitive can appear many times. State structs hold only
+mutable state; static data such as items, labels, placeholders, and labels stays
+in props. Parts take the state value first and pick what they need:
 
 ```go
 ui.Tabs(
+	m.Tabs,
 	ui.TabsProps{},
 	ui.TabsList(
-		ui.TabsListProps{Label: dom.Ptr("Settings"), Onkeynav: TabKey{Key: event.EventKey()}},
-		html.For(model.Tabs, func(tab Tab, i int) gothic.Component {
+		m.Tabs,
+		ui.TabsListProps{Label: dom.Ptr("Account settings")},
+		html.For(m.TabsItems, func(tab TabEntry, i int) gothic.Component {
 			return ui.TabsTrigger(
-				ui.TabsTriggerProps{
-					ID:       dom.ID("settings-tab", i),
-					Controls: dom.Ptr(dom.ID("settings-panel", i)),
-					Active:   model.ActiveTab == tab.ID,
-					Onclick:  TabClicked{ID: tab.ID},
-				},
+				m.Tabs,
+				ui.TabsTriggerProps{Value: tab.ID},
 				html.Text(tab.Label),
 			)
 		}),
 	),
-	html.For(model.Tabs, func(tab Tab, i int) gothic.Component {
+	html.For(m.TabsItems, func(tab TabEntry, i int) gothic.Component {
 		return ui.TabsPanel(
-			ui.TabsPanelProps{
-				ID:         dom.ID("settings-panel", i),
-				LabelledBy: dom.Ptr(dom.ID("settings-tab", i)),
-				Active:     model.ActiveTab == tab.ID,
-			},
+			m.Tabs,
+			ui.TabsPanelProps{Value: tab.ID},
 			html.Text(tab.Panel),
 		)
 	}),
 )
 ```
 
-## Combobox
+Change messages are emitted on user-driven changes and named by primitive and
+state, for example `TabsValueChanged`, `AccordionValueChanged`,
+`CheckboxCheckedChanged`, `DialogOpenChanged`, and `ComboboxValueChanged`.
 
-```go
-ui.Combobox(ui.ComboboxProps{
-	ID:          "fruit",
-	Items:       model.Fruits,
-	FieldLabel:  dom.Ptr("Fruit"),
-	Value:       dom.Ptr(model.FruitValue),
-	Label:       dom.Ptr(model.FruitLabel),
-	Placeholder: dom.Ptr("Pick a fruit"),
-	Name:        dom.Ptr("fruit"),
-	Clearable:   dom.BoolPtr(true),
-})
-```
+## Primitives
 
-The stateful component emits `ui.ComboboxValueChanged` to the App:
+**Stateless**
 
-```go
-case ui.ComboboxValueChanged:
-	m.FruitValue = msg.Value
-	m.FruitLabel = msg.Label
-```
+- `Button`
+- `Field`
 
-### Multiple mode
+**Stateful with embeddable state**
 
-Set `Multiple` and pass `Values`:
+- `Checkbox` with `CheckboxState` and `CheckboxCheckedChanged`
+- `Switch` with `SwitchState` and `SwitchCheckedChanged`
+- `Tabs` with `TabsState`, `TabsList`, `TabsTrigger`, `TabsPanel`, and `TabsValueChanged`
+- `Accordion` with `AccordionState`, `AccordionItem`, `AccordionTrigger`, `AccordionPanel`, and `AccordionValueChanged`
+- `Popover` with `PopoverState`, `PopoverTrigger`, `PopoverContent`, and `PopoverOpenChanged`
+- `Dialog` with `DialogState`, `DialogTrigger`, `DialogPanel`, `DialogTitle`, `DialogDescription`, `DialogClose`, and `DialogOpenChanged`
+- `Menu` with `MenuState`, `MenuTrigger`, `MenuPopup`, `MenuItem`, `MenuOpenChanged`, and `MenuValueChanged`
+- `Select` with `SelectState`, `SelectTrigger`, `SelectValue`, `SelectPopup`, `SelectOption`, `SelectOpenChanged`, and `SelectValueChanged`
+- `Tooltip` with `TooltipState`, `TooltipTrigger`, `TooltipContent`, and `TooltipOpenChanged`
 
-```go
-ui.Combobox(ui.ComboboxProps{
-	ID:          "fruits",
-	Items:       model.Fruits,
-	FieldLabel:  dom.Ptr("Favourite fruits"),
-	Values:      model.FruitValues,
-	Multiple:    dom.BoolPtr(true),
-	Name:        dom.Ptr("fruits"),
-	Clearable:   dom.BoolPtr(true),
-})
-```
+Popup content uses native `<dialog>` and the Popover API. State is synchronized
+through `attr.Dialog` and `attr.Popover` bindings and native close, cancel, and
+toggle events. Escape and light dismiss report typed messages back to the app.
 
-Multiple mode renders selected chips and submits one hidden input per selected
-value. It emits `ui.ComboboxValuesChanged` with `Values` and `Labels`.
+**Self-contained**
 
-Both modes expose `data-hovered="true"` on the option under the pointer and
-`data-highlighted="true"` on the keyboard-active option.
+- `Combobox` keeps transient query, open, and highlight state in its component
+  model, while `ComboboxState` holds the selected value or values. It supports
+  single and multiple selection, local filtering, keyboard navigation, hover
+  states, chips, and hidden inputs for native forms.
 
 ## Styling contract
 
 - `data-part` identifies the part.
-- `data-open`, `data-active`, `data-checked`, `data-highlighted`,
-  `data-invalid`, `data-required`, `data-disabled`, and `data-expanded` expose
-  state.
-- `aria-*` attributes are always correct. Empty `aria-*` and `data-*` values
-  are omitted.
-- IDs are caller supplied. They must be unique per page.
+- `data-open`, `data-active`, `data-checked`, `data-selected`, `data-highlighted`,
+  `data-hovered`, `data-invalid`, `data-required`, `data-disabled`, and
+  `data-expanded` expose state.
+- `aria-*` attributes are always correct.
+- IDs derive from the state `ID` and the part `Value`.
 
 ## Development
 
