@@ -22,16 +22,20 @@ go test -count=1 ./...
 node --check client/runtime/gothic.js
 node --check client/dev/dev.js
 node --test client/runtime/*.test.js
-before="$(sha256sum ui/ui_gothic.go ui/ui_gothic.js ui/gothic-components.json)"
-go run ./cmd/gothic generate ./ui
-after="$(sha256sum ui/ui_gothic.go ui/ui_gothic.js ui/gothic-components.json)"
+before="$(find ui kit examples laravel site -type f \\( -name '*_gothic.go' -o -name '*_gothic.js' -o -name 'gothic-components.json' -o -name 'kit.css' -o -name 'classes.go' \\) -print0 | sort -z | xargs -0 sha256sum)"
+mise run generate
+after="$(find ui kit examples laravel site -type f \\( -name '*_gothic.go' -o -name '*_gothic.js' -o -name 'gothic-components.json' -o -name 'kit.css' -o -name 'classes.go' \\) -print0 | sort -z | xargs -0 sha256sum)"
 test "$before" = "$after"
-before="$(sha256sum kit/classes.go kit/kit.css kit/kit_gothic.go kit/kit_gothic.js kit/gothic-components.json)"
+"""
+
+[tasks.generate]
+description = "Regenerate committed view artifacts"
+run = """
+go run ./cmd/gothic generate ./ui
 (cd kit && go run ./cmd/genkitcss)
 go run ./cmd/gothic generate ./kit
-after="$(sha256sum kit/classes.go kit/kit.css kit/kit_gothic.go kit/kit_gothic.js kit/gothic-components.json)"
-test "$before" = "$after"
 (cd examples && go tool gothic generate .)
 (cd examples/gothicbook && go tool gothic generate .)
 (cd laravel/example/todomvc && go tool gothic generate .)
+(cd site && mise run generate)
 """
