@@ -39,32 +39,26 @@ import (
 )
 
 type Model struct {
-	Count   int
-	History []string
+	Count int
 }
 
 type Increment struct{}
-
-func (m Model) Init() gothic.Cmd { return nil }
 
 func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 	switch msg.(type) {
 	case Increment:
 		m.Count++
-		m.History = append(m.History, "click")
 	}
 	return m, nil
 }
 
-func (m Model) View() gothic.Component { return App(m) }
-
-func App(model Model) gothic.Component {
+func (m Model) View() gothic.Component {
 	return Main(
 		Attrs{Class("app")},
 		H1(nil, Static("Hello, gothic")),
 		Button(
 			Attrs{OnClick(Increment{})},
-			Static("Count: "), Text(model.Count),
+			Static("Count: "), Text(m.Count),
 		),
 	)
 }
@@ -101,11 +95,12 @@ keeping model, form, focus, scroll, and stateful component state.
 
 ## What happened
 
-- `App` is a pure Go function of the model.
+- `View` is a pure Go method of the model.
 - The server renders the initial HTML from the hand-written Go view, adds
   hydration markers, and serializes the model into a state script in the page.
 - The generated JavaScript module adopts the server DOM instead of rebuilding
-  it, binds events, runs `Init`, and dispatches messages to `Update`.
+  it, binds events, runs `Init` when the model defines it, and dispatches
+  messages to `Update`.
 - On each message, `Update` returns the next model and an optional command. The
   runtime patches only the changed text, attributes, branches, and keyed list
   rows. There is no virtual DOM.

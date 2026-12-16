@@ -41,32 +41,26 @@ import (
 )
 
 type Model struct {
-	Count   int
-	History []string
+	Count int
 }
 
 type Increment struct{}
-
-func (m Model) Init() gothic.Cmd { return nil }
 
 func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 	switch msg.(type) {
 	case Increment:
 		m.Count++
-		m.History = append(m.History, "click")
 	}
 	return m, nil
 }
 
-func (m Model) View() gothic.Component { return App(m) }
-
-func App(model Model) gothic.Component {
+func (m Model) View() gothic.Component {
 	return Main(
 		Attrs{Class("app")},
 		H1(nil, Static("Hello, gothic")),
 		Button(
 			Attrs{OnClick(Increment{})},
-			Static("Count: "), Text(model.Count),
+			Static("Count: "), Text(m.Count),
 		),
 	)
 }

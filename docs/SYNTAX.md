@@ -9,18 +9,16 @@ import "github.com/metruzanca/gothic/html"
 There is no custom template syntax. `go build`, `go vet`, and gopls check view
 code normally.
 
-## App view
+## Root view
 
-An app package defines `type Model`, `Init`, `Update`, `View()`, and an `App`
-function that returns the root element:
+An app package defines `type Model`, `Update`, and a `View` method that returns
+the root element. `Init` is optional:
 
 ```go
-func (m Model) View() gothic.Component { return App(m) }
-
-func App(model Model) gothic.Component {
+func (m Model) View() gothic.Component {
 	return html.Div(
 		html.Attrs{html.Class("app")},
-		html.Text(model.Count),
+		html.Text(m.Count),
 	)
 }
 ```
@@ -121,15 +119,13 @@ Pure components expand into the caller at compile time.
 
 ## Stateful components
 
-A stateful component is a model type with `Init`, `Update`, optional `Load`, and
-a `View` method, plus a constructor function calling `html.Island` or
+A stateful component is a model type with `Update`, optional `Init`, optional
+`Load`, and a `View` method, plus a constructor function calling `html.Island` or
 `html.IslandProps`. Component names come from the model type by trimming the
 `Model` suffix: `PanelModel` is `Panel`.
 
 ```go
 type PanelModel struct{ Open bool }
-
-func (m PanelModel) Init() gothic.Cmd { return nil }
 
 func (m PanelModel) Update(msg gothic.Msg) (PanelModel, gothic.Cmd) {
 	if _, ok := msg.(PanelToggled); ok {
@@ -154,11 +150,12 @@ func Panel(props PanelProps, children ...gothic.Component) gothic.Component {
 Props structs for stateful components that accept children declare
 `gothic.Children` and their `View` method renders `html.Slot(children...)` once
 in a static position. Components use `html.Emit(msg)` in event expressions to
-send a message to the parent App.
+send a message to the parent application.
 
 Stateful components mount when rendered, own their state, and unmount with
 their branch or keyed row. Each component gets a state script in the page.
-`Init` runs on mount; props changes dispatch `gothic.PropsChanged`.
+`Init` is optional and runs on mount when defined; props changes dispatch
+`gothic.PropsChanged`.
 
 ## Load
 

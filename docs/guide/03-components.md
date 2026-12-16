@@ -39,9 +39,9 @@ stateless and must render one root element.
 
 ## Stateful components
 
-Stateful components are islands with their own model, `Init`, `Update`, optional
-`Load`, and `View` method. Name the model `<Component>Model`; the component name
-is the model type without the `Model` suffix.
+Stateful components are islands with their own model, `Update`, optional
+`Init`, optional `Load`, and `View` method. Name the model `<Component>Model`;
+the component name is the model type without the `Model` suffix.
 
 ```go
 type TabsProps struct {
@@ -51,8 +51,6 @@ type TabsProps struct {
 type TabsModel struct {
 	Active int
 }
-
-func (m TabsModel) Init() gothic.Cmd { return nil }
 
 func (m TabsModel) Update(msg gothic.Msg, props TabsProps) (TabsModel, gothic.Cmd) {
 	if clicked, ok := msg.(TabClicked); ok {
@@ -82,15 +80,15 @@ func Tabs(props TabsProps) gothic.Component {
 ```
 
 Call `Tabs(TabsProps{Items: model.Tabs})`. Props changes dispatch
-`gothic.PropsChanged`. `Init` runs on mount. Removing the branch or keyed item
-unmounts the component and resets its state.
+`gothic.PropsChanged`. `Init` is optional and runs on mount when defined.
+Removing the branch or keyed item unmounts the component and resets its state.
 
 Each stateful component is rendered with a wrapper, a state script, and an
 island id. Its compiled client code lives in the generated
 `app_components_gothic.js` module beside the app module when the app has local
 stateful components.
 
-Use `html.Emit(msg)` in a component event to send a message to the parent App.
+Use `html.Emit(msg)` in a component event to send a message to the parent application.
 
 ## Children in stateful components
 

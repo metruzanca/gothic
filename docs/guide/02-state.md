@@ -4,15 +4,14 @@ The application follows Bubble Tea's Model-View-Update loop:
 
 ```go
 type Model interface {
-	Init() Cmd
 	Update(Msg) (Model, Cmd)
 	View() Component
 }
 ```
 
 `Msg` is `any`, `Cmd` is `func() Msg`, and `Update` returns the next model and
-an optional command. Each app package defines one `Model` type and one root
-`App` view.
+an optional command. Each app package defines one `Model` type and its root
+`View` method.
 
 ## Model and messages
 
@@ -46,6 +45,9 @@ html.Input(html.Attrs{
 ```
 
 ## Commands
+
+`Init` is optional. Define `func (m Model) Init() gothic.Cmd` when the app has
+startup work or an initial command to run after the first render.
 
 A command performs work and returns a message:
 
@@ -83,9 +85,9 @@ compiles. It writes the model into a state script:
 ```
 
 On load the generated module reads that state, adopts the server DOM, and binds
-events, attributes, classes, focus, branches, and lists. It runs `Init`, then
-handles messages by calling `Update`, replacing the model, patching the DOM, and
-running any returned command.
+events, attributes, classes, focus, branches, and lists. It runs `Init` when
+present, then handles messages by calling `Update`, replacing the model, patching
+the DOM, and running any returned command.
 
 Text updates use comment markers around the changed node. Keyed lists are
 adopted and reconciled by key. Branches swap only when the condition changes.

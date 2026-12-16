@@ -22,18 +22,18 @@ JavaScript for the browser. There is no WebAssembly, no virtual DOM, and no npm
 on the happy path.
 
 ```go
-func App(model Model) gothic.Component {
+func (m Model) View() gothic.Component {
 	return html.Div(
 		html.Attrs{html.Class("app")},
 		html.Input(html.Attrs{
-			html.Value(model.Draft),
+			html.Value(m.Draft),
 			html.OnInput(func(e gothic.Event) gothic.Msg {
 				return DraftChanged{Text: e.TargetValue()}
 			}),
 			html.OnEnter(PostClicked{}),
 		}),
 		html.Button(html.Attrs{html.OnClick(PostClicked{})}, html.Static("Post")),
-		html.Ul(nil, html.For(model.Messages, func(message Message, i int) gothic.Component {
+		html.Ul(nil, html.For(m.Messages, func(message Message, i int) gothic.Component {
 			return html.Keyed(i, html.Li(nil, html.Text(message.Text)))
 		})),
 	)

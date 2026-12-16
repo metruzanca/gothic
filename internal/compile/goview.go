@@ -160,7 +160,7 @@ func isStatefulTemplate(t *viewparser.Template, app *goapp.App) bool {
 		return false
 	}
 	comp := app.Components[t.ParamList[0].Type]
-	return comp != nil && comp.Init != nil && comp.Update != nil
+	return comp != nil && comp.Update != nil
 }
 
 func parseGoPackageDecls(res *goview.Result, requireModel bool) (*goapp.App, error) {
@@ -329,8 +329,8 @@ func compileGoLibraryDir(dir string, cfg libraryConfig) ([]artifactGroup, int, e
 	for _, t := range statefulViews {
 		modelType := t.ParamList[0].Type
 		compApp := app.ComponentApp(modelType)
-		if compApp == nil || compApp.Init == nil || compApp.Update == nil {
-			return nil, 0, viewparser.PosError(t.NodePosition, "add Init and Update methods to the model", "stateful component %s: model %s has no Init/Update", t.Name, modelType)
+		if compApp == nil || compApp.Update == nil {
+			return nil, 0, viewparser.PosError(t.NodePosition, "add an Update method to the model", "stateful component %s: model %s has no Update", t.Name, modelType)
 		}
 		propsType, props, acceptsChildren, err := statefulProps(t, app.Messages)
 		if err != nil {

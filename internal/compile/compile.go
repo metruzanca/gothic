@@ -204,17 +204,17 @@ func validateRegistry(registry viewparser.ComponentSet) error {
 
 func validateApp(f *viewparser.File) error {
 	if len(f.Templates) != 1 || f.Templates[0].Name != "App" {
-		return fmt.Errorf("app must contain one App view")
+		return fmt.Errorf("app must contain one root view")
 	}
 	app := f.Templates[0]
 	if len(app.ParamList) != 1 {
-		return viewparser.PosError(app.NodePosition, "declare exactly one model parameter: view App(model Model)", "App must have exactly one model parameter")
+		return viewparser.PosError(app.NodePosition, "declare a View method on Model", "Model.View must have exactly one model parameter")
 	}
 	if len(app.Children) != 1 {
-		return viewparser.PosError(app.NodePosition, "wrap the App view in one root element", "App must have exactly one root element")
+		return viewparser.PosError(app.NodePosition, "wrap Model.View in one root element", "Model.View must have exactly one root element")
 	}
 	if _, ok := app.Children[0].(*viewparser.Element); !ok {
-		return viewparser.PosError(app.NodePosition, "use an element as the App root", "App root must be an element")
+		return viewparser.PosError(app.NodePosition, "use an element as the Model.View root", "Model.View root must be an element")
 	}
 	return nil
 }
@@ -265,8 +265,8 @@ func buildStateful(s *source, views []*viewparser.Template, registry viewparser.
 		}
 		modelType := t.ParamList[0].Type
 		app := s.app.ComponentApp(modelType)
-		if app == nil {
-			return nil, viewparser.PosError(t.NodePosition, "add Init and Update methods to the model", "stateful component %s: model %s has no Init/Update", t.Name, modelType)
+		if app == nil || app.Update == nil {
+			return nil, viewparser.PosError(t.NodePosition, "add an Update method to the model", "stateful component %s: model %s has no Update", t.Name, modelType)
 		}
 		propsType, props, acceptsChildren, err := statefulProps(t, s.app.Messages)
 		if err != nil {

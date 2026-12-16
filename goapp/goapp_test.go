@@ -128,3 +128,26 @@ func TestParseSource(t *testing.T) {
 		t.Fatalf("procedures = %#v", app.Procedures)
 	}
 }
+
+func TestParseSourceWithoutInit(t *testing.T) {
+	src := `package app
+
+type Model struct{ Count int }
+
+type Increment struct{}
+
+func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
+
+func (m Model) View() Component { return nil }
+`
+	app, err := goapp.ParseSource("app.go", []byte(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if app.Init != nil {
+		t.Fatal("Init should be optional")
+	}
+	if app.Update == nil {
+		t.Fatal("Update not parsed")
+	}
+}

@@ -79,9 +79,11 @@ type viewFunc struct {
 	decl     *ast.FuncDecl
 	file     *File
 	stateful bool
+	root     bool
 }
 
-// LoadPackage translates every view in the Go package in dir. App is optional.
+// LoadPackage translates every view in the Go package in dir. Model.View is the
+// root view; pure and stateful components are optional.
 func LoadPackage(dir string) (*Result, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -154,7 +156,11 @@ func LoadPackage(dir string) (*Result, error) {
 			}
 			if fn.Recv != nil {
 				recv := receiverTypeName(fn.Recv)
-				if recv == "" || fn.Name.Name != "View" || recv == "Model" {
+				if recv == "" || fn.Name.Name != "View" {
+					continue
+				}
+				if recv == "Model" {
+					views = append(views, viewFunc{name: "App", decl: fn, file: file, stateful: true, root: true})
 					continue
 				}
 				name := constructorNames[recv]
@@ -166,6 +172,9 @@ func LoadPackage(dir string) (*Result, error) {
 			}
 			if isIslandConstructor(fn, file) || !looksLikeView(fn, file) {
 				continue
+			}
+			if fn.Name.Name == "App" {
+				return nil, fmt.Errorf("%s: define Model.View instead of a top-level App view", file.Path)
 			}
 			views = append(views, viewFunc{name: fn.Name.Name, decl: fn, file: file})
 		}
@@ -179,9 +188,9 @@ func LoadPackage(dir string) (*Result, error) {
 		if err != nil {
 			return nil, err
 		}
-		if t.Name == "App" {
+		if vf.root {
 			if res.App != nil {
-				return nil, fmt.Errorf("%s: duplicate App view", vf.file.Path)
+				return nil, fmt.Errorf("%s: duplicate Model.View", vf.file.Path)
 			}
 			res.App = t
 			res.AppFile = vf.file
@@ -196,14 +205,14 @@ func LoadPackage(dir string) (*Result, error) {
 	return res, nil
 }
 
-// LoadDir translates a package and requires an App view.
+// LoadDir translates a package and requires a Model.View root view.
 func LoadDir(dir string) (*Result, error) {
 	res, err := LoadPackage(dir)
 	if err != nil {
 		return nil, err
 	}
 	if res.App == nil {
-		return nil, fmt.Errorf("%s: no App view found", dir)
+		return nil, fmt.Errorf("%s: no Model.View found", dir)
 	}
 	return res, nil
 }

@@ -25,7 +25,7 @@ type App struct {
 	// ProceduresType is the interface that embeds gothic.RPCService.
 	ProceduresType string
 	Procedures     []Procedure
-	// Components are non-app models that declare Init and Update.
+	// Components are non-app models that declare Update.
 	Components map[string]*Component
 	// Source is the Go prelude, used to generate the app Go file.
 	Source []byte
@@ -169,9 +169,6 @@ func parseSource(name string, src []byte, requireApp bool) (*App, error) {
 	if requireApp {
 		if app.ModelType == "" {
 			return nil, fmt.Errorf("%s: Model type not found; declare type Model struct{...}", name)
-		}
-		if app.Init == nil {
-			return nil, fmt.Errorf("%s: Model.Init not found; add func (m Model) Init() gothic.Cmd", name)
 		}
 		if app.Update == nil {
 			return nil, fmt.Errorf("%s: Model.Update not found; add func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd)", name)

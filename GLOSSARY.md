@@ -10,16 +10,17 @@ in [cathedral's glossary](https://github.com/metruzanca/cathedral/blob/main/GLOS
 ## Application
 
 **Application (App)**:
-One Model-View-Update program: an app model, an App view, its procedures, and
+One Model-View-Update program: an app model, its root view, its procedures, and
 the path it is mounted at.
 _Avoid_: Project, site, program
 
-**App view**:
-The root view named `App`, compiled into the app model's `View` method.
-_Avoid_: Root component, page, layout
+**Root view**:
+The app model's `View` method, compiled as the root of the client view tree.
+_Avoid_: App view, root component, page, layout
 
 **App model**:
-The single model in an application, implementing `Init`, `Update`, and `View`.
+The single model in an application, implementing `Update` and `View`, with an
+optional `Init`.
 _Avoid_: Store, global state, root state
 
 **State**:
@@ -67,7 +68,8 @@ loop of its own.
 _Avoid_: Stateless component, functional component, dumb component
 
 **Stateful component**:
-A component that owns a component model with its own `Init` and `Update`.
+A component that owns a component model with its own `Update` and optional
+`Init`.
 _Avoid_: Smart component, island, widget
 
 **Component model**:
@@ -167,7 +169,7 @@ optional command.
 _Avoid_: Reducer, handler
 
 **Init**:
-The model method that returns the command to run when a model starts.
+The optional model method that returns the command to run when a model starts.
 _Avoid_: Constructor, setup, start
 
 **PropsChanged**:
@@ -196,7 +198,7 @@ the route changes.
 _Avoid_: Page, screen, view
 
 **Shell**:
-The persistent part of the App view that surrounds the current page component.
+The persistent part of the root view that surrounds the current page component.
 _Avoid_: Layout, chrome, frame
 
 **Request-scoped model**:

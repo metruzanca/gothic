@@ -32,7 +32,6 @@ type Msg = any
 type Cmd func() Msg
 
 type Model interface {
-	Init() Cmd
 	Update(Msg) (Model, Cmd)
 	View() Component
 }

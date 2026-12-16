@@ -19,7 +19,7 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 	return m, nil
 }
 
-func App(model Model) gothic.Component {
+func (m Model) View() gothic.Component {
 	return html.A(
 		html.Attrs{html.Attr("href", "/about"), html.Route()},
 		html.Static("About"),

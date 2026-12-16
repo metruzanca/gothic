@@ -20,8 +20,6 @@ type Model struct{ Count int }
 
 type Increment struct{}
 
-func (m Model) Init() gothic.Cmd { return nil }
-
 func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 	switch msg.(type) {
 	case Increment:
@@ -30,12 +28,10 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 	return m, nil
 }
 
-func (m Model) View() gothic.Component { return App(m) }
-
-func App(model Model) gothic.Component {
+func (m Model) View() gothic.Component {
 	return html.Div(
 		html.Attrs{html.Class("app")},
-		html.Button(html.Attrs{html.OnClick(Increment{})}, html.Text(model.Count)),
+		html.Button(html.Attrs{html.OnClick(Increment{})}, html.Text(m.Count)),
 	)
 }
 `
@@ -52,7 +48,7 @@ func App(model Model) gothic.Component {
 	}
 	for _, want := range []string{
 		`on(root, "0", "click", (event) => dispatch({tag: "Increment"}));`,
-		`text(root, "0", model.Count);`,
+		`text(root, "0", m.Count);`,
 		`case "Increment":`,
 		`m.Count++;`,
 	} {
@@ -73,8 +69,54 @@ func App(model Model) gothic.Component {
 			t.Errorf("generated Go missing %q\n\n%s", want, goSrc)
 		}
 	}
-	if strings.Contains(string(goSrc), "func App(") {
-		t.Errorf("generated Go should not define the hand-written App view\n\n%s", goSrc)
+}
+
+func TestGenerateComponentWithoutInit(t *testing.T) {
+	dir := t.TempDir()
+	src := `package app
+
+import (
+	"github.com/metruzanca/gothic"
+	"github.com/metruzanca/gothic/html"
+)
+
+type Model struct{}
+
+type CounterProps struct{ Label string }
+type CounterModel struct{ Count int }
+type CounterClicked struct{}
+
+func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) { return m, nil }
+
+func (m Model) View() gothic.Component {
+	return html.Div(html.Attrs{}, Counter(CounterProps{Label: "clicks"}))
+}
+
+func (m CounterModel) Update(msg gothic.Msg) (CounterModel, gothic.Cmd) {
+	switch msg.(type) {
+	case CounterClicked:
+		m.Count++
+	}
+	return m, nil
+}
+
+func (m CounterModel) View(props CounterProps) gothic.Component {
+	return html.Button(html.Attrs{html.OnClick(CounterClicked{})}, html.Text(m.Count))
+}
+
+func Counter(props CounterProps) gothic.Component {
+	return html.IslandProps(CounterModel{}, props)
+}
+`
+	if err := os.WriteFile(filepath.Join(dir, "app.go"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	if err := Generate(dir, &out); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "app_components_gothic.js")); err != nil {
+		t.Errorf("generated components module: %v", err)
 	}
 }
 
@@ -97,8 +139,6 @@ type Model struct {
 type DraftChanged struct{ Text string }
 type PostClicked struct{}
 
-func (m Model) Init() gothic.Cmd { return nil }
-
 func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 	switch msg := msg.(type) {
 	case DraftChanged:
@@ -113,20 +153,18 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 	return m, nil
 }
 
-func (m Model) View() gothic.Component { return App(m) }
-
-func App(model Model) gothic.Component {
+func (m Model) View() gothic.Component {
 	return Div(
 		Attrs{Class("app")},
 		Input(Attrs{
-			Value(model.Draft),
+			Value(m.Draft),
 			OnInput(func(e gothic.Event) gothic.Msg {
 				return DraftChanged{Text: e.TargetValue()}
 			}),
 			OnEnter(PostClicked{}),
 		}),
 		Button(Attrs{OnClick(PostClicked{})}, Static("Post")),
-		Ul(nil, For(model.Messages, func(message Message, i int) gothic.Component {
+		Ul(nil, For(m.Messages, func(message Message, i int) gothic.Component {
 			return Keyed(i, Li(nil, Text(message.Text)))
 		})),
 	)
@@ -149,7 +187,7 @@ func App(model Model) gothic.Component {
 		`on(root, "2", "click"`,
 		`case "DraftChanged":`,
 		`case "PostClicked":`,
-		`renderList0(model.Messages`,
+		`renderList0(m.Messages`,
 		`text(e0, "0", message.Text)`,
 	} {
 		if !strings.Contains(string(js), want) {
@@ -184,10 +222,8 @@ func (m Model) Init() gothic.Cmd { return nil }
 
 func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) { return m, nil }
 
-func (m Model) View() gothic.Component { return App(m) }
-
-func App(model Model) gothic.Component {
-	return html.Div(html.Attrs{}, html.Text(model.Count))
+func (m Model) View() gothic.Component {
+	return html.Div(html.Attrs{}, html.Text(m.Count))
 }
 `
 	sub := `package sub
@@ -210,10 +246,8 @@ func (m Model) Init() gothic.Cmd { return nil }
 
 func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) { return m, nil }
 
-func (m Model) View() gothic.Component { return App(m) }
-
-func App(model Model) gothic.Component {
-	return html.Div(html.Attrs{}, html.Text(model.Count))
+func (m Model) View() gothic.Component {
+	return html.Div(html.Attrs{}, html.Text(m.Count))
 }
 `
 	if err := os.Mkdir(filepath.Join(dir, "sub"), 0o755); err != nil {

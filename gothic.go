@@ -110,9 +110,10 @@ type PropsChanged struct {
 	Initial bool
 }
 
-// Model is a Bubble Tea-style application model.
+// Model is a Bubble Tea-style application model. Init is optional: when a
+// model defines func (m Model) Init() Cmd, the generated client runs its
+// command after the first render.
 type Model interface {
-	Init() Cmd
 	Update(Msg) (Model, Cmd)
 	View() Component
 }
