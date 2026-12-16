@@ -73,7 +73,7 @@ func TestPagesGeneratedModules(t *testing.T) {
 		`const Greeting = (args) => rpc("Greeting", args);`,
 		`text = await Greeting(name);`,
 		`const loaded = await rpc("__gothic_load_CounterPage");`,
-		`load().then(() => { if (alive) run(init()); });`,
+		`load().then(() => { if (lifetime.alive) run(init()); });`,
 	} {
 		if !strings.Contains(components, want) {
 			t.Errorf("component JS missing %q\n\n%s", want, components)

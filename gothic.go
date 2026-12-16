@@ -98,6 +98,17 @@ func Emit(msg Msg) Cmd {
 	return func() Msg { panic("gothic: Emit runs in the browser") }
 }
 
+// CommandFailed is delivered to a model when a command throws or rejects in
+// the browser. Intentional cancellation does not produce it.
+type CommandFailed struct {
+	// Procedure is the RPC name that failed, when known.
+	Procedure string
+	// Message is the error message.
+	Message string
+	// Code is the machine-readable error code, when known.
+	Code string
+}
+
 // Children marks a pure component props field that receives child content.
 //
 // Embed it in a pure component props struct to let the component accept

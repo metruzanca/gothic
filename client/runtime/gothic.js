@@ -6,6 +6,180 @@ let activeEffect = null;
 let scheduled = false;
 const pending = new Set();
 
+export function createLifetime() {
+  const cleanups = new Set();
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  let alive = true;
+  return {
+    get alive() { return alive; },
+    get signal() { return controller ? controller.signal : undefined; },
+    onDispose(fn) {
+      if (!alive) {
+        try { fn(); } catch (_) {}
+        return () => {};
+      }
+      cleanups.add(fn);
+      return () => cleanups.delete(fn);
+    },
+    dispose() {
+      if (!alive) return;
+      alive = false;
+      if (controller) controller.abort();
+      for (const fn of [...cleanups]) {
+        cleanups.delete(fn);
+        try { fn(); } catch (_) {}
+      }
+    },
+  };
+}
+
+function defaultSchedule(fn) {
+  if (typeof requestAnimationFrame === "function") {
+    requestAnimationFrame(() => fn());
+    return;
+  }
+  queueMicrotask(fn);
+}
+
+export function createLoop({ apply, render, run, schedule }) {
+  const scheduleFrame = schedule || defaultSchedule;
+  const queue = [];
+  let alive = true;
+  let applying = false;
+  let rendering = false;
+  let dirty = false;
+  let frameScheduled = false;
+
+  function flushRender() {
+    frameScheduled = false;
+    if (!alive || !dirty || rendering) return;
+    dirty = false;
+    rendering = true;
+    try {
+      render();
+    } finally {
+      rendering = false;
+      if (queue.length) drain();
+    }
+  }
+
+  function scheduleRender() {
+    if (!alive || frameScheduled) return;
+    frameScheduled = true;
+    scheduleFrame(flushRender);
+  }
+
+  function drain() {
+    if (!alive || applying || rendering) return;
+    applying = true;
+    try {
+      while (alive && queue.length) {
+        const msg = queue.shift();
+        const cmd = apply(msg);
+        dirty = true;
+        scheduleRender();
+        if (cmd && run) run(cmd);
+      }
+    } finally {
+      applying = false;
+    }
+  }
+
+  function send(msg) {
+    if (!alive || msg == null) return;
+    queue.push(msg);
+    if (!applying && !rendering) drain();
+  }
+
+  function dispose() {
+    if (!alive) return;
+    alive = false;
+    queue.length = 0;
+    dirty = false;
+  }
+
+  function flush() {
+    flushRender();
+    drain();
+  }
+
+  return { send, dispose, flush };
+}
+
+function isAbortError(err) {
+  return !!err && (err.name === "AbortError" || err.code === "ABORT_ERR");
+}
+
+function commandErrorMessage(err, field) {
+  if (err && typeof err[field] === "string" && err[field]) return err[field];
+  if (field === "Message" && err && typeof err.message === "string" && err.message) return err.message;
+  if (field === "Message" && typeof err === "string") return err;
+  return "";
+}
+
+export function runCommand(cmd, lifetime, send) {
+  if (!cmd || !lifetime || !lifetime.alive) return Promise.resolve();
+  if (cmd.__gothicBatch) {
+    return Promise.all(cmd.__gothicBatch.map((sub) => runCommand(sub, lifetime, send)));
+  }
+  if (cmd.__gothicSequence) {
+    return (async () => {
+      for (const sub of cmd.__gothicSequence) {
+        if (!lifetime.alive) return;
+        await runCommand(sub, lifetime, send);
+      }
+    })();
+  }
+  return (async () => {
+    try {
+      const msg = await cmd();
+      if (lifetime.alive && msg != null) send(msg);
+    } catch (err) {
+      if (!lifetime.alive || isAbortError(err)) return;
+      if (globalThis.__gothicDev && typeof console !== "undefined") {
+        console.error("gothic: command failed", err);
+      }
+      send({
+        tag: "CommandFailed",
+        Procedure: commandErrorMessage(err, "procedure"),
+        Message: commandErrorMessage(err, "Message"),
+        Code: commandErrorMessage(err, "code"),
+      });
+    }
+  })();
+}
+
+export function registerApp(root, dispose) {
+  let onPageHide = null;
+  const run = () => {
+    if (onPageHide && typeof window !== "undefined") {
+      window.removeEventListener("pagehide", onPageHide);
+    }
+    onPageHide = null;
+    dispose();
+  };
+  if (typeof window !== "undefined") {
+    onPageHide = () => run();
+    window.addEventListener("pagehide", onPageHide);
+  }
+  if (root) {
+    if (typeof root.__gothicDispose === "function") {
+      root.__gothicDispose();
+    }
+    root.__gothicDispose = run;
+  }
+  return run;
+}
+
+function disposeApp(root) {
+  if (!root) return;
+  if (typeof root.__gothicDispose === "function") {
+    const dispose = root.__gothicDispose;
+    root.__gothicDispose = null;
+    dispose();
+  }
+}
+
 export function signal(initial) {
   let value = initial;
   const subscribers = new Set();
@@ -286,6 +460,7 @@ export async function rpc(name, ...args) {
     const err = new Error(detail.message || `rpc ${name} failed`);
     err.name = "GothicError";
     err.status = res.status;
+    err.procedure = name;
     if (detail.code) err.code = detail.code;
     if (detail.fields) err.fields = detail.fields;
     throw err;
@@ -438,6 +613,8 @@ export async function visit(href, push = true) {
     location.assign(target.href);
     return;
   }
+  destroyComponentTree(current);
+  disposeApp(current);
   current.replaceWith(document.importNode(next, true));
   const src = new URL(script.getAttribute("src"), target.href);
   src.searchParams.set("v", String(Date.now()));

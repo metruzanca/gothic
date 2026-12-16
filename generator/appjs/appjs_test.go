@@ -135,7 +135,7 @@ func TestGenerate(t *testing.T) {
 	}
 	src := string(out)
 	for _, want := range []string{
-		`import { attr, classToggle, dialog, entries, focus, ifBlock, len, list, on, popover, px, readState, roving, scroll, rpc, routeParams, routeBuild, visitClick, text, virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState } from "/_gothic/runtime.js";`,
+		`import { attr, classToggle, createLifetime, createLoop, dialog, entries, focus, ifBlock, len, list, on, popover, px, readState, registerApp, roving, runCommand, scroll, rpc, routeParams, routeBuild, visitClick, text, virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState } from "/_gothic/runtime.js";`,
 		`const Ping = () => rpc("Ping");`,
 		`on(root, "0", "click", (event) => dispatch({tag: "PingClicked"}));`,
 		`const renderList0 = list(root, "0", (m, __i0) => {`,
@@ -1029,7 +1029,7 @@ func (m CounterModel) Load(ctx context.Context, r *http.Request) (CounterModel, 
 	for _, want := range []string{
 		`async function load() {`,
 		`const loaded = await rpc("__gothic_load_Counter");`,
-		`load().then(() => { if (alive) run(init()); });`,
+		`load().then(() => { if (lifetime.alive) run(init()); });`,
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("generated JS missing %q\n\n%s", want, src)
@@ -1085,9 +1085,9 @@ func TestComponentDestroyLifecycle(t *testing.T) {
 	}
 	src := string(out)
 	for _, want := range []string{
-		`let alive = true;`,
-		`if (!alive) return;`,
-		`destroy() { alive = false; }`,
+		`const lifetime = createLifetime();`,
+		`if (!lifetime.alive) return;`,
+		`destroy() { if (!lifetime.alive) return; lifetime.dispose(); loop.dispose(); }`,
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("generated JS missing %q\n\n%s", want, src)
@@ -2199,7 +2199,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 	src := string(out)
 	for _, want := range []string{
 		`"height:" + px(model.Top)`,
-		`import { attr, classToggle, dialog, entries, focus, ifBlock, len, list, on, popover, px, readState, roving, scroll, rpc, routeParams, routeBuild, visitClick, text, virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState }`,
+		`import { attr, classToggle, createLifetime, createLoop, dialog, entries, focus, ifBlock, len, list, on, popover, px, readState, registerApp, roving, runCommand, scroll, rpc, routeParams, routeBuild, visitClick, text, virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState }`,
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("generated JS missing %q\n\n%s", want, src)
@@ -2351,10 +2351,10 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 	for _, want := range []string{
 		`{ __gothicSequence: [async () => {`,
 		`{ __gothicBatch: [{ __gothicSequence: [async () => {`,
-		`if (cmd.__gothicBatch) {`,
-		`await Promise.all(cmd.__gothicBatch.map((sub) => run(sub)));`,
-		`if (cmd.__gothicSequence) {`,
-		`for (const sub of cmd.__gothicSequence) {`,
+		`runCommand(cmd, lifetime, dispatch)`,
+		`const loop = createLoop({`,
+		`render() {`,
+		`loop.send(msg);`,
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("generated JS missing %q\n\n%s", want, src)
@@ -2397,9 +2397,9 @@ func (m BoxModel) Update(msg Msg) (BoxModel, Cmd) {
 	}
 	src := string(out)
 	for _, want := range []string{
-		`if (cmd.__gothicBatch) {`,
-		`await Promise.all(cmd.__gothicBatch.map((sub) => run(sub)));`,
-		`if (!alive) return;`,
+		`runCommand(cmd, lifetime, dispatch)`,
+		`const loop = createLoop({`,
+		`if (!lifetime.alive) return null;`,
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("generated component JS missing %q\n\n%s", want, src)
@@ -2684,7 +2684,8 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 		`event.preventDefault();`,
 		`includes(event.key)`,
 		`scroll(root, "0", model.On)`,
-		`if (!msg) return;`,
+		`function dispatch(msg) {`,
+		`loop.send(msg);`,
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("generated JS missing %q\n\n%s", want, src)
