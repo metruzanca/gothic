@@ -1,6 +1,5 @@
 ## Rules
 
-- Use [Conventional Commits](https://www.conventionalcommits.org/).
 - Releases are initiated by the user only.
 - Use `go` as the language identifier in Markdown code fences.
 
@@ -34,11 +33,10 @@ Before committing, run `mise run check`. It formats, lints, builds, vets, and
 tests the core module and the nested modules, checks the client JavaScript, and
 verifies the UI generated files are up to date.
 
-Regenerate view artifacts with `go generate ./...` or
-`go run ./cmd/gothic generate <path>` when view code changes. Commit generated
-`*_gothic.go` and `*_gothic.js` files next to their Go source. Generated Go is
-small glue for `//go:embed`, module registration, procedure registrars, and
-client procedure stubs.
+Regenerate committed view artifacts with `mise run generate` when view code
+changes. Commit generated `*_gothic.go` and `*_gothic.js` files next to their Go
+source. Generated Go is small glue for `//go:embed`, module registration,
+procedure registrars, and client procedure stubs.
 
 ## Releases
 
