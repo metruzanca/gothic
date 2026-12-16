@@ -267,8 +267,13 @@ func looksLikeView(fn *ast.FuncDecl, file *File) bool {
 	if _, ok := file.htmlCallName(call); ok {
 		return true
 	}
-	switch call.Fun.(type) {
-	case *ast.Ident, *ast.SelectorExpr:
+	switch fun := call.Fun.(type) {
+	case *ast.Ident:
+		return true
+	case *ast.SelectorExpr:
+		if id, ok := fun.X.(*ast.Ident); ok && id.Name == file.GothicAlias {
+			return false
+		}
 		return true
 	}
 	return false
