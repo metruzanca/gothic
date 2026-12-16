@@ -504,7 +504,13 @@ func renderElement(ctx context.Context, w io.Writer, e *elementNode, c *counts, 
 		switch kind {
 		case internalattr.Static:
 			if name == "class" {
-				classValue = fmt.Sprint(value)
+				if v := fmt.Sprint(value); v != "" {
+					if hasClass && classValue != "" {
+						classValue += " " + v
+					} else {
+						classValue = v
+					}
+				}
 				hasClass = true
 				continue
 			}

@@ -476,6 +476,19 @@ func (t *translator) translateTemplate(name string, fn *ast.FuncDecl, stateful b
 	return tpl, nil
 }
 
+func (t *translator) rewriteAttrList(attrs []parser.Attribute) {
+	for _, attr := range attrs {
+		switch a := attr.(type) {
+		case *parser.EventAttr:
+			a.Expr = t.rewriteEventHelpers(a.Expr)
+		case *parser.ExprAttr:
+			a.Expr = t.rewriteEventHelpers(a.Expr)
+		case *parser.ClassToggleAttr:
+			a.Expr = t.rewriteEventHelpers(a.Expr)
+		}
+	}
+}
+
 func (t *translator) rewriteNodeExprs(nodes []parser.Node) {
 	for _, raw := range nodes {
 		switch n := raw.(type) {
@@ -744,6 +757,15 @@ func (t *translator) translateComponentCall(call *ast.CallExpr, name string) (pa
 				if !ok {
 					return nil, parser.PosError(t.pos(kv.Key.Pos()), "use a field name", "invalid component prop")
 				}
+				if lit, ok := kv.Value.(*ast.CompositeLit); ok && t.file.isAttrLiteral(lit) {
+					attrs, err := t.translateAttrs(kv.Value)
+					if err != nil {
+						return nil, err
+					}
+					t.rewriteAttrList(attrs)
+					cc.Props = append(cc.Props, parser.Prop{Name: key.Name, Attrs: attrs})
+					continue
+				}
 				cc.Props = append(cc.Props, parser.Prop{Name: key.Name, Value: kv.Value})
 			}
 			index = 1
@@ -838,6 +860,11 @@ func (t *translator) translateAttrCall(call *ast.CallExpr, name string) (parser.
 		return &parser.RouteAttr{}, nil
 	case "Visit":
 		return &parser.VisitAttr{}, nil
+	case "Spread":
+		if len(call.Args) != 1 {
+			return nil, parser.PosError(t.pos(call.Pos()), "attr.Spread takes one attribute list", "invalid attr.Spread call")
+		}
+		return &parser.SpreadAttr{Expr: call.Args[0]}, nil
 	case "On":
 		if len(call.Args) != 2 {
 			return nil, parser.PosError(t.pos(call.Pos()), "event.On takes an event name and message", "invalid event.On call")

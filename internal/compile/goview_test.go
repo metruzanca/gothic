@@ -345,3 +345,63 @@ func (m Model) View() gothic.Component {
 		})
 	}
 }
+
+func TestGenerateAttrSpreadThroughProps(t *testing.T) {
+	dir := t.TempDir()
+	src := `package app
+
+import (
+	"github.com/metruzanca/gothic"
+	"github.com/metruzanca/gothic/html"
+	"github.com/metruzanca/gothic/html/attr"
+)
+
+type Model struct{ Label string }
+
+type ChipProps struct {
+	Attrs html.Attr
+	Label string
+}
+
+func Chip(props ChipProps) gothic.Component {
+	return html.Span(
+		html.Attr{
+			attr.Class("chip"),
+			attr.Spread(props.Attrs),
+		},
+		html.Text(props.Label),
+	)
+}
+
+func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) { return m, nil }
+
+func (m Model) View() gothic.Component {
+	return Chip(ChipProps{
+		Attrs: html.Attr{
+			attr.Class("extra"),
+			attr.Bind("data-label", m.Label),
+		},
+		Label: m.Label,
+	})
+}
+`
+	if err := os.WriteFile(filepath.Join(dir, "app.go"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	if err := Generate(dir, &out); err != nil {
+		t.Fatal(err)
+	}
+	js, err := os.ReadFile(filepath.Join(dir, "app_gothic.js"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`attr(root, "0", m.Label);`,
+		`text(root, "0", (m.Label));`,
+	} {
+		if !strings.Contains(string(js), want) {
+			t.Errorf("generated JS missing %q\n\n%s", want, js)
+		}
+	}
+}

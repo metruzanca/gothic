@@ -113,7 +113,7 @@ func ExpandAppWithProps(f *File, components ComponentSet, propsTypes PropsTypes)
 	if app == nil {
 		return nil, fmt.Errorf("app view not found")
 	}
-	expanded, err := expandTemplate(app, nil, nil, components, propsTypes)
+	expanded, err := expandTemplate(app, nil, nil, nil, components, propsTypes)
 	if err != nil {
 		return nil, err
 	}
@@ -123,7 +123,7 @@ func ExpandAppWithProps(f *File, components ComponentSet, propsTypes PropsTypes)
 	}, nil
 }
 
-func expandTemplate(t *Template, env map[string]ast.Expr, stack []string, components ComponentSet, propsTypes PropsTypes) (*Template, error) {
+func expandTemplate(t *Template, env map[string]ast.Expr, attrEnv map[string][]Attribute, stack []string, components ComponentSet, propsTypes PropsTypes) (*Template, error) {
 	out := &Template{
 		NodePosition:    t.NodePosition,
 		Name:            t.Name,
@@ -134,7 +134,7 @@ func expandTemplate(t *Template, env map[string]ast.Expr, stack []string, compon
 		RendersChildren: t.RendersChildren,
 	}
 	for _, child := range t.Children {
-		n, err := expandNode(child, env, stack, components, propsTypes)
+		n, err := expandNode(child, env, attrEnv, stack, components, propsTypes)
 		if err != nil {
 			return nil, err
 		}
@@ -145,7 +145,7 @@ func expandTemplate(t *Template, env map[string]ast.Expr, stack []string, compon
 	return out, nil
 }
 
-func expandNode(n Node, env map[string]ast.Expr, stack []string, components ComponentSet, propsTypes PropsTypes) (Node, error) {
+func expandNode(n Node, env map[string]ast.Expr, attrEnv map[string][]Attribute, stack []string, components ComponentSet, propsTypes PropsTypes) (Node, error) {
 	switch n := n.(type) {
 	case *Text:
 		return &Text{NodePosition: n.NodePosition, Value: n.Value}, nil
@@ -167,10 +167,18 @@ func expandNode(n Node, env map[string]ast.Expr, stack []string, components Comp
 				el.Attributes = append(el.Attributes, &RouteAttr{})
 			case *VisitAttr:
 				el.Attributes = append(el.Attributes, &VisitAttr{})
+			case *SpreadAttr:
+				key := attrRefKey(a.Expr)
+				if key == "" {
+					return nil, fmt.Errorf("html.Spread needs an html.Attr prop")
+				}
+				if attrs, ok := attrEnv[key]; ok {
+					el.Attributes = append(el.Attributes, attrs...)
+				}
 			}
 		}
 		for _, child := range n.Children {
-			expanded, err := expandNode(child, env, stack, components, propsTypes)
+			expanded, err := expandNode(child, env, attrEnv, stack, components, propsTypes)
 			if err != nil {
 				return nil, err
 			}
@@ -190,7 +198,7 @@ func expandNode(n Node, env map[string]ast.Expr, stack []string, components Comp
 			X:            substExpr(n.X, env),
 		}
 		for _, child := range n.Children {
-			expanded, err := expandNode(child, childEnv, stack, components, propsTypes)
+			expanded, err := expandNode(child, childEnv, attrEnv, stack, components, propsTypes)
 			if err != nil {
 				return nil, err
 			}
@@ -204,7 +212,7 @@ func expandNode(n Node, env map[string]ast.Expr, stack []string, components Comp
 	case *If:
 		out := &If{NodePosition: n.NodePosition, Cond: substExpr(n.Cond, env)}
 		for _, child := range n.Then {
-			expanded, err := expandNode(child, env, stack, components, propsTypes)
+			expanded, err := expandNode(child, env, attrEnv, stack, components, propsTypes)
 			if err != nil {
 				return nil, err
 			}
@@ -213,7 +221,7 @@ func expandNode(n Node, env map[string]ast.Expr, stack []string, components Comp
 			}
 		}
 		for _, child := range n.Else {
-			expanded, err := expandNode(child, env, stack, components, propsTypes)
+			expanded, err := expandNode(child, env, attrEnv, stack, components, propsTypes)
 			if err != nil {
 				return nil, err
 			}
@@ -225,7 +233,7 @@ func expandNode(n Node, env map[string]ast.Expr, stack []string, components Comp
 	case *Fragment:
 		out := &Fragment{NodePosition: n.NodePosition}
 		for _, child := range n.Children {
-			expanded, err := expandNode(child, env, stack, components, propsTypes)
+			expanded, err := expandNode(child, env, attrEnv, stack, components, propsTypes)
 			if err != nil {
 				return nil, err
 			}
@@ -235,13 +243,13 @@ func expandNode(n Node, env map[string]ast.Expr, stack []string, components Comp
 		}
 		return out, nil
 	case *ComponentCall:
-		return expandComponentCall(n, env, stack, components, propsTypes)
+		return expandComponentCall(n, env, attrEnv, stack, components, propsTypes)
 	default:
 		return nil, fmt.Errorf("unsupported node type %T", n)
 	}
 }
 
-func expandComponentCall(call *ComponentCall, env map[string]ast.Expr, stack []string, components ComponentSet, propsTypes PropsTypes) (Node, error) {
+func expandComponentCall(call *ComponentCall, env map[string]ast.Expr, attrEnv map[string][]Attribute, stack []string, components ComponentSet, propsTypes PropsTypes) (Node, error) {
 	component, ok := components[call.Name]
 	if !ok {
 		return nil, fmt.Errorf("unknown component %s", call.Name)
@@ -249,9 +257,12 @@ func expandComponentCall(call *ComponentCall, env map[string]ast.Expr, stack []s
 	if component.Stateful {
 		props := make([]Prop, len(call.Props))
 		for i, prop := range call.Props {
+			if len(prop.Attrs) > 0 {
+				return nil, fmt.Errorf("stateful component %s props cannot include html.Attr", call.Name)
+			}
 			props[i] = Prop{Name: prop.Name, Value: substExpr(prop.Value, env)}
 		}
-		children, err := expandNodes(call.Children, env, stack, components, propsTypes)
+		children, err := expandNodes(call.Children, env, attrEnv, stack, components, propsTypes)
 		if err != nil {
 			return nil, err
 		}
@@ -281,7 +292,7 @@ func expandComponentCall(call *ComponentCall, env map[string]ast.Expr, stack []s
 	if !ok {
 		return nil, fmt.Errorf("component %s: props type %s not found", call.Name, component.ParamList[0].Type)
 	}
-	literal, fieldValues, err := propsStructLiteral(component, spec, call, env)
+	literal, fieldValues, attrValues, err := propsStructLiteral(component, spec, call, env, attrEnv)
 	if err != nil {
 		return nil, err
 	}
@@ -289,8 +300,12 @@ func expandComponentCall(call *ComponentCall, env map[string]ast.Expr, stack []s
 	for name, value := range fieldValues {
 		childEnv["props."+name] = value
 	}
+	childAttrEnv := map[string][]Attribute{}
+	for name, attrs := range attrValues {
+		childAttrEnv["props."+name] = attrs
+	}
 
-	children, err := expandNodes(call.Children, env, stack, components, propsTypes)
+	children, err := expandNodes(call.Children, env, attrEnv, stack, components, propsTypes)
 	if err != nil {
 		return nil, err
 	}
@@ -310,7 +325,7 @@ func expandComponentCall(call *ComponentCall, env map[string]ast.Expr, stack []s
 	if len(children) > 0 && !childrenAllowed {
 		return nil, fmt.Errorf("component %s does not accept children; add gothic.Children to its props struct", call.Name)
 	}
-	expanded, err := expandTemplate(component, childEnv, append(stack, call.Name), components, propsTypes)
+	expanded, err := expandTemplate(component, childEnv, childAttrEnv, append(stack, call.Name), components, propsTypes)
 	if err != nil {
 		return nil, err
 	}
@@ -351,20 +366,34 @@ func matchPropField(fields []Param, tag string) (Param, bool, error) {
 	return match, found == 1, nil
 }
 
-func propsStructLiteral(component *Template, spec PropsType, call *ComponentCall, env map[string]ast.Expr) (ast.Expr, map[string]ast.Expr, error) {
+func propsStructLiteral(component *Template, spec PropsType, call *ComponentCall, env map[string]ast.Expr, attrEnv map[string][]Attribute) (ast.Expr, map[string]ast.Expr, map[string][]Attribute, error) {
 	values := map[string]ast.Expr{}
+	attrValues := map[string][]Attribute{}
 	for _, prop := range call.Props {
 		field, ok, err := matchPropField(spec.Fields, prop.Name)
 		if err != nil {
-			return nil, nil, fmt.Errorf("component %s: %v", call.Name, err)
+			return nil, nil, nil, fmt.Errorf("component %s: %v", call.Name, err)
 		}
 		if !ok {
-			return nil, nil, fmt.Errorf("component %s: unknown prop %q", call.Name, prop.Name)
+			return nil, nil, nil, fmt.Errorf("component %s: unknown prop %q", call.Name, prop.Name)
 		}
 		if _, exists := values[field.Name]; exists {
-			return nil, nil, fmt.Errorf("component %s: duplicate prop %q", call.Name, prop.Name)
+			return nil, nil, nil, fmt.Errorf("component %s: duplicate prop %q", call.Name, prop.Name)
 		}
-		values[field.Name] = substExpr(prop.Value, env)
+		if _, exists := attrValues[field.Name]; exists {
+			return nil, nil, nil, fmt.Errorf("component %s: duplicate prop %q", call.Name, prop.Name)
+		}
+		if len(prop.Attrs) > 0 {
+			attrValues[field.Name] = prop.Attrs
+			continue
+		}
+		value := substExpr(prop.Value, env)
+		if key := attrRefKey(value); key != "" {
+			if attrs, ok := attrEnv[key]; ok {
+				attrValues[field.Name] = attrs
+			}
+		}
+		values[field.Name] = value
 	}
 	elts := make([]ast.Expr, 0, len(spec.Fields))
 	for _, field := range spec.Fields {
@@ -372,30 +401,48 @@ func propsStructLiteral(component *Template, spec PropsType, call *ComponentCall
 			continue
 		}
 		value, ok := values[field.Name]
+		if _, hasAttrs := attrValues[field.Name]; hasAttrs && !ok {
+			value = ast.NewIdent("nil")
+			ok = true
+		}
 		if !ok {
 			if strings.HasPrefix(field.Type, "*") {
 				typeExpr, err := goparser.ParseExpr(field.Type)
 				if err != nil {
-					return nil, nil, fmt.Errorf("component %s: invalid prop type %s", call.Name, field.Type)
+					return nil, nil, nil, fmt.Errorf("component %s: invalid prop type %s", call.Name, field.Type)
 				}
 				value = &ast.CallExpr{
 					Fun:  &ast.ParenExpr{X: typeExpr},
 					Args: []ast.Expr{ast.NewIdent("nil")},
 				}
 			} else {
-				return nil, nil, fmt.Errorf("component %s: missing prop %q", call.Name, field.Name)
+				return nil, nil, nil, fmt.Errorf("component %s: missing prop %q", call.Name, field.Name)
 			}
 		}
 		values[field.Name] = value
 		elts = append(elts, &ast.KeyValueExpr{Key: ast.NewIdent(field.Name), Value: value})
 	}
-	return &ast.CompositeLit{Type: ast.NewIdent(spec.Name), Elts: elts}, values, nil
+	return &ast.CompositeLit{Type: ast.NewIdent(spec.Name), Elts: elts}, values, attrValues, nil
 }
 
-func expandNodes(nodes []Node, env map[string]ast.Expr, stack []string, components ComponentSet, propsTypes PropsTypes) ([]Node, error) {
+// attrRefKey returns the dotted name of an attribute prop reference such as
+// props.Attrs.
+func attrRefKey(e ast.Expr) string {
+	sel, ok := e.(*ast.SelectorExpr)
+	if !ok {
+		return ""
+	}
+	id, ok := sel.X.(*ast.Ident)
+	if !ok || id.Name != "props" {
+		return ""
+	}
+	return "props." + sel.Sel.Name
+}
+
+func expandNodes(nodes []Node, env map[string]ast.Expr, attrEnv map[string][]Attribute, stack []string, components ComponentSet, propsTypes PropsTypes) ([]Node, error) {
 	out := make([]Node, 0, len(nodes))
 	for _, node := range nodes {
-		expanded, err := expandNode(node, env, stack, components, propsTypes)
+		expanded, err := expandNode(node, env, attrEnv, stack, components, propsTypes)
 		if err != nil {
 			return nil, err
 		}
@@ -530,5 +577,5 @@ func ExpandTemplate(t *Template, components ComponentSet) (*Template, error) {
 
 // ExpandTemplateWithProps expands pure component calls with props structs.
 func ExpandTemplateWithProps(t *Template, components ComponentSet, propsTypes PropsTypes) (*Template, error) {
-	return expandTemplate(t, nil, nil, components, propsTypes)
+	return expandTemplate(t, nil, nil, nil, components, propsTypes)
 }

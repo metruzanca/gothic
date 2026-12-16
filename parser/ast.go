@@ -133,6 +133,9 @@ func (*ComponentCall) node() {}
 type Prop struct {
 	Name  string
 	Value ast.Expr
+	// Attrs is set when the prop value is an html.Attr literal translated at
+	// the call site.
+	Attrs []Attribute
 }
 
 // Attribute is an element attribute.
@@ -188,3 +191,11 @@ func (*RouteAttr) attr() {}
 type VisitAttr struct{}
 
 func (*VisitAttr) attr() {}
+
+// SpreadAttr expands an attribute list passed through component props.
+// Expr names a prop field, such as props.Attrs.
+type SpreadAttr struct {
+	Expr ast.Expr
+}
+
+func (*SpreadAttr) attr() {}

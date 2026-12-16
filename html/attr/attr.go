@@ -47,3 +47,8 @@ func Route() Attribute { return attribute.New(attribute.Route, "", nil) }
 
 // Visit makes an anchor fetch the next page and swap the app without a full load.
 func Visit() Attribute { return attribute.New(attribute.Visit, "", nil) }
+
+// Spread expands another attribute list into the current one.
+func Spread(attrs []Attribute) Attribute {
+	return attribute.SpreadAttrs(attrs)
+}

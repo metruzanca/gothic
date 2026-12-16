@@ -14,6 +14,7 @@ const (
 	Scroll
 	Route
 	Visit
+	Spread
 )
 
 // Attribute is one element attribute.
@@ -27,6 +28,27 @@ type Attribute struct {
 // New creates an attribute.
 func New(kind Kind, name string, value any) *Attribute {
 	return &Attribute{kind: kind, name: name, value: value}
+}
+
+// SpreadAttrs creates an attribute that expands a nested attribute list.
+func SpreadAttrs(attrs []*Attribute) *Attribute {
+	return &Attribute{kind: Spread, value: attrs}
+}
+
+// Flatten expands nested Spread attributes.
+func Flatten(attrs []*Attribute) []*Attribute {
+	out := make([]*Attribute, 0, len(attrs))
+	for _, raw := range attrs {
+		kind, _, value, ok := Inspect(raw)
+		if ok && kind == Spread {
+			if nested, ok := value.([]*Attribute); ok {
+				out = append(out, Flatten(nested)...)
+				continue
+			}
+		}
+		out = append(out, raw)
+	}
+	return out
 }
 
 // Inspect returns the attribute data. A nil attribute reports ok false.

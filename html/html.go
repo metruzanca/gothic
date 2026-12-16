@@ -9,6 +9,7 @@ package html
 import (
 	"github.com/metruzanca/gothic"
 	"github.com/metruzanca/gothic/html/attr"
+	"github.com/metruzanca/gothic/internal/attribute"
 )
 
 // Attr is the list of attributes for one element.
@@ -18,7 +19,7 @@ type Attr []attr.Attribute
 // element with the given attributes and children.
 
 func element(tag string, attrs Attr, children ...gothic.Component) gothic.Component {
-	return &elementNode{tag: tag, attrs: attrs, children: children}
+	return &elementNode{tag: tag, attrs: attribute.Flatten(attrs), children: children}
 }
 
 // Div renders a div element.

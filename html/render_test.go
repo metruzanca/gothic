@@ -57,3 +57,21 @@ func TestRenderMarkers(t *testing.T) {
 		t.Errorf("rendered HTML included the inactive branch\n\n%s", got)
 	}
 }
+
+func TestRenderSpreadAttrsMergesClasses(t *testing.T) {
+	extra := html.Attr{attr.Class("extra"), attr.Attr("data-x", "y")}
+	comp := html.Span(
+		html.Attr{attr.Class("chip"), attr.Spread(extra)},
+		html.Static("hi"),
+	)
+	var b strings.Builder
+	if err := comp.Render(context.Background(), &b); err != nil {
+		t.Fatal(err)
+	}
+	got := b.String()
+	for _, want := range []string{`class="chip extra"`, `data-x="y"`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("render missing %q: %s", want, got)
+		}
+	}
+}
