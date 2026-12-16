@@ -204,3 +204,58 @@ test("runCommand runs batches concurrently and sequences in order", async () => 
   assert.deepEqual(order, ["one", "two"]);
   assert.deepEqual(sent.slice(-2), [{ tag: "One" }, { tag: "Two" }]);
 });
+
+test("runCommand Tick waits for the timer and stops on dispose", async () => {
+  const lifetime = createLifetime();
+  const sent = [];
+  await runCommand(
+    { __gothicTick: { duration: 1000000, msg: { tag: "Tick" } } },
+    lifetime,
+    (msg) => sent.push(msg),
+  );
+  assert.deepEqual(sent, [{ tag: "Tick" }]);
+
+  const stopped = createLifetime();
+  const pending = runCommand(
+    { __gothicTick: { duration: 1000000, msg: { tag: "Late" } } },
+    stopped,
+    (msg) => sent.push(msg),
+  );
+  stopped.dispose();
+  await pending;
+  assert.deepEqual(sent, [{ tag: "Tick" }]);
+});
+
+test("runCommand Latest cancels the previous command at the same key", async () => {
+  const lifetime = createLifetime();
+  const sent = [];
+  let firstAborted = false;
+  const first = {
+    __gothicLatest: {
+      key: "same",
+      cmd: (scope) =>
+        new Promise((_, reject) => {
+          scope.signal.addEventListener("abort", () => {
+            firstAborted = true;
+            const err = new Error("aborted");
+            err.name = "AbortError";
+            reject(err);
+          });
+        }),
+    },
+  };
+  const second = {
+    __gothicLatest: {
+      key: "same",
+      cmd: async () => ({ tag: "Second" }),
+    },
+  };
+
+  const p1 = runCommand(first, lifetime, (msg) => sent.push(msg));
+  const p2 = runCommand(second, lifetime, (msg) => sent.push(msg));
+  await p2;
+  await p1;
+
+  assert.equal(firstAborted, true);
+  assert.deepEqual(sent, [{ tag: "Second" }]);
+});

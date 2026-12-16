@@ -1251,11 +1251,11 @@ func (g *gen) emitDOM(sb *strings.Builder, el *parser.Element, locals map[string
 func procedureStub(p goapp.Procedure) string {
 	switch len(p.Params) {
 	case 0:
-		return fmt.Sprintf("const %s = () => rpc(%s);\n", p.Name, jsString(p.Name))
+		return fmt.Sprintf("const %s = (__scope) => rpc(%s, [], __scope);\n", p.Name, jsString(p.Name))
 	case 1:
-		return fmt.Sprintf("const %s = (args) => rpc(%s, args);\n", p.Name, jsString(p.Name))
+		return fmt.Sprintf("const %s = (args, __scope) => rpc(%s, [args], __scope);\n", p.Name, jsString(p.Name))
 	default:
-		return fmt.Sprintf("const %s = (...args) => rpc(%s, ...args);\n", p.Name, jsString(p.Name))
+		return fmt.Sprintf("const %s = (...all) => {\n  const __scope = all.pop();\n  return rpc(%s, all, __scope);\n};\n", p.Name, jsString(p.Name))
 	}
 }
 
@@ -1408,7 +1408,7 @@ func (g *gen) emitCommand(b *strings.Builder, fn *ast.FuncDecl) error {
 	if fn.Type.Params != nil && len(fn.Type.Params.List) != 0 {
 		return parser.PosError(g.appPos(fn.Pos()), "commands cannot take parameters; close over a value instead", "commands with parameters are not supported yet")
 	}
-	fmt.Fprintf(b, "async function %s() {\n", fn.Name.Name)
+	fmt.Fprintf(b, "async function %s(__scope) {\n", fn.Name.Name)
 	ctx := &exprCtx{async: true, allowJS: true}
 	for _, st := range fn.Body.List {
 		if err := g.stmt(b, st, ctx, 1); err != nil {
@@ -1928,6 +1928,11 @@ func (g *gen) expr(e ast.Expr, ctx exprCtx) (string, error) {
 			return "", g.exprErr(ctx, "use a string, number, or rune literal", "unsupported literal %s", e.Value)
 		}
 	case *ast.SelectorExpr:
+		if id, ok := e.X.(*ast.Ident); ok && id.Name == "time" {
+			if v, ok := durationNanos[e.Sel.Name]; ok {
+				return strconv.FormatInt(v, 10), nil
+			}
+		}
 		x, err := g.expr(e.X, ctx)
 		if err != nil {
 			return "", err
@@ -1961,6 +1966,30 @@ func (g *gen) expr(e ast.Expr, ctx exprCtx) (string, error) {
 						key = "__gothicSequence"
 					}
 					return fmt.Sprintf("{ %s: [%s] }", key, strings.Join(args, ", ")), nil
+				case "Tick":
+					if len(e.Args) != 2 {
+						return "", g.exprErr(ctx, "pass a duration and a message", "gothic.Tick expects two arguments")
+					}
+					duration, err := g.expr(e.Args[0], ctx)
+					if err != nil {
+						return "", err
+					}
+					msg, err := g.expr(e.Args[1], ctx)
+					if err != nil {
+						return "", err
+					}
+					return fmt.Sprintf("{ __gothicTick: { duration: %s, msg: %s } }", duration, msg), nil
+				case "Latest":
+					if len(e.Args) != 1 {
+						return "", g.exprErr(ctx, "pass one command", "gothic.Latest expects one argument")
+					}
+					inner, err := g.expr(e.Args[0], ctx)
+					if err != nil {
+						return "", err
+					}
+					pos := g.appPos(e.Pos())
+					key := fmt.Sprintf("%s:%d:%d", baseName(pos.File), pos.Line, pos.Col)
+					return fmt.Sprintf("{ __gothicLatest: { key: %s, cmd: %s } }", jsString(key), inner), nil
 				case "Emit":
 					if g.appModule {
 						return "", g.exprErr(ctx, "Emit is only available in components", "gothic.Emit cannot be used in the App")
@@ -2018,12 +2047,21 @@ func (g *gen) expr(e ast.Expr, ctx exprCtx) (string, error) {
 				return g.virtualCall(sel.Sel.Name, e.Args, ctx)
 			}
 		}
-		if id, ok := e.Fun.(*ast.Ident); ok && g.procedureNames[id.Name] {
-			if !g.allowProcedures {
-				return "", g.exprErr(ctx, "procedures are App-owned; emit an action to the App", "%s is an App procedure and cannot be called from a component", id.Name)
+		needsScope := false
+		if id, ok := e.Fun.(*ast.Ident); ok {
+			if g.procedureNames[id.Name] {
+				if !g.allowProcedures {
+					return "", g.exprErr(ctx, "procedures are App-owned; emit an action to the App", "%s is an App procedure and cannot be called from a component", id.Name)
+				}
+				if !g.hasProcedure(id.Name) {
+					return "", g.exprErr(ctx, "declare the procedure on the Procedures interface", "%s is not a declared procedure", id.Name)
+				}
 			}
-			if !g.hasProcedure(id.Name) {
-				return "", g.exprErr(ctx, "declare the procedure on the Procedures interface", "%s is not a declared procedure", id.Name)
+			if g.hasProcedure(id.Name) || (ctx.async && g.app != nil && g.app.Commands[id.Name] != nil) {
+				if !ctx.async {
+					return "", g.exprErr(ctx, "call procedures from a command returned by Update or Init", "%s can only be called from commands", id.Name)
+				}
+				needsScope = true
 			}
 		}
 		if target, ok := g.lookupExternalCall(e.Fun.Pos()); ok {
@@ -2040,6 +2078,9 @@ func (g *gen) expr(e ast.Expr, ctx exprCtx) (string, error) {
 				return "", err
 			}
 			args = append(args, v)
+		}
+		if needsScope {
+			args = append(args, "__scope")
 		}
 		call := fmt.Sprintf("%s(%s)", fun, strings.Join(args, ", "))
 		if ctx.async {
@@ -2396,7 +2437,7 @@ func (g *gen) funcLit(e *ast.FuncLit) (string, error) {
 		return "", g.exprErr(exprCtx{pos: g.appPos(e.Pos())}, "remove the parameters from the command", "command functions cannot take parameters")
 	}
 	var b strings.Builder
-	b.WriteString("async () => {\n")
+	b.WriteString("async (__scope) => {\n")
 	ctx := &exprCtx{async: true, allowJS: true}
 	for _, st := range e.Body.List {
 		if err := g.stmt(&b, st, ctx, 1); err != nil {
@@ -2548,6 +2589,15 @@ func singleModelParam(params string) (name, typ string, ok bool) {
 		return "", "", false
 	}
 	return parts[0], parts[1], true
+}
+
+var durationNanos = map[string]int64{
+	"Nanosecond":  int64(1),
+	"Microsecond": int64(1000),
+	"Millisecond": int64(1000000),
+	"Second":      int64(1000000000),
+	"Minute":      int64(60000000000),
+	"Hour":        int64(3600000000000),
 }
 
 func jsString(s string) string {
@@ -2723,7 +2773,11 @@ func GenerateComponents(components []*generator.Stateful, opts Options) ([]byte,
 			}
 			fmt.Fprintf(&b, "  async function load() {\n")
 			fmt.Fprintf(&b, "    try {\n")
-			fmt.Fprintf(&b, "      const loaded = await rpc(%s%s);\n", jsString("__gothic_load_"+comp.Name), loadArgs)
+			loadPayload := "[]"
+			if loadArgs != "" {
+				loadPayload = "[props]"
+			}
+			fmt.Fprintf(&b, "      const loaded = await rpc(%s, %s, lifetime);\n", jsString("__gothic_load_"+comp.Name), loadPayload)
 			fmt.Fprintf(&b, "      if (!lifetime.alive || !loaded) return;\n")
 			fmt.Fprintf(&b, "      %s = loaded;\n", modelName)
 			fmt.Fprintf(&b, "      render(%s);\n", modelName)

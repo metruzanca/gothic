@@ -2,7 +2,7 @@
 
 import { attr, classToggle, createLifetime, createLoop, dialog, entries, focus, ifBlock, len, list, on, popover, px, readState, registerApp, roving, runCommand, scroll, rpc, routeParams, routeBuild, visitClick, text, virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState } from "../runtime.js";
 
-const Post = (args) => rpc("Post", args);
+const Post = (args, __scope) => rpc("Post", [args], __scope);
 
 const root = document.querySelector('[data-gothic-root="app"]');
 let model = mergeDevState(readState("app"), readDevState("app"));
@@ -87,10 +87,10 @@ function update(m, msg) {
       return [m, null];
     }
     m.Draft = "";
-    return [m, async () => {
+    return [m, async (__scope) => {
   let posted, err;
   try {
-    posted = await Post(text);
+    posted = await Post(text, __scope);
   } catch (__gothicErr1) {
     err = __gothicErr1;
   }

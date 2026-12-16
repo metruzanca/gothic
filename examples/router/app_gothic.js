@@ -194,7 +194,7 @@ function update(m, msg) {
   }
   case "GoSettings":
   {
-    return [m, async () => {
+    return [m, async (__scope) => {
   navigate("/settings");
   return null;
 }];
@@ -202,7 +202,7 @@ function update(m, msg) {
   }
   case "GoBack":
   {
-    return [m, async () => {
+    return [m, async (__scope) => {
   history.back();
   return null;
 }];
@@ -219,7 +219,7 @@ function update(m, msg) {
     if (name == "") {
       return [m, null];
     }
-    return [m, async () => {
+    return [m, async (__scope) => {
   navigate("/hello/" + name);
   return null;
 }];

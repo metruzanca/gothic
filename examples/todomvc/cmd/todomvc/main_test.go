@@ -90,10 +90,10 @@ func TestTodoApp(t *testing.T) {
 		`(todo, i) => String(todo.ID)`,
 		`event.key === "Enter"`,
 		`event.key === "Escape"`,
-		`await AddTodo(title)`,
-		`await SetTodoTitle({tag: "SetTodoTitleArgs", ID: id, Title: title})`,
-		`await ToggleTodo(id)`,
-		`await SetAllCompleted(checked)`,
+		`await AddTodo(title, __scope)`,
+		`await SetTodoTitle({tag: "SetTodoTitleArgs", ID: id, Title: title}, __scope)`,
+		`await ToggleTodo(id, __scope)`,
+		`await SetAllCompleted(checked, __scope)`,
 	} {
 		if !strings.Contains(string(js), want) {
 			t.Errorf("generated JS missing %q\n\n%s", want, js)

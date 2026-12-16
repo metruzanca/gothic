@@ -2,13 +2,13 @@
 
 import { attr, classToggle, createLifetime, createLoop, dialog, entries, focus, ifBlock, len, list, on, popover, px, readState, registerApp, roving, runCommand, scroll, rpc, routeParams, routeBuild, visitClick, text, virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState } from "../runtime.js";
 
-const ListTodos = () => rpc("ListTodos");
-const AddTodo = (args) => rpc("AddTodo", args);
-const SetTodoTitle = (args) => rpc("SetTodoTitle", args);
-const ToggleTodo = (args) => rpc("ToggleTodo", args);
-const SetAllCompleted = (args) => rpc("SetAllCompleted", args);
-const DeleteTodo = (args) => rpc("DeleteTodo", args);
-const ClearCompleted = () => rpc("ClearCompleted");
+const ListTodos = (__scope) => rpc("ListTodos", [], __scope);
+const AddTodo = (args, __scope) => rpc("AddTodo", [args], __scope);
+const SetTodoTitle = (args, __scope) => rpc("SetTodoTitle", [args], __scope);
+const ToggleTodo = (args, __scope) => rpc("ToggleTodo", [args], __scope);
+const SetAllCompleted = (args, __scope) => rpc("SetAllCompleted", [args], __scope);
+const DeleteTodo = (args, __scope) => rpc("DeleteTodo", [args], __scope);
+const ClearCompleted = (__scope) => rpc("ClearCompleted", [], __scope);
 
 const root = document.querySelector('[data-gothic-root="app"]');
 let model = mergeDevState(readState("app"), readDevState("app"));
@@ -227,84 +227,84 @@ function update(m, msg) {
       return [m, null];
     }
     m.Draft = "";
-    return [m, async () => {
+    return [m, async (__scope) => {
   let err = null;
   try {
-    err = await AddTodo(title);
+    err = await AddTodo(title, __scope);
   } catch (__gothicErr1) {
     err = __gothicErr1;
   }
   if (err != null) {
     return {tag: "TodoFailed", Message: err.message};
   }
-  return await loadTodos();
+  return await loadTodos(__scope);
 }];
     break;
   }
   case "ToggleClicked":
   {
     const id = msg.ID;
-    return [m, async () => {
+    return [m, async (__scope) => {
   let err = null;
   try {
-    err = await ToggleTodo(id);
+    err = await ToggleTodo(id, __scope);
   } catch (__gothicErr2) {
     err = __gothicErr2;
   }
   if (err != null) {
     return {tag: "TodoFailed", Message: err.message};
   }
-  return await loadTodos();
+  return await loadTodos(__scope);
 }];
     break;
   }
   case "ToggleAll":
   {
     const checked = msg.Checked;
-    return [m, async () => {
+    return [m, async (__scope) => {
   let err = null;
   try {
-    err = await SetAllCompleted(checked);
+    err = await SetAllCompleted(checked, __scope);
   } catch (__gothicErr3) {
     err = __gothicErr3;
   }
   if (err != null) {
     return {tag: "TodoFailed", Message: err.message};
   }
-  return await loadTodos();
+  return await loadTodos(__scope);
 }];
     break;
   }
   case "ClearCompletedClicked":
   {
-    return [m, async () => {
+    return [m, async (__scope) => {
   let err = null;
   try {
-    err = await ClearCompleted();
+    err = await ClearCompleted(__scope);
   } catch (__gothicErr4) {
     err = __gothicErr4;
   }
   if (err != null) {
     return {tag: "TodoFailed", Message: err.message};
   }
-  return await loadTodos();
+  return await loadTodos(__scope);
 }];
     break;
   }
   case "DeleteClicked":
   {
     const id = msg.ID;
-    return [m, async () => {
+    return [m, async (__scope) => {
   let err = null;
   try {
-    err = await DeleteTodo(id);
+    err = await DeleteTodo(id, __scope);
   } catch (__gothicErr5) {
     err = __gothicErr5;
   }
   if (err != null) {
     return {tag: "TodoFailed", Message: err.message};
   }
-  return await loadTodos();
+  return await loadTodos(__scope);
 }];
     break;
   }
@@ -329,30 +329,30 @@ function update(m, msg) {
     m.EditingID = 0;
     m.EditText = "";
     if (title == "") {
-      return [m, async () => {
+      return [m, async (__scope) => {
   let err = null;
   try {
-    err = await DeleteTodo(id);
+    err = await DeleteTodo(id, __scope);
   } catch (__gothicErr6) {
     err = __gothicErr6;
   }
   if (err != null) {
     return {tag: "TodoFailed", Message: err.message};
   }
-  return await loadTodos();
+  return await loadTodos(__scope);
 }];
     }
-    return [m, async () => {
+    return [m, async (__scope) => {
   let err = null;
   try {
-    err = await SetTodoTitle({tag: "SetTodoTitleArgs", ID: id, Title: title});
+    err = await SetTodoTitle({tag: "SetTodoTitleArgs", ID: id, Title: title}, __scope);
   } catch (__gothicErr7) {
     err = __gothicErr7;
   }
   if (err != null) {
     return {tag: "TodoFailed", Message: err.message};
   }
-  return await loadTodos();
+  return await loadTodos(__scope);
 }];
     break;
   }
@@ -383,10 +383,10 @@ function update(m, msg) {
   return [m, null];
 }
 
-async function loadTodos() {
+async function loadTodos(__scope) {
   let data, err;
   try {
-    data = await ListTodos();
+    data = await ListTodos(__scope);
   } catch (__gothicErr8) {
     err = __gothicErr8;
   }

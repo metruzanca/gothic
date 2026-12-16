@@ -12,7 +12,7 @@ function readComponentState(root) {
   try { return JSON.parse(el.textContent || 'null'); } catch (_) { return null; }
 }
 
-const Greeting = (args) => rpc("Greeting", args);
+const Greeting = (args, __scope) => rpc("Greeting", [args], __scope);
 
 const INITIAL_HomePage = {"Draft":""};
 
@@ -164,7 +164,7 @@ export function mountCounterPage(root, __gothicParentDispatch) {
   }
   async function load() {
     try {
-      const loaded = await rpc("__gothic_load_CounterPage");
+      const loaded = await rpc("__gothic_load_CounterPage", [], lifetime);
       if (!lifetime.alive || !loaded) return;
       m = loaded;
       render(m);
@@ -246,10 +246,10 @@ export function mountProfilePage(root, __gothicParentDispatch) {
     case "GreetClicked":
     {
       const name = m.Name;
-      return [m, async () => {
+      return [m, async (__scope) => {
     let text, err;
     try {
-      text = await Greeting(name);
+      text = await Greeting(name, __scope);
     } catch (__gothicErr1) {
       err = __gothicErr1;
     }

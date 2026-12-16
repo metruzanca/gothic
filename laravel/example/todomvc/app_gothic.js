@@ -2,8 +2,8 @@
 
 import { attr, classToggle, createLifetime, createLoop, dialog, entries, focus, ifBlock, len, list, on, popover, px, readState, registerApp, roving, runCommand, scroll, rpc, routeParams, routeBuild, visitClick, text, virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState } from "../runtime.js";
 
-const Add = (args) => rpc("Add", args);
-const Toggle = (args) => rpc("Toggle", args);
+const Add = (args, __scope) => rpc("Add", [args], __scope);
+const Toggle = (args, __scope) => rpc("Toggle", [args], __scope);
 
 const root = document.querySelector('[data-gothic-root="app"]');
 let model = mergeDevState(readState("app"), readDevState("app"));
@@ -125,10 +125,10 @@ function update(m, msg) {
       return [m, null];
     }
     m.Draft = "";
-    return [m, async () => {
+    return [m, async (__scope) => {
   let item, err;
   try {
-    item = await Add({tag: "AddArgs", Text: text});
+    item = await Add({tag: "AddArgs", Text: text}, __scope);
   } catch (__gothicErr1) {
     err = __gothicErr1;
   }
@@ -152,10 +152,10 @@ function update(m, msg) {
   case "ToggleClicked":
   {
     const id = msg.ID;
-    return [m, async () => {
+    return [m, async (__scope) => {
   let toggled, err;
   try {
-    toggled = await Toggle({tag: "ToggleArgs", ID: id});
+    toggled = await Toggle({tag: "ToggleArgs", ID: id}, __scope);
   } catch (__gothicErr2) {
     err = __gothicErr2;
   }

@@ -136,7 +136,7 @@ func TestGenerate(t *testing.T) {
 	src := string(out)
 	for _, want := range []string{
 		`import { attr, classToggle, createLifetime, createLoop, dialog, entries, focus, ifBlock, len, list, on, popover, px, readState, registerApp, roving, runCommand, scroll, rpc, routeParams, routeBuild, visitClick, text, virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState } from "/_gothic/runtime.js";`,
-		`const Ping = () => rpc("Ping");`,
+		`const Ping = (__scope) => rpc("Ping", [], __scope);`,
 		`on(root, "0", "click", (event) => dispatch({tag: "PingClicked"}));`,
 		`const renderList0 = list(root, "0", (m, __i0) => {`,
 		`text(e0, "0", m);`,
@@ -153,8 +153,8 @@ func TestGenerate(t *testing.T) {
 		`(m.Messages = m.Messages || []).push(msg.Text);`,
 		`case "PingFailed":`,
 		`(m.Messages = m.Messages || []).push(msg.Message);`,
-		`async function callPing() {`,
-		`pong = await Ping();`,
+		`async function callPing(__scope) {`,
+		`pong = await Ping(__scope);`,
 		`if (err != null) {`,
 		`return {tag: "PingFailed", Message: err.message};`,
 		`return {tag: "PongReceived", Text: pong};`,
@@ -231,10 +231,10 @@ func TestGenerateCommandClosure(t *testing.T) {
 	}
 	src := string(out)
 	for _, want := range []string{
-		`return [m, async () => {`,
+		`return [m, async (__scope) => {`,
 		`let err = null;`,
-		`err = await AddTodo(text);`,
-		`return await loadTodos();`,
+		`err = await AddTodo(text, __scope);`,
+		`return await loadTodos(__scope);`,
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("generated JS missing %q\n\n%s", want, src)
@@ -867,8 +867,8 @@ func (m WidgetModel) Update(msg Msg) (WidgetModel, Cmd) {
 	}
 	src := string(out)
 	for _, want := range []string{
-		`const Ping = () => rpc("Ping");`,
-		`text = await Ping();`,
+		`const Ping = (__scope) => rpc("Ping", [], __scope);`,
+		`text = await Ping(__scope);`,
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("generated JS missing %q\n\n%s", want, src)
@@ -979,7 +979,7 @@ func doThing() Msg {
 	}
 	src := string(out)
 	for _, want := range []string{
-		`async function doThing() {`,
+		`async function doThing(__scope) {`,
 		`(document.title = String("done"));`,
 		`run(init());`,
 	} {
@@ -1028,7 +1028,7 @@ func (m CounterModel) Load(ctx context.Context, r *http.Request) (CounterModel, 
 	src := string(out)
 	for _, want := range []string{
 		`async function load() {`,
-		`const loaded = await rpc("__gothic_load_Counter");`,
+		`const loaded = await rpc("__gothic_load_Counter", [], lifetime);`,
 		`load().then(() => { if (lifetime.alive) run(init()); });`,
 	} {
 		if !strings.Contains(src, want) {
@@ -2349,8 +2349,8 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 	}
 	src := string(out)
 	for _, want := range []string{
-		`{ __gothicSequence: [async () => {`,
-		`{ __gothicBatch: [{ __gothicSequence: [async () => {`,
+		`{ __gothicSequence: [async (__scope) => {`,
+		`{ __gothicBatch: [{ __gothicSequence: [async (__scope) => {`,
 		`runCommand(cmd, lifetime, dispatch)`,
 		`const loop = createLoop({`,
 		`render() {`,
@@ -2788,5 +2788,96 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 		if !strings.Contains(src, want) {
 			t.Errorf("generated JS missing %q\n\n%s", want, src)
 		}
+	}
+}
+
+func TestGenerateTickAndLatest(t *testing.T) {
+	view, err := parser.ParseViews("effects.gth", []byte(`package app
+
+view App(model Model) {
+	<div>{ model.Count }</div>
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, err := goapp.ParseSource("app.go", []byte(`package app
+
+type Model struct{ Count int }
+type Tick struct{}
+type SearchClicked struct{}
+
+func (m Model) Init() Cmd {
+	return gothic.Tick(2*time.Second, Tick{})
+}
+
+func (m Model) Update(msg Msg) (Model, Cmd) {
+	switch msg := msg.(type) {
+	case Tick:
+		m.Count++
+		return m, gothic.Tick(time.Minute, Tick{})
+	case SearchClicked:
+		return m, gothic.Latest(func() Msg {
+			return Tick{}
+		})
+	}
+	return m, nil
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := appjs.Generate(view, app, appjs.Options{
+		FileName:   "effects.gth",
+		RuntimeURL: "/_gothic/runtime.js",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(out)
+	for _, want := range []string{
+		`{ __gothicTick: { duration: 2 * 1000000000, msg: {tag: "Tick"} } }`,
+		`{ __gothicTick: { duration: 60000000000, msg: {tag: "Tick"} } }`,
+		`{ __gothicLatest: { key: "app.go:17:13", cmd: async (__scope) => {`,
+		`return {tag: "Tick"};`,
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("generated JS missing %q\n\n%s", want, src)
+		}
+	}
+}
+
+func TestRejectProcedureCallInUpdate(t *testing.T) {
+	view, err := parser.ParseViews("p.gth", []byte(`package app
+
+view App(model Model) {
+	<div></div>
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, err := goapp.ParseSource("app.go", []byte(`package app
+
+type Model struct{}
+
+type Procedures interface {
+	gothic.RPCService
+	Ping(ctx context.Context) (string, error)
+}
+
+func (m Model) Init() Cmd { return nil }
+
+func (m Model) Update(msg Msg) (Model, Cmd) {
+	Ping()
+	return m, nil
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = appjs.Generate(view, app, appjs.Options{FileName: "p.gth"})
+	if err == nil || !strings.Contains(err.Error(), "can only be called from commands") {
+		t.Fatalf("error = %v", err)
 	}
 }

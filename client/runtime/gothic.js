@@ -33,6 +33,37 @@ export function createLifetime() {
   };
 }
 
+export function childLifetime(parent) {
+  const child = createLifetime();
+  const off = parent.onDispose(() => child.dispose());
+  const dispose = child.dispose;
+  child.dispose = () => {
+    off();
+    dispose();
+  };
+  return child;
+}
+
+function wait(lifetime, ms) {
+  return new Promise((resolve) => {
+    if (!lifetime.alive) {
+      resolve(false);
+      return;
+    }
+    let done = false;
+    let off = () => {};
+    const finish = (fired) => {
+      if (done) return;
+      done = true;
+      off();
+      clearTimeout(timer);
+      resolve(fired);
+    };
+    const timer = setTimeout(() => finish(true), Math.max(0, ms));
+    off = lifetime.onDispose(() => finish(false));
+  });
+}
+
 function defaultSchedule(fn) {
   if (typeof requestAnimationFrame === "function") {
     requestAnimationFrame(() => fn());
@@ -117,6 +148,8 @@ function commandErrorMessage(err, field) {
   return "";
 }
 
+const latestByLifetime = new WeakMap();
+
 export function runCommand(cmd, lifetime, send) {
   if (!cmd || !lifetime || !lifetime.alive) return Promise.resolve();
   if (cmd.__gothicBatch) {
@@ -130,9 +163,33 @@ export function runCommand(cmd, lifetime, send) {
       }
     })();
   }
+  if (cmd.__gothicTick) {
+    return (async () => {
+      const duration = Number(cmd.__gothicTick.duration) / 1e6;
+      const fired = await wait(lifetime, duration);
+      if (fired && lifetime.alive && cmd.__gothicTick.msg != null) {
+        send(cmd.__gothicTick.msg);
+      }
+    })();
+  }
+  if (cmd.__gothicLatest) {
+    let latest = latestByLifetime.get(lifetime);
+    if (!latest) {
+      latest = new Map();
+      latestByLifetime.set(lifetime, latest);
+    }
+    const key = cmd.__gothicLatest.key;
+    const previous = latest.get(key);
+    if (previous) previous.dispose();
+    const child = childLifetime(lifetime);
+    latest.set(key, child);
+    return runCommand(cmd.__gothicLatest.cmd, child, send).finally(() => {
+      if (latest.get(key) === child) latest.delete(key);
+    });
+  }
   return (async () => {
     try {
-      const msg = await cmd();
+      const msg = await cmd(lifetime);
       if (lifetime.alive && msg != null) send(msg);
     } catch (err) {
       if (!lifetime.alive || isAbortError(err)) return;
@@ -434,7 +491,7 @@ export function on(root, marker, event, handler, skipComponents = true) {
   el.addEventListener(event, handler);
 }
 
-export async function rpc(name, ...args) {
+export async function rpc(name, args = [], scope = null) {
   // The runtime is served from <base>/_gothic/runtime.js, so the app base is
   // its parent directory. This keeps RPC working when an app is mounted under
   // a prefix.
@@ -444,11 +501,13 @@ export async function rpc(name, ...args) {
   if (config && config.csrf) {
     headers[config.csrfHeader || "X-Gothic-Csrf"] = config.csrf;
   }
-  const res = await fetch(new URL(`_gothic/rpc/${encodeURIComponent(name)}`, appBase), {
+  const request = {
     method: "POST",
     headers,
     body: JSON.stringify({ args }),
-  });
+  };
+  if (scope && scope.signal) request.signal = scope.signal;
+  const res = await fetch(new URL(`_gothic/rpc/${encodeURIComponent(name)}`, appBase), request);
   let data = null;
   try {
     data = await res.json();

@@ -70,9 +70,9 @@ func TestPagesGeneratedModules(t *testing.T) {
 
 	components := get(t, ts.URL+gothic.ModuleURL("/_gothic/modules/app_components_gothic.js"))
 	for _, want := range []string{
-		`const Greeting = (args) => rpc("Greeting", args);`,
-		`text = await Greeting(name);`,
-		`const loaded = await rpc("__gothic_load_CounterPage");`,
+		`const Greeting = (args, __scope) => rpc("Greeting", [args], __scope);`,
+		`text = await Greeting(name, __scope);`,
+		`const loaded = await rpc("__gothic_load_CounterPage", [], lifetime);`,
 		`load().then(() => { if (lifetime.alive) run(init()); });`,
 	} {
 		if !strings.Contains(components, want) {

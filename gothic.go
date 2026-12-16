@@ -12,6 +12,7 @@ import (
 	pathpkg "path"
 	"strings"
 	"sync"
+	"time"
 )
 
 // Component renders HTML into w.
@@ -90,6 +91,22 @@ func Batch(cmds ...Cmd) Cmd {
 // recognizes the call and dispatches every non-nil result in order.
 func Sequence(cmds ...Cmd) Cmd {
 	return func() Msg { panic(commandOnly) }
+}
+
+// Tick returns a command that waits for d and then delivers msg.
+//
+// The timer is cancelled when the app or component that started it is
+// disposed. time.Duration values are passed in milliseconds to the browser
+// runtime and use Go duration constants such as time.Second.
+func Tick(d time.Duration, msg Msg) Cmd {
+	return func() Msg { panic("gothic: Tick runs in the browser") }
+}
+
+// Latest wraps cmd so that starting another Latest command at the same call
+// site cancels the previous one. Use it for search and filter requests where a
+// stale response must not overwrite a newer one.
+func Latest(cmd Cmd) Cmd {
+	return func() Msg { panic("gothic: Latest runs in the browser") }
 }
 
 // Emit sends msg to the App from a stateful component. It is only valid in a

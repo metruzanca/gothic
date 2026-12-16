@@ -3,7 +3,7 @@
 import { attr, classToggle, createLifetime, createLoop, dialog, entries, focus, ifBlock, len, list, on, popover, px, readState, registerApp, roving, runCommand, scroll, rpc, routeParams, routeBuild, visitClick, text, virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState } from "../runtime.js";
 import { mountHomePage, createHomePage, mountCounterPage, createCounterPage, mountProfilePage, createProfilePage } from "./app_components_gothic.js";
 
-const Greeting = (args) => rpc("Greeting", args);
+const Greeting = (args, __scope) => rpc("Greeting", [args], __scope);
 
 const root = document.querySelector('[data-gothic-root="app"]');
 let model = mergeDevState(readState("app"), readDevState("app"));

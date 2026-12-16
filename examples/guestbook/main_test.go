@@ -61,7 +61,7 @@ func TestGuestbookEmptyState(t *testing.T) {
 	for _, want := range []string{
 		`dispatch({tag: "DraftChanged", Text: event.target.value})`,
 		`if (event.key === "Enter") dispatch({tag: "PostClicked"});`,
-		`posted = await Post(text);`,
+		`posted = await Post(text, __scope);`,
 		`(m.Messages = m.Messages || []).push(msg.Message);`,
 		`ifBlock(root, "0",`,
 		`len(model.Messages) == 0,`,

@@ -3,7 +3,7 @@
 import { attr, classToggle, createLifetime, createLoop, dialog, entries, focus, ifBlock, len, list, on, popover, px, readState, registerApp, roving, runCommand, scroll, rpc, routeParams, routeBuild, visitClick, text, virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState } from "../runtime.js";
 import { mountCombobox, createCombobox } from "./ui_gothic.js";
 
-const Increment = () => rpc("Increment");
+const Increment = (__scope) => rpc("Increment", [], __scope);
 
 const root = document.querySelector('[data-gothic-root="app"]');
 let model = mergeDevState(readState("app"), readDevState("app"));
@@ -816,10 +816,10 @@ function update(m, msg) {
   }
   case "IncrementClicked":
   {
-    return [m, async () => {
+    return [m, async (__scope) => {
   let count, err;
   try {
-    count = await Increment();
+    count = await Increment(__scope);
   } catch (__gothicErr1) {
     err = __gothicErr1;
   }
