@@ -9,6 +9,8 @@ import (
 	"github.com/metruzanca/gothic"
 	"github.com/metruzanca/gothic/dom"
 	"github.com/metruzanca/gothic/html"
+	"github.com/metruzanca/gothic/html/attr"
+	"github.com/metruzanca/gothic/html/event"
 	"github.com/metruzanca/gothic/ui"
 )
 
@@ -206,74 +208,74 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 
 func (model Model) View() gothic.Component {
 	return html.Div(
-		html.Attrs{html.Class("shell")},
+		html.Attr{attr.Class("shell")},
 		html.Aside(
-			html.Attrs{html.Class("sidebar")},
+			html.Attr{attr.Class("sidebar")},
 			html.A(
-				html.Attrs{html.Class("brand"), html.Attr("href", "/"), html.Route()},
-				html.Img(html.Attrs{html.Bind("src", model.Wordmark), html.Attr("alt", "Gothic")}),
-				html.Span(html.Attrs{html.Class("brand-book")}, html.Static("book")),
+				html.Attr{attr.Class("brand"), attr.Attr("href", "/"), attr.Route()},
+				html.Img(html.Attr{attr.Bind("src", model.Wordmark), attr.Attr("alt", "Gothic")}),
+				html.Span(html.Attr{attr.Class("brand-book")}, html.Static("book")),
 			),
 			html.Nav(
-				html.Attrs{html.Class("nav")},
-				html.A(html.Attrs{html.Class("nav-link"), html.Attr("href", "/"), html.Route(), html.ClassIf(model.Page == "overview", "active")}, html.Static("Overview")),
-				html.P(html.Attrs{html.Class("nav-group")}, html.Static("Primitives")),
-				html.A(html.Attrs{html.Class("nav-link"), html.Attr("href", "/button"), html.Route(), html.ClassIf(model.Page == "button", "active")}, html.Static("Button")),
-				html.A(html.Attrs{html.Class("nav-link"), html.Attr("href", "/field"), html.Route(), html.ClassIf(model.Page == "field", "active")}, html.Static("Field")),
-				html.A(html.Attrs{html.Class("nav-link"), html.Attr("href", "/tabs"), html.Route(), html.ClassIf(model.Page == "tabs", "active")}, html.Static("Tabs")),
-				html.A(html.Attrs{html.Class("nav-link"), html.Attr("href", "/accordion"), html.Route(), html.ClassIf(model.Page == "accordion", "active")}, html.Static("Accordion")),
-				html.A(html.Attrs{html.Class("nav-link"), html.Attr("href", "/combobox"), html.Route(), html.ClassIf(model.Page == "combobox", "active")}, html.Static("Combobox")),
+				html.Attr{attr.Class("nav")},
+				html.A(html.Attr{attr.Class("nav-link"), attr.Attr("href", "/"), attr.Route(), attr.ClassIf(model.Page == "overview", "active")}, html.Static("Overview")),
+				html.P(html.Attr{attr.Class("nav-group")}, html.Static("Primitives")),
+				html.A(html.Attr{attr.Class("nav-link"), attr.Attr("href", "/button"), attr.Route(), attr.ClassIf(model.Page == "button", "active")}, html.Static("Button")),
+				html.A(html.Attr{attr.Class("nav-link"), attr.Attr("href", "/field"), attr.Route(), attr.ClassIf(model.Page == "field", "active")}, html.Static("Field")),
+				html.A(html.Attr{attr.Class("nav-link"), attr.Attr("href", "/tabs"), attr.Route(), attr.ClassIf(model.Page == "tabs", "active")}, html.Static("Tabs")),
+				html.A(html.Attr{attr.Class("nav-link"), attr.Attr("href", "/accordion"), attr.Route(), attr.ClassIf(model.Page == "accordion", "active")}, html.Static("Accordion")),
+				html.A(html.Attr{attr.Class("nav-link"), attr.Attr("href", "/combobox"), attr.Route(), attr.ClassIf(model.Page == "combobox", "active")}, html.Static("Combobox")),
 			),
 			html.Div(
-				html.Attrs{html.Class("sidebar-footer")},
+				html.Attr{attr.Class("sidebar-footer")},
 				html.Button(
-					html.Attrs{html.Class("theme-toggle"), html.Attr("type", "button"), html.Attr("data-theme-toggle", "")},
-					html.Span(html.Attrs{html.Class("theme-label theme-label-dark")}, html.Static("Dark")),
-					html.Span(html.Attrs{html.Class("theme-label theme-label-light")}, html.Static("Light")),
+					html.Attr{attr.Class("theme-toggle"), attr.Attr("type", "button"), attr.Attr("data-theme-toggle", "")},
+					html.Span(html.Attr{attr.Class("theme-label theme-label-dark")}, html.Static("Dark")),
+					html.Span(html.Attr{attr.Class("theme-label theme-label-light")}, html.Static("Light")),
 				),
 			),
 		),
 		html.Main(
-			html.Attrs{html.Class("content")},
+			html.Attr{attr.Class("content")},
 			html.Div(
-				html.Attrs{html.Class("content-inner")},
+				html.Attr{attr.Class("content-inner")},
 				html.If(model.Page == "overview",
 					html.Header(
-						html.Attrs{html.Class("hero")},
-						html.P(html.Attrs{html.Class("eyebrow")}, html.Static("ui kit")),
+						html.Attr{attr.Class("hero")},
+						html.P(html.Attr{attr.Class("eyebrow")}, html.Static("ui kit")),
 						html.H1(nil, html.Static("A headless design system for gothic")),
 						html.P(nil, html.Static("Primitives ship markup and behavior. You own the styles through data-part and data attributes.")),
 					),
 				),
 				html.If(model.Page == "overview",
 					html.Div(
-						html.Attrs{html.Class("tiles")},
-						html.A(html.Attrs{html.Class("tile"), html.Attr("href", "/button"), html.Route()}, html.Strong(nil, html.Static("Button")), html.Span(nil, html.Static("Native buttons with app-owned actions."))),
-						html.A(html.Attrs{html.Class("tile"), html.Attr("href", "/field"), html.Route()}, html.Strong(nil, html.Static("Field")), html.Span(nil, html.Static("Labels, descriptions, errors, and children."))),
-						html.A(html.Attrs{html.Class("tile"), html.Attr("href", "/tabs"), html.Route()}, html.Strong(nil, html.Static("Tabs")), html.Span(nil, html.Static("Compound parts with app-owned state."))),
-						html.A(html.Attrs{html.Class("tile"), html.Attr("href", "/accordion"), html.Route()}, html.Strong(nil, html.Static("Accordion")), html.Span(nil, html.Static("Compound disclosure parts."))),
-						html.A(html.Attrs{html.Class("tile"), html.Attr("href", "/combobox"), html.Route()}, html.Strong(nil, html.Static("Combobox")), html.Span(nil, html.Static("Filtering, keyboard navigation, and typed messages."))),
+						html.Attr{attr.Class("tiles")},
+						html.A(html.Attr{attr.Class("tile"), attr.Attr("href", "/button"), attr.Route()}, html.Strong(nil, html.Static("Button")), html.Span(nil, html.Static("Native buttons with app-owned actions."))),
+						html.A(html.Attr{attr.Class("tile"), attr.Attr("href", "/field"), attr.Route()}, html.Strong(nil, html.Static("Field")), html.Span(nil, html.Static("Labels, descriptions, errors, and children."))),
+						html.A(html.Attr{attr.Class("tile"), attr.Attr("href", "/tabs"), attr.Route()}, html.Strong(nil, html.Static("Tabs")), html.Span(nil, html.Static("Compound parts with app-owned state."))),
+						html.A(html.Attr{attr.Class("tile"), attr.Attr("href", "/accordion"), attr.Route()}, html.Strong(nil, html.Static("Accordion")), html.Span(nil, html.Static("Compound disclosure parts."))),
+						html.A(html.Attr{attr.Class("tile"), attr.Attr("href", "/combobox"), attr.Route()}, html.Strong(nil, html.Static("Combobox")), html.Span(nil, html.Static("Filtering, keyboard navigation, and typed messages."))),
 					),
 				),
 				html.If(model.Page == "button",
-					html.Header(html.Attrs{html.Class("page-head")}, html.P(html.Attrs{html.Class("eyebrow")}, html.Static("primitive")), html.H1(nil, html.Static("Button"))),
+					html.Header(html.Attr{attr.Class("page-head")}, html.P(html.Attr{attr.Class("eyebrow")}, html.Static("primitive")), html.H1(nil, html.Static("Button"))),
 				),
 				html.If(model.Page == "button",
 					html.Div(
-						html.Attrs{html.Class("row")},
+						html.Attr{attr.Class("row")},
 						ui.Button(ui.ButtonProps{Variant: dom.Ptr("primary"), Onclick: IncrementClicked{}}, html.Static("Increment on the server")),
 						ui.Button(ui.ButtonProps{Onclick: nil}, html.Static("Secondary")),
 						ui.Button(ui.ButtonProps{Disabled: dom.BoolPtr(true), Onclick: nil}, html.Static("Disabled")),
 					),
 				),
 				html.If(model.Page == "button",
-					html.P(html.Attrs{html.Class("server-count")}, html.Static("Server count:"), html.Static(" "), html.Text(model.Count)),
+					html.P(html.Attr{attr.Class("server-count")}, html.Static("Server count:"), html.Static(" "), html.Text(model.Count)),
 					html.If(model.Error != "",
-						html.P(html.Attrs{html.Class("error")}, html.Text(model.Error)),
+						html.P(html.Attr{attr.Class("error")}, html.Text(model.Error)),
 					),
 				),
 				html.If(model.Page == "field",
-					html.Header(html.Attrs{html.Class("page-head")}, html.P(html.Attrs{html.Class("eyebrow")}, html.Static("primitive")), html.H1(nil, html.Static("Field"))),
+					html.Header(html.Attr{attr.Class("page-head")}, html.P(html.Attr{attr.Class("eyebrow")}, html.Static("primitive")), html.H1(nil, html.Static("Field"))),
 				),
 				html.If(model.Page == "field",
 					ui.Field(
@@ -285,26 +287,26 @@ func (model Model) View() gothic.Component {
 							Invalid:     dom.BoolPtr(model.NameError != ""),
 							Required:    dom.BoolPtr(true),
 						},
-						html.Input(html.Attrs{
-							html.Class("field-input"),
-							html.Attr("id", "name"),
-							html.Value(model.Name),
-							html.OnInput(func(e gothic.Event) gothic.Msg { return NameChanged{Text: e.TargetValue()} }),
+						html.Input(html.Attr{
+							attr.Class("field-input"),
+							attr.Attr("id", "name"),
+							attr.Value(model.Name),
+							event.OnInput(func(e gothic.Event) gothic.Msg { return NameChanged{Text: e.TargetValue()} }),
 						}),
 					),
 				),
 				html.If(model.Page == "field",
 					html.Div(
-						html.Attrs{html.Class("stack")},
+						html.Attr{attr.Class("stack")},
 						ui.Checkbox(ui.CheckboxProps{ID: "done", Checked: model.Done, Onchange: DoneChanged{}}, html.Static("Done")),
 						ui.Switch(ui.SwitchProps{ID: "notify", Checked: model.Notify, Onchange: NotifyChanged{}}, html.Static("Notify me")),
 					),
 				),
 				html.If(model.Page == "field",
-					html.P(html.Attrs{html.Class("server-count")}, html.Static("Done: "), html.Text(model.Done), html.Static(" Notify: "), html.Text(model.Notify)),
+					html.P(html.Attr{attr.Class("server-count")}, html.Static("Done: "), html.Text(model.Done), html.Static(" Notify: "), html.Text(model.Notify)),
 				),
 				html.If(model.Page == "tabs",
-					html.Header(html.Attrs{html.Class("page-head")}, html.P(html.Attrs{html.Class("eyebrow")}, html.Static("primitive")), html.H1(nil, html.Static("Tabs"))),
+					html.Header(html.Attr{attr.Class("page-head")}, html.P(html.Attr{attr.Class("eyebrow")}, html.Static("primitive")), html.H1(nil, html.Static("Tabs"))),
 				),
 				html.If(model.Page == "tabs",
 					ui.Tabs(
@@ -312,7 +314,7 @@ func (model Model) View() gothic.Component {
 						ui.TabsList(
 							ui.TabsListProps{
 								Label:    dom.Ptr("Account settings"),
-								Onkeynav: TabKey{Key: html.EventKey()},
+								Onkeynav: TabKey{Key: event.EventKey()},
 							},
 							html.For(model.Tabs, func(tab TabEntry, i int) gothic.Component {
 								return ui.TabsTrigger(
@@ -339,7 +341,7 @@ func (model Model) View() gothic.Component {
 					),
 				),
 				html.If(model.Page == "accordion",
-					html.Header(html.Attrs{html.Class("page-head")}, html.P(html.Attrs{html.Class("eyebrow")}, html.Static("primitive")), html.H1(nil, html.Static("Accordion"))),
+					html.Header(html.Attr{attr.Class("page-head")}, html.P(html.Attr{attr.Class("eyebrow")}, html.Static("primitive")), html.H1(nil, html.Static("Accordion"))),
 				),
 				html.If(model.Page == "accordion",
 					ui.Accordion(
@@ -369,7 +371,7 @@ func (model Model) View() gothic.Component {
 					),
 				),
 				html.If(model.Page == "combobox",
-					html.Header(html.Attrs{html.Class("page-head")}, html.P(html.Attrs{html.Class("eyebrow")}, html.Static("primitive")), html.H1(nil, html.Static("Combobox"))),
+					html.Header(html.Attr{attr.Class("page-head")}, html.P(html.Attr{attr.Class("eyebrow")}, html.Static("primitive")), html.H1(nil, html.Static("Combobox"))),
 				),
 				html.If(model.Page == "combobox",
 					ui.Combobox(ui.ComboboxProps{
@@ -386,7 +388,7 @@ func (model Model) View() gothic.Component {
 					}),
 				),
 				html.If(model.Page == "combobox",
-					html.P(html.Attrs{html.Class("server-count")}, html.Static("Selected: "), html.Text(model.FruitLabel), html.Static(" ("), html.Text(model.FruitValue), html.Static(")")),
+					html.P(html.Attr{attr.Class("server-count")}, html.Static("Selected: "), html.Text(model.FruitLabel), html.Static(" ("), html.Text(model.FruitValue), html.Static(")")),
 				),
 				html.If(model.Page == "combobox",
 					html.H2(nil, html.Static("Multiple")),
@@ -405,7 +407,7 @@ func (model Model) View() gothic.Component {
 					}),
 				),
 				html.If(model.Page == "notfound",
-					html.Header(html.Attrs{html.Class("page-head")}, html.P(html.Attrs{html.Class("eyebrow")}, html.Static("404")), html.H1(nil, html.Static("Not found"))),
+					html.Header(html.Attr{attr.Class("page-head")}, html.P(html.Attr{attr.Class("eyebrow")}, html.Static("404")), html.H1(nil, html.Static("Not found"))),
 				),
 				html.If(model.Page == "notfound",
 					html.P(nil, html.Static("No page matches "), html.Text(model.Path), html.Static(".")),

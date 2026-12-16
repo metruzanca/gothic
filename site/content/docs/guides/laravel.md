@@ -49,6 +49,7 @@ import (
 
 	"github.com/metruzanca/gothic"
 	"github.com/metruzanca/gothic/html"
+	"github.com/metruzanca/gothic/html/event"
 )
 
 type Model struct {
@@ -87,7 +88,7 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 func (m Model) View() gothic.Component {
 	return html.Div(
 		nil,
-		html.Button(html.Attrs{html.OnClick(IncrementClicked{})}, html.Static("Increment")),
+		html.Button(html.Attr{event.OnClick(IncrementClicked{})}, html.Static("Increment")),
 		html.P(nil, html.Static("Count: "), html.Text(m.Count)),
 		html.If(m.Error != "",
 			html.P(nil, html.Text(m.Error)),

@@ -1,10 +1,17 @@
 # Gothic views reference
 
-Gothic views are ordinary Go functions using the `html` package:
+Gothic views are ordinary Go functions built from three packages:
 
 ```go
-import "github.com/metruzanca/gothic/html"
+import (
+	"github.com/metruzanca/gothic/html"
+	"github.com/metruzanca/gothic/html/attr"
+	"github.com/metruzanca/gothic/html/event"
+)
 ```
+
+`html` builds elements and holds the `html.Attr` list. `attr` builds individual
+attributes, and `event` builds event bindings.
 
 There is no custom template syntax. `go build`, `go vet`, and gopls check view
 code normally.
@@ -17,7 +24,7 @@ the root element. `Init` is optional:
 ```go
 func (m Model) View() gothic.Component {
 	return html.Div(
-		html.Attrs{html.Class("app")},
+		html.Attr{attr.Class("app")},
 		html.Text(m.Count),
 	)
 }
@@ -43,13 +50,13 @@ Text is HTML-escaped.
 
 ## Attributes
 
-Pass `html.Attrs{...}` as the first argument:
+Pass `html.Attr{...}` as the first argument:
 
-- `html.Class("app")` and `html.ClassIf(cond, "active")`
-- `html.Attr("name", "value")` for constant attributes
-- `html.Bind("name", value)` for dynamic attributes
-- `html.Value(v)`, `html.Checked(v)`, `html.Focus(v)`, `html.Scroll(v)`
-- `html.Route()`, `html.Visit()` on anchors
+- `attr.Class("app")` and `attr.ClassIf(cond, "active")`
+- `attr.Attr("name", "value")` for constant attributes
+- `attr.Bind("name", value)` for dynamic attributes
+- `attr.Value(v)`, `attr.Checked(v)`, `attr.Focus(v)`, `attr.Scroll(v)`
+- `attr.Route()`, `attr.Visit()` on anchors
 
 Dynamic `aria-*` and `data-*` values are omitted when empty.
 
@@ -59,21 +66,21 @@ Events dispatch Go message values. Handlers that need event data use a closure
 receiving `gothic.Event`:
 
 ```go
-html.OnClick(PostClicked{})
-html.OnInput(func(e gothic.Event) gothic.Msg {
+event.OnClick(PostClicked{})
+event.OnInput(func(e gothic.Event) gothic.Msg {
 	return DraftChanged{Text: e.TargetValue()}
 })
-html.OnChange(func(e gothic.Event) gothic.Msg {
+event.OnChange(func(e gothic.Event) gothic.Msg {
 	return Toggled{Checked: e.TargetChecked()}
 })
-html.OnEnter(AddClicked{})
-html.OnEscape(CancelEdit{})
-html.OnBlur(SaveEdit{})
-html.OnFocus(Opened{})
-html.OnKeyNav(TabKey{Key: html.EventKey()})
-html.OnKeyNavFunc(func(e gothic.Event) gothic.Msg { return Key{Key: e.Key()} })
-html.OnScroll(func(e gothic.Event) gothic.Msg { return Scrolled{Top: e.TargetScrollTop()} })
-html.OnMouseEnter(...), html.OnMouseLeave(...), html.OnMouseDown(...)
+event.OnEnter(AddClicked{})
+event.OnEscape(CancelEdit{})
+event.OnBlur(SaveEdit{})
+event.OnFocus(Opened{})
+event.OnKeyNav(TabKey{Key: event.EventKey()})
+event.OnKeyNavFunc(func(e gothic.Event) gothic.Msg { return Key{Key: e.Key()} })
+event.OnScroll(func(e gothic.Event) gothic.Msg { return Scrolled{Top: e.TargetScrollTop()} })
+event.OnMouseEnter(...), event.OnMouseLeave(...), event.OnMouseDown(...)
 ```
 
 Direct-message helpers also exist when an event needs no event data.
@@ -102,7 +109,7 @@ accept children:
 ```go
 func Badge(props BadgeProps, children ...gothic.Component) gothic.Component {
 	return html.Span(
-		html.Attrs{html.Class("badge")},
+		html.Attr{attr.Class("badge")},
 		html.Text(props.Text),
 		html.Children(children...),
 	)
@@ -136,7 +143,7 @@ func (m PanelModel) Update(msg gothic.Msg) (PanelModel, gothic.Cmd) {
 
 func (m PanelModel) View(props PanelProps, children ...gothic.Component) gothic.Component {
 	return html.Section(
-		html.Attrs{html.Class("panel")},
+		html.Attr{attr.Class("panel")},
 		html.H2(nil, html.Text(props.Title)),
 		html.Slot(children...),
 	)
@@ -192,9 +199,9 @@ procedure takes one struct argument. Fields starting with `_` are reserved.
 
 ## Routing
 
-Client navigation uses a `LocationChanged` message and `html.Route()` on
+Client navigation uses a `LocationChanged` message and `attr.Route()` on
 anchors. `route.Params` and `route.Build` work on the server and client.
-`html.Visit()` performs a soft server page visit. Programmatic navigation uses
+`attr.Visit()` performs a soft server page visit. Programmatic navigation uses
 the `browser` package.
 
 ## Documents and browser interop

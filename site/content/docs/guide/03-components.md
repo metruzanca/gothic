@@ -18,9 +18,9 @@ type BadgeProps struct {
 
 func Badge(props BadgeProps, children ...gothic.Component) gothic.Component {
 	return html.Span(
-		html.Attrs{
-			html.Class("badge"),
-			html.ClassIf(props.Hidden, "hidden"),
+		html.Attr{
+			attr.Class("badge"),
+			attr.ClassIf(props.Hidden, "hidden"),
 		},
 		html.Text(props.Text),
 		html.Children(children...),
@@ -61,12 +61,12 @@ func (m TabsModel) Update(msg gothic.Msg, props TabsProps) (TabsModel, gothic.Cm
 
 func (m TabsModel) View(props TabsProps) gothic.Component {
 	return html.Div(
-		html.Attrs{html.Class("tabs")},
+		html.Attr{attr.Class("tabs")},
 		html.For(props.Items, func(item Tab, i int) gothic.Component {
 			return html.Button(
-				html.Attrs{
-					html.ClassIf(m.Active == i, "active"),
-					html.OnClick(TabClicked{Index: i}),
+				html.Attr{
+					attr.ClassIf(m.Active == i, "active"),
+					event.OnClick(TabClicked{Index: i}),
 				},
 				html.Text(item.Label),
 			)
@@ -104,7 +104,7 @@ type PanelProps struct {
 
 func (m PanelModel) View(props PanelProps, children ...gothic.Component) gothic.Component {
 	return html.Section(
-		html.Attrs{html.Class("panel")},
+		html.Attr{attr.Class("panel")},
 		html.H2(nil, html.Text(props.Title)),
 		html.Slot(children...),
 	)

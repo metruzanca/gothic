@@ -6,6 +6,8 @@ import (
 
 	"github.com/metruzanca/gothic"
 	"github.com/metruzanca/gothic/html"
+	"github.com/metruzanca/gothic/html/attr"
+	"github.com/metruzanca/gothic/html/event"
 )
 
 type Model struct {
@@ -132,16 +134,16 @@ func HomePage() gothic.Component {
 
 func (m HomePageModel) View() gothic.Component {
 	return html.Section(
-		html.Attrs{html.Class("page")},
+		html.Attr{attr.Class("page")},
 		html.H1(nil, html.Static("Home")),
 		html.P(nil, html.Static("Type something, visit another page, then come back. The page state is destroyed on navigation.")),
-		html.Input(html.Attrs{
-			html.Class("draft"),
-			html.Value(m.Draft),
-			html.Attr("placeholder", "Draft"),
-			html.OnInput(func(e gothic.Event) gothic.Msg { return HomeDraftChanged{Text: e.TargetValue()} }),
+		html.Input(html.Attr{
+			attr.Class("draft"),
+			attr.Value(m.Draft),
+			attr.Attr("placeholder", "Draft"),
+			event.OnInput(func(e gothic.Event) gothic.Msg { return HomeDraftChanged{Text: e.TargetValue()} }),
 		}),
-		html.P(html.Attrs{html.Class("draft-text")}, html.Static("Draft:"), html.Static(" "), html.Text(m.Draft)),
+		html.P(html.Attr{attr.Class("draft-text")}, html.Static("Draft:"), html.Static(" "), html.Text(m.Draft)),
 	)
 }
 
@@ -151,12 +153,12 @@ func CounterPage() gothic.Component {
 
 func (m CounterPageModel) View() gothic.Component {
 	return html.Section(
-		html.Attrs{html.Class("page")},
+		html.Attr{attr.Class("page")},
 		html.H1(nil, html.Static("Counter")),
 		html.P(nil, html.Static("The page model starts with a server value from Load.")),
-		html.P(html.Attrs{html.Class("server-start")}, html.Static("Server start:"), html.Static(" "), html.Text(m.ServerStart)),
-		html.Button(html.Attrs{html.Class("increment"), html.OnClick(CounterIncrement{})}, html.Static("Increment")),
-		html.P(html.Attrs{html.Class("count")}, html.Static("Count:"), html.Static(" "), html.Text(m.Count)),
+		html.P(html.Attr{attr.Class("server-start")}, html.Static("Server start:"), html.Static(" "), html.Text(m.ServerStart)),
+		html.Button(html.Attr{attr.Class("increment"), event.OnClick(CounterIncrement{})}, html.Static("Increment")),
+		html.P(html.Attr{attr.Class("count")}, html.Static("Count:"), html.Static(" "), html.Text(m.Count)),
 	)
 }
 
@@ -166,28 +168,28 @@ func ProfilePage() gothic.Component {
 
 func (m ProfilePageModel) View() gothic.Component {
 	return html.Section(
-		html.Attrs{html.Class("page")},
+		html.Attr{attr.Class("page")},
 		html.H1(nil, html.Static("Profile")),
 		html.P(nil, html.Static("The page calls the App procedure Greeting from its own command.")),
-		html.Input(html.Attrs{
-			html.Class("name"),
-			html.Value(m.Name),
-			html.Attr("placeholder", "Name"),
-			html.OnInput(func(e gothic.Event) gothic.Msg { return ProfileNameChanged{Name: e.TargetValue()} }),
+		html.Input(html.Attr{
+			attr.Class("name"),
+			attr.Value(m.Name),
+			attr.Attr("placeholder", "Name"),
+			event.OnInput(func(e gothic.Event) gothic.Msg { return ProfileNameChanged{Name: e.TargetValue()} }),
 		}),
-		html.Button(html.Attrs{html.Class("greet"), html.OnClick(GreetClicked{})}, html.Static("Greet")),
-		html.P(html.Attrs{html.Class("message")}, html.Text(m.Message)),
+		html.Button(html.Attr{attr.Class("greet"), event.OnClick(GreetClicked{})}, html.Static("Greet")),
+		html.P(html.Attr{attr.Class("message")}, html.Text(m.Message)),
 	)
 }
 
 func (model Model) View() gothic.Component {
 	return html.Main(
-		html.Attrs{html.Class("app")},
+		html.Attr{attr.Class("app")},
 		html.Nav(
-			html.Attrs{html.Class("nav")},
-			html.A(html.Attrs{html.Attr("href", "/"), html.Route(), html.ClassIf(model.Page == "home", "active")}, html.Static("Home")),
-			html.A(html.Attrs{html.Attr("href", "/counter"), html.Route(), html.ClassIf(model.Page == "counter", "active")}, html.Static("Counter")),
-			html.A(html.Attrs{html.Attr("href", "/profile"), html.Route(), html.ClassIf(model.Page == "profile", "active")}, html.Static("Profile")),
+			html.Attr{attr.Class("nav")},
+			html.A(html.Attr{attr.Attr("href", "/"), attr.Route(), attr.ClassIf(model.Page == "home", "active")}, html.Static("Home")),
+			html.A(html.Attr{attr.Attr("href", "/counter"), attr.Route(), attr.ClassIf(model.Page == "counter", "active")}, html.Static("Counter")),
+			html.A(html.Attr{attr.Attr("href", "/profile"), attr.Route(), attr.ClassIf(model.Page == "profile", "active")}, html.Static("Profile")),
 		),
 		html.If(model.Page == "home",
 			HomePage(),
@@ -195,10 +197,10 @@ func (model Model) View() gothic.Component {
 				CounterPage(),
 				html.If(model.Page == "profile",
 					ProfilePage(),
-					html.P(html.Attrs{html.Class("notfound")}, html.Static("No page for"), html.Static(" "), html.Text(model.Path), html.Static(".")),
+					html.P(html.Attr{attr.Class("notfound")}, html.Static("No page for"), html.Static(" "), html.Text(model.Path), html.Static(".")),
 				),
 			),
 		),
-		html.P(html.Attrs{html.Class("meta")}, html.Static("Page:"), html.Static(" "), html.Text(model.Page)),
+		html.P(html.Attr{attr.Class("meta")}, html.Static("Page:"), html.Static(" "), html.Text(model.Page)),
 	)
 }

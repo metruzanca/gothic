@@ -3,6 +3,8 @@ package main
 import (
 	"github.com/metruzanca/gothic"
 	"github.com/metruzanca/gothic/html"
+	"github.com/metruzanca/gothic/html/attr"
+	"github.com/metruzanca/gothic/html/event"
 )
 
 type Model struct {
@@ -124,13 +126,13 @@ func Counter(props CounterProps) gothic.Component {
 
 func (m CounterModel) View(props CounterProps) gothic.Component {
 	return html.Div(
-		html.Attrs{html.Class("counter")},
+		html.Attr{attr.Class("counter")},
 		html.Button(
-			html.Attrs{html.Class("increment"), html.OnClick(CounterClicked{})},
+			html.Attr{attr.Class("increment"), event.OnClick(CounterClicked{})},
 			html.Text(props.Label), html.Static(":"), html.Static(" "), html.Text(m.Count),
 		),
 		html.Button(
-			html.Attrs{html.Class("pick"), html.OnClick(html.Emit(props.OnPick))},
+			html.Attr{attr.Class("pick"), event.OnClick(html.Emit(props.OnPick))},
 			html.Static("Pick "), html.Text(props.Label),
 		),
 	)
@@ -142,10 +144,10 @@ func Panel(props PanelProps, children ...gothic.Component) gothic.Component {
 
 func (m PanelModel) View(props PanelProps, children ...gothic.Component) gothic.Component {
 	return html.Section(
-		html.Attrs{html.Class("panel")},
+		html.Attr{attr.Class("panel")},
 		html.H2(nil, html.Text(props.Title)),
-		html.Button(html.Attrs{html.Class("panel-toggle"), html.OnClick(PanelToggled{})}, html.Static("Toggle panel")),
-		html.P(html.Attrs{html.Class("panel-open")}, html.Text(m.Open)),
+		html.Button(html.Attr{attr.Class("panel-toggle"), event.OnClick(PanelToggled{})}, html.Static("Toggle panel")),
+		html.P(html.Attr{attr.Class("panel-open")}, html.Text(m.Open)),
 		html.Slot(children...),
 	)
 }
@@ -156,10 +158,10 @@ func Dashboard(props DashboardProps) gothic.Component {
 
 func (m DashboardModel) View(props DashboardProps) gothic.Component {
 	return html.Section(
-		html.Attrs{html.Class("dashboard")},
+		html.Attr{attr.Class("dashboard")},
 		html.H2(nil, html.Text(props.Title)),
-		html.Button(html.Attrs{html.Class("toggle-branch"), html.OnClick(DashboardToggled{})}, html.Static("Toggle branch child")),
-		html.Button(html.Attrs{html.Class("add-item"), html.OnClick(AddItem{})}, html.Static("Add list child")),
+		html.Button(html.Attr{attr.Class("toggle-branch"), event.OnClick(DashboardToggled{})}, html.Static("Toggle branch child")),
+		html.Button(html.Attr{attr.Class("add-item"), event.OnClick(AddItem{})}, html.Static("Add list child")),
 		Counter(CounterProps{Label: "static", OnPick: PickedChild{Label: "static"}}),
 		html.If(m.ShowBranch,
 			Counter(CounterProps{Label: "branch", OnPick: PickedChild{Label: "branch"}}),
@@ -172,33 +174,33 @@ func (m DashboardModel) View(props DashboardProps) gothic.Component {
 
 func (model Model) View() gothic.Component {
 	return html.Main(
-		html.Attrs{html.Class("app")},
+		html.Attr{attr.Class("app")},
 		html.H1(nil, html.Static("Nested stateful components")),
-		html.P(html.Attrs{html.Class("picked")}, html.Static("Picked:"), html.Static(" "), html.Text(model.Picked)),
-		html.Button(html.Attrs{html.Class("toggle-dashboard"), html.OnClick(ToggleDashboard{})}, html.Static("Toggle dashboard")),
-		html.Button(html.Attrs{html.Class("toggle-panel"), html.OnClick(TogglePanel{})}, html.Static("Toggle panel")),
-		html.Button(html.Attrs{html.Class("rotate-panels"), html.OnClick(RotatePanels{})}, html.Static("Rotate panels")),
+		html.P(html.Attr{attr.Class("picked")}, html.Static("Picked:"), html.Static(" "), html.Text(model.Picked)),
+		html.Button(html.Attr{attr.Class("toggle-dashboard"), event.OnClick(ToggleDashboard{})}, html.Static("Toggle dashboard")),
+		html.Button(html.Attr{attr.Class("toggle-panel"), event.OnClick(TogglePanel{})}, html.Static("Toggle panel")),
+		html.Button(html.Attr{attr.Class("rotate-panels"), event.OnClick(RotatePanels{})}, html.Static("Rotate panels")),
 		Panel(
 			PanelProps{Title: "Slotted panel"},
-			html.Input(html.Attrs{
-				html.Class("panel-input"),
-				html.Value(model.PanelText),
-				html.OnInput(func(e gothic.Event) gothic.Msg { return PanelTextChanged{Text: e.TargetValue()} }),
+			html.Input(html.Attr{
+				attr.Class("panel-input"),
+				attr.Value(model.PanelText),
+				event.OnInput(func(e gothic.Event) gothic.Msg { return PanelTextChanged{Text: e.TargetValue()} }),
 			}),
-			html.P(html.Attrs{html.Class("panel-text")}, html.Text(model.PanelText)),
+			html.P(html.Attr{attr.Class("panel-text")}, html.Text(model.PanelText)),
 		),
 		html.If(model.ShowPanel,
 			Panel(
 				PanelProps{Title: "Branch panel"},
-				html.P(html.Attrs{html.Class("branch-panel-text")}, html.Text(model.PanelText)),
+				html.P(html.Attr{attr.Class("branch-panel-text")}, html.Text(model.PanelText)),
 			),
 		),
 		html.Div(
-			html.Attrs{html.Class("panel-list")},
+			html.Attr{attr.Class("panel-list")},
 			html.For(model.PanelItems, func(item string, i int) gothic.Component {
 				return html.Keyed(i, Panel(
 					PanelProps{Title: item},
-					html.P(html.Attrs{html.Class("list-panel-text")}, html.Text(item), html.Static(":"), html.Static(" "), html.Text(model.PanelText)),
+					html.P(html.Attr{attr.Class("list-panel-text")}, html.Text(item), html.Static(":"), html.Static(" "), html.Text(model.PanelText)),
 				))
 			}),
 		),

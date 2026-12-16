@@ -52,8 +52,8 @@ _Avoid_: API, endpoint, procedure
 ## Views and components
 
 **View**:
-A Go function from a model or props to markup, written with the `html` builder and
-compiled for both server and client.
+A Go function from a model or props to markup, written with the `html` builder
+and its `attr` and `event` subpackages, and compiled for both server and client.
 _Avoid_: Template, render function, markup
 
 **Component**:

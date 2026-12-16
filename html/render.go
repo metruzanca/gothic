@@ -10,11 +10,12 @@ import (
 	"strings"
 
 	"github.com/metruzanca/gothic"
+	internalattr "github.com/metruzanca/gothic/internal/attribute"
 )
 
 type elementNode struct {
 	tag      string
-	attrs    Attrs
+	attrs    Attr
 	children []gothic.Component
 }
 
@@ -191,25 +192,25 @@ func numberNode(n gothic.Component, c *counts) error {
 
 func numberElement(e *elementNode, c *counts) error {
 	for _, raw := range e.attrs {
-		a, ok := raw.(*attribute)
+		kind, _, _, ok := internalattr.Inspect(raw)
 		if !ok {
 			continue
 		}
-		switch a.kind {
-		case attrEvent, attrRoute, attrVisit:
-			a.marker = c.eventN
+		switch kind {
+		case internalattr.Event, internalattr.Route, internalattr.Visit:
+			internalattr.SetMarker(raw, c.eventN)
 			c.eventN++
-		case attrBind:
-			a.marker = c.attrN
+		case internalattr.Bind:
+			internalattr.SetMarker(raw, c.attrN)
 			c.attrN++
-		case attrClassToggle:
-			a.marker = c.classN
+		case internalattr.ClassToggle:
+			internalattr.SetMarker(raw, c.classN)
 			c.classN++
-		case attrFocus:
-			a.marker = c.focusN
+		case internalattr.Focus:
+			internalattr.SetMarker(raw, c.focusN)
 			c.focusN++
-		case attrScroll:
-			a.marker = c.scrollN
+		case internalattr.Scroll:
+			internalattr.SetMarker(raw, c.scrollN)
 			c.scrollN++
 		}
 	}
@@ -486,58 +487,61 @@ func renderElement(ctx context.Context, w io.Writer, e *elementNode, c *counts, 
 
 	var b strings.Builder
 	var eventMarkers []string
-	var classToggles []*attribute
+	type classToggle struct {
+		name  string
+		value any
+	}
+	var classToggles []classToggle
 	classValue := ""
 	hasClass := false
 
 	for _, raw := range e.attrs {
-		a, ok := raw.(*attribute)
+		kind, name, value, ok := internalattr.Inspect(raw)
 		if !ok {
 			continue
 		}
-		switch a.kind {
-		case attrStatic:
-			if a.name == "class" {
-				classValue = fmt.Sprint(a.value)
+		marker := internalattr.Marker(raw)
+		switch kind {
+		case internalattr.Static:
+			if name == "class" {
+				classValue = fmt.Sprint(value)
 				hasClass = true
 				continue
 			}
-			value := fmt.Sprint(a.value)
-			if value == "" {
-				b.WriteString(" " + a.name)
+			attrValue := fmt.Sprint(value)
+			if attrValue == "" {
+				b.WriteString(" " + name)
 			} else {
-				b.WriteString(" " + a.name + `="` + stdhtml.EscapeString(value) + `"`)
+				b.WriteString(" " + name + `="` + stdhtml.EscapeString(attrValue) + `"`)
 			}
-		case attrBind:
-			fmt.Fprintf(&b, ` data-gothic-attr-%d=%q`, a.marker, a.name)
-			switch a.name {
+		case internalattr.Bind:
+			fmt.Fprintf(&b, ` data-gothic-attr-%d=%q`, marker, name)
+			switch name {
 			case "value":
-				b.WriteString(` value="` + stdhtml.EscapeString(fmt.Sprint(a.value)) + `"`)
+				b.WriteString(` value="` + stdhtml.EscapeString(fmt.Sprint(value)) + `"`)
 			case "checked", "disabled", "selected", "readonly", "required", "multiple", "autofocus", "hidden", "open", "inert", "novalidate", "formnovalidate":
-				if truthy(a.value) {
-					b.WriteString(" " + a.name)
+				if truthy(value) {
+					b.WriteString(" " + name)
 				}
 			default:
-				value := fmt.Sprint(a.value)
-				if strings.HasPrefix(a.name, "aria-") || strings.HasPrefix(a.name, "data-") {
-					if value != "" {
-						b.WriteString(" " + a.name + `="` + stdhtml.EscapeString(value) + `"`)
+				attrValue := fmt.Sprint(value)
+				if strings.HasPrefix(name, "aria-") || strings.HasPrefix(name, "data-") {
+					if attrValue != "" {
+						b.WriteString(" " + name + `="` + stdhtml.EscapeString(attrValue) + `"`)
 					}
 				} else {
-					b.WriteString(" " + a.name + `="` + stdhtml.EscapeString(value) + `"`)
+					b.WriteString(" " + name + `="` + stdhtml.EscapeString(attrValue) + `"`)
 				}
 			}
-		case attrClassToggle:
-			fmt.Fprintf(&b, ` data-gothic-class-%d=%q`, a.marker, a.name)
-			classToggles = append(classToggles, a)
-		case attrFocus:
-			fmt.Fprintf(&b, ` data-gothic-focus="%d"`, a.marker)
-		case attrScroll:
-			fmt.Fprintf(&b, ` data-gothic-scroll="%d"`, a.marker)
-		case attrEvent:
-			eventMarkers = append(eventMarkers, fmt.Sprintf("%d", a.marker))
-		case attrRoute, attrVisit:
-			eventMarkers = append(eventMarkers, fmt.Sprintf("%d", a.marker))
+		case internalattr.ClassToggle:
+			fmt.Fprintf(&b, ` data-gothic-class-%d=%q`, marker, name)
+			classToggles = append(classToggles, classToggle{name: name, value: value})
+		case internalattr.Focus:
+			fmt.Fprintf(&b, ` data-gothic-focus="%d"`, marker)
+		case internalattr.Scroll:
+			fmt.Fprintf(&b, ` data-gothic-scroll="%d"`, marker)
+		case internalattr.Event, internalattr.Route, internalattr.Visit:
+			eventMarkers = append(eventMarkers, fmt.Sprintf("%d", marker))
 		}
 	}
 	if len(eventMarkers) > 0 {

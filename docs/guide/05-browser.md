@@ -27,13 +27,13 @@ Event attributes dispatch message values. Handlers that need event data use a
 closure receiving `gothic.Event`:
 
 ```go
-html.OnInput(func(e gothic.Event) gothic.Msg {
+event.OnInput(func(e gothic.Event) gothic.Msg {
 	return DraftChanged{Text: e.TargetValue()}
 })
-html.OnChange(func(e gothic.Event) gothic.Msg {
+event.OnChange(func(e gothic.Event) gothic.Msg {
 	return Toggled{Checked: e.TargetChecked()}
 })
-html.OnScroll(func(e gothic.Event) gothic.Msg {
+event.OnScroll(func(e gothic.Event) gothic.Msg {
 	return Scrolled{Top: e.TargetScrollTop()}
 })
 ```

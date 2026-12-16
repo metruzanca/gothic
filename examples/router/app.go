@@ -4,6 +4,8 @@ import (
 	"github.com/metruzanca/gothic"
 	"github.com/metruzanca/gothic/browser"
 	"github.com/metruzanca/gothic/html"
+	"github.com/metruzanca/gothic/html/attr"
+	"github.com/metruzanca/gothic/html/event"
 	"github.com/metruzanca/gothic/route"
 )
 
@@ -102,13 +104,13 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 
 func (model Model) View() gothic.Component {
 	return html.Main(
-		html.Attrs{html.Class("page")},
+		html.Attr{attr.Class("page")},
 		html.Nav(
-			html.Attrs{html.Class("nav")},
-			html.A(html.Attrs{html.Attr("href", "/"), html.Route(), html.ClassIf(model.Page == "home", "active")}, html.Static("Home")),
-			html.A(html.Attrs{html.Attr("href", "/about"), html.Route(), html.ClassIf(model.Page == "about", "active")}, html.Static("About")),
-			html.A(html.Attrs{html.Attr("href", "/settings"), html.Route(), html.ClassIf(model.Page == "settings", "active")}, html.Static("Settings")),
-			html.A(html.Attrs{html.Attr("href", "/hello/Ada"), html.Route(), html.ClassIf(model.Page == "hello", "active")}, html.Static("Hello")),
+			html.Attr{attr.Class("nav")},
+			html.A(html.Attr{attr.Attr("href", "/"), attr.Route(), attr.ClassIf(model.Page == "home", "active")}, html.Static("Home")),
+			html.A(html.Attr{attr.Attr("href", "/about"), attr.Route(), attr.ClassIf(model.Page == "about", "active")}, html.Static("About")),
+			html.A(html.Attr{attr.Attr("href", "/settings"), attr.Route(), attr.ClassIf(model.Page == "settings", "active")}, html.Static("Settings")),
+			html.A(html.Attr{attr.Attr("href", "/hello/Ada"), attr.Route(), attr.ClassIf(model.Page == "hello", "active")}, html.Static("Hello")),
 		),
 		html.If(model.Page == "home",
 			html.Section(
@@ -137,15 +139,15 @@ func (model Model) View() gothic.Component {
 				html.H1(nil, html.Static("Hello,"), html.Static(" "), html.Text(model.Name)),
 				html.P(nil, html.Static("The name came from the /hello/:name path parameter.")),
 				html.Div(
-					html.Attrs{html.Class("say-hello")},
-					html.Label(html.Attrs{html.Attr("for", "hello-name")}, html.Static("Say hello to")),
-					html.Input(html.Attrs{
-						html.Attr("id", "hello-name"),
-						html.Value(model.Draft),
-						html.Attr("placeholder", "A name"),
-						html.OnInput(func(e gothic.Event) gothic.Msg { return NameChanged{Name: e.TargetValue()} }),
+					html.Attr{attr.Class("say-hello")},
+					html.Label(html.Attr{attr.Attr("for", "hello-name")}, html.Static("Say hello to")),
+					html.Input(html.Attr{
+						attr.Attr("id", "hello-name"),
+						attr.Value(model.Draft),
+						attr.Attr("placeholder", "A name"),
+						event.OnInput(func(e gothic.Event) gothic.Msg { return NameChanged{Name: e.TargetValue()} }),
 					}),
-					html.Button(html.Attrs{html.OnClick(SayHello{})}, html.Static("Say hello")),
+					html.Button(html.Attr{event.OnClick(SayHello{})}, html.Static("Say hello")),
 				),
 			),
 		),
@@ -157,12 +159,12 @@ func (model Model) View() gothic.Component {
 			),
 		),
 		html.Div(
-			html.Attrs{html.Class("row")},
-			html.Button(html.Attrs{html.OnClick(GoSettings{})}, html.Static("Open settings")),
-			html.Button(html.Attrs{html.OnClick(GoBack{})}, html.Static("Back")),
+			html.Attr{attr.Class("row")},
+			html.Button(html.Attr{event.OnClick(GoSettings{})}, html.Static("Open settings")),
+			html.Button(html.Attr{event.OnClick(GoBack{})}, html.Static("Back")),
 		),
-		html.P(html.Attrs{html.Class("meta")}, html.Static("Current path:"), html.Static(" "), html.Text(model.Path)),
-		html.P(html.Attrs{html.Class("meta")}, html.Static("Name:"), html.Static(" "), html.Text(model.Name)),
-		html.P(html.Attrs{html.Class("meta")}, html.Static("Last path:"), html.Static(" "), html.Text(model.LastPath)),
+		html.P(html.Attr{attr.Class("meta")}, html.Static("Current path:"), html.Static(" "), html.Text(model.Path)),
+		html.P(html.Attr{attr.Class("meta")}, html.Static("Name:"), html.Static(" "), html.Text(model.Name)),
+		html.P(html.Attr{attr.Class("meta")}, html.Static("Last path:"), html.Static(" "), html.Text(model.LastPath)),
 	)
 }

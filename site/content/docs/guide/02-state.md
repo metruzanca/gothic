@@ -35,10 +35,10 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 Views dispatch message values:
 
 ```go
-html.Button(html.Attrs{html.OnClick(Increment{})}, html.Static("Increment"))
-html.Input(html.Attrs{
-	html.Value(model.Draft),
-	html.OnInput(func(e gothic.Event) gothic.Msg {
+html.Button(html.Attr{event.OnClick(Increment{})}, html.Static("Increment"))
+html.Input(html.Attr{
+	attr.Value(model.Draft),
+	event.OnInput(func(e gothic.Event) gothic.Msg {
 		return DraftChanged{Text: e.TargetValue()}
 	}),
 })

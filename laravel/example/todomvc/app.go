@@ -5,6 +5,8 @@ import (
 
 	"github.com/metruzanca/gothic"
 	"github.com/metruzanca/gothic/html"
+	"github.com/metruzanca/gothic/html/attr"
+	"github.com/metruzanca/gothic/html/event"
 )
 
 type Item struct {
@@ -86,21 +88,21 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 
 func (model Model) View() gothic.Component {
 	return html.Div(
-		html.Attrs{html.Class("todo")},
-		html.Input(html.Attrs{
-			html.Value(model.Draft),
-			html.OnInput(func(e gothic.Event) gothic.Msg { return DraftChanged{Text: e.TargetValue()} }),
-			html.OnEnter(AddClicked{}),
-			html.Attr("placeholder", "What needs doing?"),
+		html.Attr{attr.Class("todo")},
+		html.Input(html.Attr{
+			attr.Value(model.Draft),
+			event.OnInput(func(e gothic.Event) gothic.Msg { return DraftChanged{Text: e.TargetValue()} }),
+			event.OnEnter(AddClicked{}),
+			attr.Attr("placeholder", "What needs doing?"),
 		}),
-		html.Button(html.Attrs{html.OnClick(AddClicked{})}, html.Static("Add")),
+		html.Button(html.Attr{event.OnClick(AddClicked{})}, html.Static("Add")),
 		html.If(model.Error != "",
-			html.P(html.Attrs{html.Class("error")}, html.Text(model.Error)),
+			html.P(html.Attr{attr.Class("error")}, html.Text(model.Error)),
 		),
 		html.Ul(nil, html.For(model.Items, func(item Item, i int) gothic.Component {
 			return html.Keyed(item.ID, html.Li(nil,
 				html.Button(
-					html.Attrs{html.OnClick(ToggleClicked{ID: item.ID})},
+					html.Attr{event.OnClick(ToggleClicked{ID: item.ID})},
 					html.If(item.Done,
 						html.Span(nil, html.Static("done")),
 						html.Span(nil, html.Static("todo")),

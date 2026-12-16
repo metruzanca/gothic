@@ -3,16 +3,18 @@ package main
 import (
 	"github.com/metruzanca/gothic"
 	"github.com/metruzanca/gothic/html"
+	"github.com/metruzanca/gothic/html/attr"
+	"github.com/metruzanca/gothic/html/event"
 )
 
 func HistoryItem(props HistoryItemProps) gothic.Component {
 	return html.Li(
-		html.Attrs{html.Class("history")},
+		html.Attr{attr.Class("history")},
 		html.Text(props.Text),
 		html.Button(
-			html.Attrs{
-				html.Class("repeat"),
-				html.OnClick(RepeatClicked{Text: props.Text}), //nolint:staticcheck // keep struct literal for gothic
+			html.Attr{
+				attr.Class("repeat"),
+				event.OnClick(RepeatClicked{Text: props.Text}), //nolint:staticcheck // keep struct literal for gothic
 			},
 			html.Static("repeat"),
 		),

@@ -5,6 +5,8 @@ import (
 
 	"github.com/metruzanca/gothic"
 	"github.com/metruzanca/gothic/html"
+	"github.com/metruzanca/gothic/html/attr"
+	"github.com/metruzanca/gothic/html/event"
 )
 
 type Todo struct {
@@ -232,45 +234,45 @@ func loadTodos() gothic.Msg {
 
 func (model Model) View() gothic.Component {
 	return html.Section(
-		html.Attrs{html.Class("todoapp")},
+		html.Attr{attr.Class("todoapp")},
 		html.Header(
-			html.Attrs{html.Class("header")},
+			html.Attr{attr.Class("header")},
 			html.H1(nil, html.Static("todos")),
-			html.Input(html.Attrs{
-				html.Class("new-todo"),
-				html.Attr("placeholder", "What needs to be done?"),
-				html.Attr("autofocus", ""),
-				html.Value(model.Draft),
-				html.OnInput(func(e gothic.Event) gothic.Msg {
+			html.Input(html.Attr{
+				attr.Class("new-todo"),
+				attr.Attr("placeholder", "What needs to be done?"),
+				attr.Attr("autofocus", ""),
+				attr.Value(model.Draft),
+				event.OnInput(func(e gothic.Event) gothic.Msg {
 					return DraftChanged{Text: e.TargetValue()}
 				}),
-				html.OnEnter(AddClicked{}),
+				event.OnEnter(AddClicked{}),
 			}),
 			html.If(model.Failure != "",
-				html.P(html.Attrs{html.Class("error")}, html.Text(model.Failure)),
+				html.P(html.Attr{attr.Class("error")}, html.Text(model.Failure)),
 			),
 		),
 		html.If(!model.HasTodos,
-			html.P(html.Attrs{html.Class("empty-state")}, html.Static("No todos yet. Add one above.")),
+			html.P(html.Attr{attr.Class("empty-state")}, html.Static("No todos yet. Add one above.")),
 		),
 		html.Section(
-			html.Attrs{
-				html.Attr("id", "main"),
-				html.Class("main"),
-				html.ClassIf(!model.HasTodos, "hidden"),
+			html.Attr{
+				attr.Attr("id", "main"),
+				attr.Class("main"),
+				attr.ClassIf(!model.HasTodos, "hidden"),
 			},
-			html.Input(html.Attrs{
-				html.Attr("id", "toggle-all"),
-				html.Class("toggle-all"),
-				html.Attr("type", "checkbox"),
-				html.Checked(model.AllDone),
-				html.OnChange(func(e gothic.Event) gothic.Msg {
+			html.Input(html.Attr{
+				attr.Attr("id", "toggle-all"),
+				attr.Class("toggle-all"),
+				attr.Attr("type", "checkbox"),
+				attr.Checked(model.AllDone),
+				event.OnChange(func(e gothic.Event) gothic.Msg {
 					return ToggleAll{Checked: e.TargetChecked()}
 				}),
 			}),
-			html.Label(html.Attrs{html.Attr("for", "toggle-all")}, html.Static("Mark all as complete")),
+			html.Label(html.Attr{attr.Attr("for", "toggle-all")}, html.Static("Mark all as complete")),
 			html.Ul(
-				html.Attrs{html.Class("todo-list")},
+				html.Attr{attr.Class("todo-list")},
 				html.For(model.Todos, func(todo Todo, i int) gothic.Component {
 					return html.Keyed(todo.ID, TodoItem(TodoItemProps{
 						Todo:     todo,
@@ -282,41 +284,41 @@ func (model Model) View() gothic.Component {
 			),
 		),
 		html.Footer(
-			html.Attrs{
-				html.Attr("id", "footer"),
-				html.Class("footer"),
-				html.ClassIf(!model.HasTodos, "hidden"),
+			html.Attr{
+				attr.Attr("id", "footer"),
+				attr.Class("footer"),
+				attr.ClassIf(!model.HasTodos, "hidden"),
 			},
 			html.Span(
-				html.Attrs{html.Class("todo-count")},
+				html.Attr{attr.Class("todo-count")},
 				html.Strong(nil, html.Text(model.ActiveCount)),
 				html.Static(" "),
 				html.Text(model.ItemWord),
 				html.Static(" left"),
 			),
 			html.Ul(
-				html.Attrs{html.Class("filters")},
-				html.Li(nil, html.A(html.Attrs{
-					html.ClassIf(model.Filter == "all", "selected"),
-					html.Attr("href", "/"),
-					html.Route(),
+				html.Attr{attr.Class("filters")},
+				html.Li(nil, html.A(html.Attr{
+					attr.ClassIf(model.Filter == "all", "selected"),
+					attr.Attr("href", "/"),
+					attr.Route(),
 				}, html.Static("All"))),
-				html.Li(nil, html.A(html.Attrs{
-					html.ClassIf(model.Filter == "active", "selected"),
-					html.Attr("href", "/active"),
-					html.Route(),
+				html.Li(nil, html.A(html.Attr{
+					attr.ClassIf(model.Filter == "active", "selected"),
+					attr.Attr("href", "/active"),
+					attr.Route(),
 				}, html.Static("Active"))),
-				html.Li(nil, html.A(html.Attrs{
-					html.ClassIf(model.Filter == "completed", "selected"),
-					html.Attr("href", "/completed"),
-					html.Route(),
+				html.Li(nil, html.A(html.Attr{
+					attr.ClassIf(model.Filter == "completed", "selected"),
+					attr.Attr("href", "/completed"),
+					attr.Route(),
 				}, html.Static("Completed"))),
 			),
 			html.Button(
-				html.Attrs{
-					html.Class("clear-completed"),
-					html.ClassIf(!model.HasCompleted, "hidden"),
-					html.OnClick(ClearCompletedClicked{}),
+				html.Attr{
+					attr.Class("clear-completed"),
+					attr.ClassIf(!model.HasCompleted, "hidden"),
+					event.OnClick(ClearCompletedClicked{}),
 				},
 				html.Static("Clear completed"),
 			),

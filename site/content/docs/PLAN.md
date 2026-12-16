@@ -1,7 +1,8 @@
 # gothic roadmap
 
 > Status: proof of concept on the v0 line. Views are plain Go functions using
-> `github.com/metruzanca/gothic/html`. Stateful components are islands with
+> `github.com/metruzanca/gothic/html` and its `attr` and `event` subpackages.
+> Stateful components are islands with
 > their own models. The Laravel adapter lives in `laravel/`, and examples use chi
 > and standard `net/http`.
 

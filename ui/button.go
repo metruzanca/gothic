@@ -4,6 +4,8 @@ import (
 	"github.com/metruzanca/gothic"
 	"github.com/metruzanca/gothic/dom"
 	"github.com/metruzanca/gothic/html"
+	"github.com/metruzanca/gothic/html/attr"
+	"github.com/metruzanca/gothic/html/event"
 )
 
 type ButtonProps struct {
@@ -17,13 +19,13 @@ type ButtonProps struct {
 
 func Button(props ButtonProps, children ...gothic.Component) gothic.Component {
 	return html.Button(
-		html.Attrs{
-			html.Attr("data-part", "button"),
-			html.Bind("data-variant", dom.Str(props.Variant)),
-			html.Bind("type", dom.StrOr(props.Type, "button")),
-			html.Bind("disabled", props.Disabled != nil && *props.Disabled),
-			html.Bind("aria-label", dom.Str(props.AriaLabel)),
-			html.OnClick(props.Onclick),
+		html.Attr{
+			attr.Attr("data-part", "button"),
+			attr.Bind("data-variant", dom.Str(props.Variant)),
+			attr.Bind("type", dom.StrOr(props.Type, "button")),
+			attr.Bind("disabled", props.Disabled != nil && *props.Disabled),
+			attr.Bind("aria-label", dom.Str(props.AriaLabel)),
+			event.OnClick(props.Onclick),
 		},
 		html.Children(children...),
 	)

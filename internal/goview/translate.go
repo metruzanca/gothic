@@ -24,20 +24,17 @@ import (
 // ErrNoViews reports that a Go package has no view functions.
 var ErrNoViews = errors.New("no view functions")
 
-const gothicImport = "github.com/metruzanca/gothic"
-const htmlImport = "github.com/metruzanca/gothic/html"
+const (
+	gothicImport = "github.com/metruzanca/gothic"
+	htmlImport   = "github.com/metruzanca/gothic/html"
+	attrImport   = "github.com/metruzanca/gothic/html/attr"
+	eventImport  = "github.com/metruzanca/gothic/html/event"
+)
 
-// htmlNames are the exported view helpers and element constructors in the
-// html package. They let a dot import resolve bare calls like Div(...) as html
-// calls instead of component calls.
+// htmlNames are the exported helpers in the html package. They let a dot
+// import resolve bare calls like Div(...) as html calls instead of component
+// calls.
 var htmlNames = map[string]bool{
-	"Class": true, "ClassIf": true, "Attr": true, "Bind": true,
-	"Value": true, "Checked": true, "Focus": true, "Scroll": true,
-	"Route": true, "Visit": true,
-	"OnClick": true, "OnEnter": true, "OnEscape": true, "OnBlur": true,
-	"OnDblClick": true, "OnFocus": true, "OnKeyNav": true, "OnKeyNavFunc": true,
-	"OnScroll": true, "OnMouseEnter": true, "OnMouseLeave": true, "OnMouseDown": true,
-	"OnChange": true, "OnChangeMsg": true, "OnInput": true, "OnInputMsg": true,
 	"Div": true, "Section": true, "Header": true, "Footer": true, "Ul": true,
 	"Li": true, "P": true, "Span": true, "Strong": true, "H1": true,
 	"Label": true, "A": true, "Button": true, "Input": true, "Textarea": true,
@@ -47,9 +44,25 @@ var htmlNames = map[string]bool{
 	"Ol": true, "Pre": true, "Code": true, "Em": true, "Blockquote": true,
 	"Hr": true, "Table": true, "Thead": true, "Tbody": true, "Tr": true,
 	"Th": true, "Td": true, "Static": true, "Children": true, "Group": true,
-	"On": true, "OnFunc": true, "Slot": true, "Text": true, "Island": true,
+	"Slot": true, "Text": true, "Island": true,
 	"IslandProps": true, "IslandNamed": true, "IslandPropsNamed": true,
 	"If": true, "For": true, "Keyed": true, "Emit": true, "Tag": true,
+}
+
+// attrNames are the exported helpers in the html/attr package.
+var attrNames = map[string]bool{
+	"Class": true, "ClassIf": true, "Attr": true, "Bind": true,
+	"Value": true, "Checked": true, "Focus": true, "Scroll": true,
+	"Route": true, "Visit": true,
+}
+
+// eventNames are the exported helpers in the html/event package.
+var eventNames = map[string]bool{
+	"OnClick": true, "OnEnter": true, "OnEscape": true, "OnBlur": true,
+	"OnDblClick": true, "OnFocus": true, "OnKeyNav": true, "OnKeyNavFunc": true,
+	"OnScroll": true, "OnMouseEnter": true, "OnMouseLeave": true, "OnMouseDown": true,
+	"OnChange": true, "OnChangeMsg": true, "OnInput": true, "OnInputMsg": true,
+	"On": true, "OnFunc": true,
 	"EventKey": true, "EventTargetValue": true, "EventTargetChecked": true,
 	"EventTargetScrollTop": true,
 }
@@ -62,7 +75,9 @@ type File struct {
 	Fset        *token.FileSet
 	GothicAlias string
 	HTMLAlias   string
+	EventAlias  string
 	Imports     map[string]string
+	DotImports  map[string]bool
 }
 
 // Result is the translated view package.
@@ -108,7 +123,7 @@ func LoadPackage(dir string) (*Result, error) {
 		if err != nil {
 			return nil, err
 		}
-		file := &File{Path: path, Src: src, AST: f, Fset: fset, Imports: map[string]string{}}
+		file := &File{Path: path, Src: src, AST: f, Fset: fset, Imports: map[string]string{}, DotImports: map[string]bool{}}
 		for _, imp := range f.Imports {
 			p, err := strconv.Unquote(imp.Path.Value)
 			if err != nil {
@@ -120,12 +135,17 @@ func LoadPackage(dir string) (*Result, error) {
 			} else {
 				alias = filepath.Base(p)
 			}
+			if alias == "." {
+				file.DotImports[p] = true
+			}
 			file.Imports[alias] = p
 			switch p {
 			case gothicImport:
 				file.GothicAlias = alias
 			case htmlImport:
 				file.HTMLAlias = alias
+			case eventImport:
+				file.EventAlias = alias
 			}
 		}
 		files = append(files, file)
@@ -310,33 +330,74 @@ func islandConstructor(fn *ast.FuncDecl, file *File) (modelType, name string) {
 	return "", ""
 }
 
-func (f *File) htmlDotImport() bool {
-	return f.HTMLAlias == "."
-}
-
-// htmlCallName resolves calls into the html package, either through its import
-// alias or through a dot import.
-func (f *File) htmlCallName(call *ast.CallExpr) (string, bool) {
+// callPackage resolves a call to its imported package path and function name.
+func (f *File) callPackage(call *ast.CallExpr) (pkg, name string, ok bool) {
 	switch fun := call.Fun.(type) {
 	case *ast.SelectorExpr:
 		id, ok := fun.X.(*ast.Ident)
-		if !ok || f.HTMLAlias == "" || f.HTMLAlias == "." || id.Name != f.HTMLAlias {
-			return "", false
+		if !ok {
+			return "", "", false
 		}
-		return fun.Sel.Name, true
+		pkg, ok := f.Imports[id.Name]
+		if !ok || pkg == "." {
+			return "", "", false
+		}
+		return pkg, fun.Sel.Name, true
 	case *ast.Ident:
-		if !f.htmlDotImport() || !htmlNames[fun.Name] {
-			return "", false
+		for _, candidate := range []struct {
+			path  string
+			names map[string]bool
+		}{
+			{htmlImport, htmlNames},
+			{attrImport, attrNames},
+			{eventImport, eventNames},
+		} {
+			if f.DotImports[candidate.path] && candidate.names[fun.Name] {
+				return candidate.path, fun.Name, true
+			}
 		}
-		return fun.Name, true
-	default:
-		return "", false
 	}
+	return "", "", false
+}
+
+// callName resolves a call to a package path and function name.
+func (f *File) callName(call *ast.CallExpr) (pkg, name string, ok bool) {
+	return f.callPackage(call)
+}
+
+// htmlCallName resolves calls into the html package.
+func (f *File) htmlCallName(call *ast.CallExpr) (string, bool) {
+	pkg, name, ok := f.callPackage(call)
+	return name, ok && pkg == htmlImport
+}
+
+// attributeCallName resolves attribute and event calls.
+func (f *File) attributeCallName(call *ast.CallExpr) (string, bool) {
+	pkg, name, ok := f.callPackage(call)
+	return name, ok && (pkg == attrImport || pkg == eventImport)
+}
+
+// eventCallName resolves calls into the html/event package.
+func (f *File) eventCallName(call *ast.CallExpr) (string, bool) {
+	pkg, name, ok := f.callPackage(call)
+	return name, ok && pkg == eventImport
 }
 
 func (f *File) isHTMLCall(call *ast.CallExpr, name string) bool {
 	got, ok := f.htmlCallName(call)
 	return ok && got == name
+}
+
+func (f *File) isAttrLiteral(lit *ast.CompositeLit) bool {
+	switch typ := lit.Type.(type) {
+	case *ast.SelectorExpr:
+		id, ok := typ.X.(*ast.Ident)
+		return ok && f.Imports[id.Name] == htmlImport && typ.Sel.Name == "Attr"
+	case *ast.Ident:
+		return f.DotImports[htmlImport] && typ.Name == "Attr"
+	default:
+		return false
+	}
 }
 
 func returnsGothicComponent(fn *ast.FuncDecl, alias string) bool {
@@ -451,7 +512,7 @@ func (t *translator) rewriteNodeExprs(nodes []parser.Node) {
 }
 
 func (t *translator) rewriteEventHelpers(expr ast.Expr) ast.Expr {
-	if expr == nil || t.file.HTMLAlias == "" {
+	if expr == nil || t.file.EventAlias == "" {
 		return expr
 	}
 	out := astutil.Apply(expr, func(c *astutil.Cursor) bool {
@@ -459,7 +520,7 @@ func (t *translator) rewriteEventHelpers(expr ast.Expr) ast.Expr {
 		if !ok {
 			return true
 		}
-		name, ok := t.file.htmlCallName(call)
+		name, ok := t.file.eventCallName(call)
 		if !ok {
 			return true
 		}
@@ -573,6 +634,9 @@ func (t *translator) translateNode(expr ast.Expr) (parser.Node, error) {
 	if name, ok := t.file.htmlCallName(call); ok {
 		return t.translateElement(call, name)
 	}
+	if pkg, _, ok := t.file.callName(call); ok && (pkg == attrImport || pkg == eventImport) {
+		return nil, parser.PosError(t.pos(expr.Pos()), "put attributes and events inside html.Attr", "attribute and event helpers must be inside html.Attr")
+	}
 	if sel, ok := call.Fun.(*ast.SelectorExpr); ok {
 		if id, ok := sel.X.(*ast.Ident); ok {
 			if _, imported := t.file.Imports[id.Name]; imported && id.Name != t.file.GothicAlias {
@@ -624,7 +688,7 @@ func (t *translator) translateFor(call *ast.CallExpr) (parser.Node, error) {
 
 func (t *translator) translateElement(call *ast.CallExpr, name string) (parser.Node, error) {
 	if len(call.Args) == 0 {
-		return nil, parser.PosError(t.pos(call.Pos()), "pass html.Attrs as the first argument", "html.%s needs an attributes argument", name)
+		return nil, parser.PosError(t.pos(call.Pos()), "pass html.Attr as the first argument", "html.%s needs an attributes argument", name)
 	}
 	el := &parser.Element{NodePosition: t.pos(call.Pos()), Name: strings.ToLower(name)}
 	attrs, err := t.translateAttrs(call.Args[0])
@@ -700,18 +764,18 @@ func (t *translator) translateAttrs(expr ast.Expr) ([]parser.Attribute, error) {
 		return nil, nil
 	}
 	lit, ok := expr.(*ast.CompositeLit)
-	if !ok {
-		return nil, parser.PosError(t.pos(expr.Pos()), "use an html.Attrs literal", "attributes must be an html.Attrs literal")
+	if !ok || !t.file.isAttrLiteral(lit) {
+		return nil, parser.PosError(t.pos(expr.Pos()), "use an html.Attr literal", "attributes must be an html.Attr literal")
 	}
 	var out []parser.Attribute
 	for _, elt := range lit.Elts {
 		call, ok := elt.(*ast.CallExpr)
 		if !ok {
-			return nil, parser.PosError(t.pos(elt.Pos()), "use an html attribute helper", "unsupported attribute %s", formatExpr(elt))
+			return nil, parser.PosError(t.pos(elt.Pos()), "use an attr or event helper", "unsupported attribute %s", formatExpr(elt))
 		}
-		name, ok := t.file.htmlCallName(call)
+		name, ok := t.file.attributeCallName(call)
 		if !ok {
-			return nil, parser.PosError(t.pos(call.Pos()), "use an html attribute helper", "unsupported attribute call")
+			return nil, parser.PosError(t.pos(call.Pos()), "use an attr or event helper", "unsupported attribute call")
 		}
 		attr, err := t.translateAttrCall(call, name)
 		if err != nil {
@@ -729,25 +793,25 @@ func (t *translator) translateAttrCall(call *ast.CallExpr, name string) (parser.
 	case "Class":
 		value, ok := stringLit(call.Args, 0)
 		if !ok {
-			return nil, parser.PosError(t.pos(call.Pos()), "use a string literal for a static class", "html.Class expects a string literal")
+			return nil, parser.PosError(t.pos(call.Pos()), "use a string literal for a static class", "attr.Class expects a string literal")
 		}
 		return &parser.ConstantAttr{Name: "class", Value: value}, nil
 	case "ClassIf":
 		if len(call.Args) != 2 {
-			return nil, parser.PosError(t.pos(call.Pos()), "html.ClassIf takes a condition and class name", "invalid html.ClassIf call")
+			return nil, parser.PosError(t.pos(call.Pos()), "attr.ClassIf takes a condition and class name", "invalid attr.ClassIf call")
 		}
 		value, ok := stringLit(call.Args, 1)
 		if !ok {
-			return nil, parser.PosError(t.pos(call.Pos()), "use a string literal for a class name", "html.ClassIf expects a string literal name")
+			return nil, parser.PosError(t.pos(call.Pos()), "use a string literal for a class name", "attr.ClassIf expects a string literal name")
 		}
 		return &parser.ClassToggleAttr{Name: value, Expr: call.Args[0]}, nil
 	case "Attr":
 		if len(call.Args) != 2 {
-			return nil, parser.PosError(t.pos(call.Pos()), "html.Attr takes a name and value", "invalid html.Attr call")
+			return nil, parser.PosError(t.pos(call.Pos()), "attr.Attr takes a name and value", "invalid attr.Attr call")
 		}
 		attrName, ok := stringLit(call.Args, 0)
 		if !ok {
-			return nil, parser.PosError(t.pos(call.Pos()), "use a string literal attribute name", "html.Attr expects a string literal name")
+			return nil, parser.PosError(t.pos(call.Pos()), "use a string literal attribute name", "attr.Attr expects a string literal name")
 		}
 		if value, ok := stringLit(call.Args, 1); ok {
 			return &parser.ConstantAttr{Name: attrName, Value: value}, nil
@@ -755,11 +819,11 @@ func (t *translator) translateAttrCall(call *ast.CallExpr, name string) (parser.
 		return &parser.ExprAttr{Name: attrName, Expr: call.Args[1]}, nil
 	case "Bind":
 		if len(call.Args) != 2 {
-			return nil, parser.PosError(t.pos(call.Pos()), "html.Bind takes a name and value", "invalid html.Bind call")
+			return nil, parser.PosError(t.pos(call.Pos()), "attr.Bind takes a name and value", "invalid attr.Bind call")
 		}
 		attrName, ok := stringLit(call.Args, 0)
 		if !ok {
-			return nil, parser.PosError(t.pos(call.Pos()), "use a string literal attribute name", "html.Bind expects a string literal name")
+			return nil, parser.PosError(t.pos(call.Pos()), "use a string literal attribute name", "attr.Bind expects a string literal name")
 		}
 		return &parser.ExprAttr{Name: attrName, Expr: call.Args[1]}, nil
 	case "Value":
@@ -776,20 +840,20 @@ func (t *translator) translateAttrCall(call *ast.CallExpr, name string) (parser.
 		return &parser.VisitAttr{}, nil
 	case "On":
 		if len(call.Args) != 2 {
-			return nil, parser.PosError(t.pos(call.Pos()), "html.On takes an event name and message", "invalid html.On call")
+			return nil, parser.PosError(t.pos(call.Pos()), "event.On takes an event name and message", "invalid event.On call")
 		}
 		event, ok := stringLit(call.Args, 0)
 		if !ok {
-			return nil, parser.PosError(t.pos(call.Pos()), "use a string literal event name", "html.On expects a string literal event name")
+			return nil, parser.PosError(t.pos(call.Pos()), "use a string literal event name", "event.On expects a string literal event name")
 		}
 		return &parser.EventAttr{Name: "on" + event, Expr: t.rewriteEmit(call.Args[1])}, nil
 	case "OnFunc":
 		if len(call.Args) != 2 {
-			return nil, parser.PosError(t.pos(call.Pos()), "html.OnFunc takes an event name and closure", "invalid html.OnFunc call")
+			return nil, parser.PosError(t.pos(call.Pos()), "event.OnFunc takes an event name and closure", "invalid event.OnFunc call")
 		}
 		event, ok := stringLit(call.Args, 0)
 		if !ok {
-			return nil, parser.PosError(t.pos(call.Pos()), "use a string literal event name", "html.OnFunc expects a string literal event name")
+			return nil, parser.PosError(t.pos(call.Pos()), "use a string literal event name", "event.OnFunc expects a string literal event name")
 		}
 		expr, err := t.eventClosureAt(call, 1)
 		if err != nil {

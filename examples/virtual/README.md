@@ -14,27 +14,27 @@ The view renders two spacers and the visible slice:
 ```go
 func (model Model) View() gothic.Component {
 	return html.Main(
-		html.Attrs{html.Class("app")},
+		html.Attr{attr.Class("app")},
 		html.H1(nil, html.Static("Virtualized list")),
 		html.Div(
-			html.Attrs{
-				html.Class("viewport"),
-				html.Bind("style", "height:"+dom.Px(rowsViewport)),
-				html.OnScroll(func(e gothic.Event) gothic.Msg {
+			html.Attr{
+				attr.Class("viewport"),
+				attr.Bind("style", "height:"+dom.Px(rowsViewport)),
+				event.OnScroll(func(e gothic.Event) gothic.Msg {
 					return RowsScrolled{Top: e.TargetScrollTop()}
 				}),
 			},
-			html.Div(html.Attrs{html.Bind("style", "height:"+dom.Px(model.RowsWin.Top))}),
+			html.Div(html.Attr{attr.Bind("style", "height:"+dom.Px(model.RowsWin.Top))}),
 			html.For(model.Rows[model.RowsWin.Start:model.RowsWin.Start+model.RowsWin.Count], func(row RowData, i int) gothic.Component {
 				return html.Keyed(row.Title,
 					html.Div(
-						html.Attrs{html.Class("row")},
-						html.Strong(html.Attrs{html.Class("title")}, html.Text(row.Title)),
-						html.Span(html.Attrs{html.Class("detail")}, html.Text(row.Detail)),
+						html.Attr{attr.Class("row")},
+						html.Strong(html.Attr{attr.Class("title")}, html.Text(row.Title)),
+						html.Span(html.Attr{attr.Class("detail")}, html.Text(row.Detail)),
 					),
 				)
 			}),
-			html.Div(html.Attrs{html.Bind("style", "height:"+dom.Px(model.RowsWin.Bottom))}),
+			html.Div(html.Attr{attr.Bind("style", "height:"+dom.Px(model.RowsWin.Bottom))}),
 		),
 	)
 }

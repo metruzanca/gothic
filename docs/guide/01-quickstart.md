@@ -3,7 +3,7 @@
 This chapter gets a working app on screen and walks through the whole loop: a
 model, a view, and messages.
 
-Gothic views are ordinary Go functions using `github.com/metruzanca/gothic/html`.
+Gothic views are ordinary Go functions using `github.com/metruzanca/gothic/html` for elements, `html/attr` for attributes, and `html/event` for events.
 One build renders on the server and compiles state and views to JavaScript for
 the browser.
 
@@ -36,6 +36,8 @@ package main
 import (
 	"github.com/metruzanca/gothic"
 	. "github.com/metruzanca/gothic/html"
+	"github.com/metruzanca/gothic/html/attr"
+	"github.com/metruzanca/gothic/html/event"
 )
 
 type Model struct {
@@ -54,10 +56,10 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 
 func (m Model) View() gothic.Component {
 	return Main(
-		Attrs{Class("app")},
+		Attr{attr.Class("app")},
 		H1(nil, Static("Hello, gothic")),
 		Button(
-			Attrs{OnClick(Increment{})},
+			Attr{event.OnClick(Increment{})},
 			Static("Count: "), Text(m.Count),
 		),
 	)

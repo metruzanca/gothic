@@ -4,6 +4,8 @@ import (
 	"github.com/metruzanca/gothic"
 	"github.com/metruzanca/gothic/dom"
 	"github.com/metruzanca/gothic/html"
+	"github.com/metruzanca/gothic/html/attr"
+	"github.com/metruzanca/gothic/html/event"
 )
 
 type SwitchProps struct {
@@ -19,24 +21,24 @@ type SwitchProps struct {
 
 func Switch(props SwitchProps, children ...gothic.Component) gothic.Component {
 	return html.Label(
-		html.Attrs{
-			html.Attr("data-part", "switch"),
-			html.Bind("data-checked", dom.If(props.Checked, "true", "")),
-			html.Bind("data-disabled", dom.If(props.Disabled != nil && *props.Disabled, "true", "")),
+		html.Attr{
+			attr.Attr("data-part", "switch"),
+			attr.Bind("data-checked", dom.If(props.Checked, "true", "")),
+			attr.Bind("data-disabled", dom.If(props.Disabled != nil && *props.Disabled, "true", "")),
 		},
-		html.Input(html.Attrs{
-			html.Attr("data-part", "switch-input"),
-			html.Attr("type", "checkbox"),
-			html.Attr("role", "switch"),
-			html.Bind("id", props.ID),
-			html.Bind("name", dom.Str(props.Name)),
-			html.Bind("value", dom.Str(props.Value)),
-			html.Checked(props.Checked),
-			html.Bind("disabled", props.Disabled != nil && *props.Disabled),
-			html.Bind("required", props.Required != nil && *props.Required),
-			html.OnChangeMsg(props.Onchange),
+		html.Input(html.Attr{
+			attr.Attr("data-part", "switch-input"),
+			attr.Attr("type", "checkbox"),
+			attr.Attr("role", "switch"),
+			attr.Bind("id", props.ID),
+			attr.Bind("name", dom.Str(props.Name)),
+			attr.Bind("value", dom.Str(props.Value)),
+			attr.Checked(props.Checked),
+			attr.Bind("disabled", props.Disabled != nil && *props.Disabled),
+			attr.Bind("required", props.Required != nil && *props.Required),
+			event.OnChangeMsg(props.Onchange),
 		}),
-		html.Span(html.Attrs{html.Attr("data-part", "switch-indicator"), html.Attr("aria-hidden", "true")}),
-		html.Span(html.Attrs{html.Attr("data-part", "switch-label")}, html.Children(children...)),
+		html.Span(html.Attr{attr.Attr("data-part", "switch-indicator"), attr.Attr("aria-hidden", "true")}),
+		html.Span(html.Attr{attr.Attr("data-part", "switch-label")}, html.Children(children...)),
 	)
 }

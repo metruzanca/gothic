@@ -40,7 +40,7 @@ The App owns state for the controlled primitives. For example:
 ui.Tabs(
 	ui.TabsProps{},
 	ui.TabsList(
-		ui.TabsListProps{Label: dom.Ptr("Settings"), Onkeynav: TabKey{Key: html.EventKey()}},
+		ui.TabsListProps{Label: dom.Ptr("Settings"), Onkeynav: TabKey{Key: event.EventKey()}},
 		html.For(model.Tabs, func(tab Tab, i int) gothic.Component {
 			return ui.TabsTrigger(
 				ui.TabsTriggerProps{

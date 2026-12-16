@@ -6,7 +6,7 @@ Gothic is the UI part of a full-stack Go app. It gives you the pieces you would
 otherwise use Next.js for: server rendering, hydration, client state, typed
 server functions, documents, and assets, added to the backend you already run.
 
-Views are ordinary Go functions that build HTML with `github.com/metruzanca/gothic/html`.
+Views are ordinary Go functions that build HTML with `github.com/metruzanca/gothic/html`, with attributes and events in `html/attr` and `html/event`.
 One build renders on the server and compiles `Init`, `Update`, commands, and the
 view to JavaScript for the browser. There is no custom template syntax, no
 WebAssembly, and no npm on the happy path.
@@ -39,6 +39,8 @@ package app
 import (
 	"github.com/metruzanca/gothic"
 	. "github.com/metruzanca/gothic/html"
+	"github.com/metruzanca/gothic/html/attr"
+	"github.com/metruzanca/gothic/html/event"
 )
 
 type Model struct {
@@ -57,10 +59,10 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 
 func (m Model) View() gothic.Component {
 	return Main(
-		Attrs{Class("app")},
+		Attr{attr.Class("app")},
 		H1(nil, Static("Hello, gothic")),
 		Button(
-			Attrs{OnClick(Increment{})},
+			Attr{event.OnClick(Increment{})},
 			Static("Count: "), Text(m.Count),
 		),
 	)
@@ -92,7 +94,7 @@ Pure components are regular Go functions taking props and returning a
 ```go
 func Badge(props BadgeProps, children ...gothic.Component) gothic.Component {
 	return html.Span(
-		html.Attrs{html.Class("badge")},
+		html.Attr{attr.Class("badge")},
 		html.Text(props.Text),
 		html.Children(children...),
 	)

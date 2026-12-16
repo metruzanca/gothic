@@ -11,7 +11,7 @@
 - When a feature changes, migrate every call site, example, test, and doc in the
   same change, then delete the old code path. Do not add shims, deprecation
   notes, or "older X still works" wording.
-- Views are plain Go functions using `github.com/metruzanca/gothic/html`.
+- Views are plain Go functions using `github.com/metruzanca/gothic/html` for elements, `github.com/metruzanca/gothic/html/attr` for attributes, and `github.com/metruzanca/gothic/html/event` for events.
 
 ## Scope
 

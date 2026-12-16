@@ -6,6 +6,8 @@ import (
 	"github.com/metruzanca/gothic"
 	"github.com/metruzanca/gothic/dom"
 	"github.com/metruzanca/gothic/html"
+	"github.com/metruzanca/gothic/html/attr"
+	"github.com/metruzanca/gothic/html/event"
 	"github.com/metruzanca/gothic/virtual"
 )
 
@@ -80,46 +82,46 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 
 func (model Model) View() gothic.Component {
 	return html.Main(
-		html.Attrs{html.Class("app")},
+		html.Attr{attr.Class("app")},
 		html.H1(nil, html.Static("Virtualized list")),
-		html.P(html.Attrs{html.Class("hint")}, html.Static("5,000 rows with only the visible window in the DOM. Scroll inside the list.")),
+		html.P(html.Attr{attr.Class("hint")}, html.Static("5,000 rows with only the visible window in the DOM. Scroll inside the list.")),
 		html.Div(
-			html.Attrs{
-				html.Class("viewport"),
-				html.Bind("style", "height:"+dom.Px(rowsViewport)),
-				html.OnScroll(func(e gothic.Event) gothic.Msg { return RowsScrolled{Top: e.TargetScrollTop()} }),
+			html.Attr{
+				attr.Class("viewport"),
+				attr.Bind("style", "height:"+dom.Px(rowsViewport)),
+				event.OnScroll(func(e gothic.Event) gothic.Msg { return RowsScrolled{Top: e.TargetScrollTop()} }),
 			},
-			html.Div(html.Attrs{html.Bind("style", "height:"+dom.Px(model.RowsWin.Top))}),
+			html.Div(html.Attr{attr.Bind("style", "height:"+dom.Px(model.RowsWin.Top))}),
 			html.For(model.Rows[model.RowsWin.Start:model.RowsWin.Start+model.RowsWin.Count], func(row RowData, i int) gothic.Component {
 				return html.Keyed(row.Title,
 					html.Div(
-						html.Attrs{html.Class("row")},
-						html.Strong(html.Attrs{html.Class("title")}, html.Text(row.Title)),
-						html.Span(html.Attrs{html.Class("detail")}, html.Text(row.Detail)),
+						html.Attr{attr.Class("row")},
+						html.Strong(html.Attr{attr.Class("title")}, html.Text(row.Title)),
+						html.Span(html.Attr{attr.Class("detail")}, html.Text(row.Detail)),
 					),
 				)
 			}),
-			html.Div(html.Attrs{html.Bind("style", "height:"+dom.Px(model.RowsWin.Bottom))}),
+			html.Div(html.Attr{attr.Bind("style", "height:"+dom.Px(model.RowsWin.Bottom))}),
 		),
 		html.H2(nil, html.Static("Second list")),
-		html.P(html.Attrs{html.Class("hint")}, html.Static("The same helper drives a second list with different row markup and height.")),
+		html.P(html.Attr{attr.Class("hint")}, html.Static("The same helper drives a second list with different row markup and height.")),
 		html.Div(
-			html.Attrs{
-				html.Class("viewport other"),
-				html.Bind("style", "height:"+dom.Px(otherViewport)),
-				html.OnScroll(func(e gothic.Event) gothic.Msg { return OtherScrolled{Top: e.TargetScrollTop()} }),
+			html.Attr{
+				attr.Class("viewport other"),
+				attr.Bind("style", "height:"+dom.Px(otherViewport)),
+				event.OnScroll(func(e gothic.Event) gothic.Msg { return OtherScrolled{Top: e.TargetScrollTop()} }),
 			},
-			html.Div(html.Attrs{html.Bind("style", "height:"+dom.Px(model.OtherWin.Top))}),
+			html.Div(html.Attr{attr.Bind("style", "height:"+dom.Px(model.OtherWin.Top))}),
 			html.For(model.OtherRows[model.OtherWin.Start:model.OtherWin.Start+model.OtherWin.Count], func(row OtherRowData, i int) gothic.Component {
 				return html.Keyed(row.Name,
 					html.Div(
-						html.Attrs{html.Class("other-row")},
+						html.Attr{attr.Class("other-row")},
 						html.Strong(nil, html.Text(row.Name)),
 						html.Span(nil, html.Text(row.Meta)),
 					),
 				)
 			}),
-			html.Div(html.Attrs{html.Bind("style", "height:"+dom.Px(model.OtherWin.Bottom))}),
+			html.Div(html.Attr{attr.Bind("style", "height:"+dom.Px(model.OtherWin.Bottom))}),
 		),
 	)
 }

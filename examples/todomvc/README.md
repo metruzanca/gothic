@@ -64,11 +64,11 @@ The biggest difference is event handling. React takes a function:
 gothic takes a message value:
 
 ```go
-html.Button(html.Attrs{html.OnClick(IncrementClicked{})}, html.Static("+"))
+html.Button(html.Attr{event.OnClick(IncrementClicked{})}, html.Static("+"))
 ```
 
 The generator wires the listener to dispatch that message. When the event needs
-data, build it in a handler closure, for example `html.OnChange(func(e gothic.Event) gothic.Msg { return ToggleClicked{ID: todo.ID} })`. Use `e.TargetValue()` only for values that exist solely at event time, such as the text in an input.
+data, build it in a handler closure, for example `event.OnChange(func(e gothic.Event) gothic.Msg { return ToggleClicked{ID: todo.ID} })`. Use `e.TargetValue()` only for values that exist solely at event time, such as the text in an input.
 
 ### Rendering
 

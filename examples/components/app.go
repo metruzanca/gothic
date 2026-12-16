@@ -3,6 +3,8 @@ package main
 import (
 	"github.com/metruzanca/gothic"
 	"github.com/metruzanca/gothic/html"
+	"github.com/metruzanca/gothic/html/attr"
+	"github.com/metruzanca/gothic/html/event"
 )
 
 type StatusProps struct {
@@ -42,14 +44,14 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 }
 
 func Status(props StatusProps) gothic.Component {
-	return html.P(html.Attrs{html.Class("count")}, html.Text(props.Count))
+	return html.P(html.Attr{attr.Class("count")}, html.Text(props.Count))
 }
 
 func (model Model) View() gothic.Component {
 	return html.Div(
-		html.Attrs{html.Class("app")},
+		html.Attr{attr.Class("app")},
 		Status(StatusProps{Count: model.Count}),
-		html.Button(html.Attrs{html.Class("add"), html.OnClick(AddClicked{})}, html.Static("Add")),
+		html.Button(html.Attr{attr.Class("add"), event.OnClick(AddClicked{})}, html.Static("Add")),
 		html.Ul(
 			nil,
 			html.For(model.History, func(item string, i int) gothic.Component {

@@ -7,15 +7,17 @@ import (
 
 	"github.com/metruzanca/gothic"
 	"github.com/metruzanca/gothic/html"
+	"github.com/metruzanca/gothic/html/attr"
+	"github.com/metruzanca/gothic/html/event"
 )
 
 func TestRenderMarkers(t *testing.T) {
 	view := html.Div(
-		html.Attrs{html.Class("app"), html.ClassIf(true, "ready")},
-		html.Input(html.Attrs{
-			html.Value("draft"),
-			html.Attr("placeholder", "Write"),
-			html.OnInput(func(e gothic.Event) gothic.Msg { return gothic.Msg(nil) }),
+		html.Attr{attr.Class("app"), attr.ClassIf(true, "ready")},
+		html.Input(html.Attr{
+			attr.Value("draft"),
+			attr.Attr("placeholder", "Write"),
+			event.OnInput(func(e gothic.Event) gothic.Msg { return gothic.Msg(nil) }),
 		}),
 		html.If(true,
 			html.P(nil, html.Static("yes")),

@@ -4,6 +4,8 @@ import (
 	"github.com/metruzanca/gothic"
 	"github.com/metruzanca/gothic/dom"
 	"github.com/metruzanca/gothic/html"
+	"github.com/metruzanca/gothic/html/attr"
+	"github.com/metruzanca/gothic/html/event"
 )
 
 type AccordionProps struct {
@@ -31,14 +33,14 @@ type AccordionPanelProps struct {
 }
 
 func Accordion(props AccordionProps, children ...gothic.Component) gothic.Component {
-	return html.Div(html.Attrs{html.Attr("data-part", "accordion")}, html.Children(children...))
+	return html.Div(html.Attr{attr.Attr("data-part", "accordion")}, html.Children(children...))
 }
 
 func AccordionItem(props AccordionItemProps, children ...gothic.Component) gothic.Component {
 	return html.Div(
-		html.Attrs{
-			html.Attr("data-part", "accordion-item"),
-			html.Bind("data-open", dom.If(props.Open, "true", "")),
+		html.Attr{
+			attr.Attr("data-part", "accordion-item"),
+			attr.Bind("data-open", dom.If(props.Open, "true", "")),
 		},
 		html.Children(children...),
 	)
@@ -46,14 +48,14 @@ func AccordionItem(props AccordionItemProps, children ...gothic.Component) gothi
 
 func AccordionTrigger(props AccordionTriggerProps, children ...gothic.Component) gothic.Component {
 	return html.Button(
-		html.Attrs{
-			html.Attr("data-part", "accordion-trigger"),
-			html.Bind("data-expanded", dom.If(props.Expanded, "true", "")),
-			html.Attr("type", "button"),
-			html.Bind("id", props.ID),
-			html.Bind("aria-expanded", dom.If(props.Expanded, "true", "false")),
-			html.Bind("aria-controls", dom.Str(props.Controls)),
-			html.OnClick(props.Onclick),
+		html.Attr{
+			attr.Attr("data-part", "accordion-trigger"),
+			attr.Bind("data-expanded", dom.If(props.Expanded, "true", "")),
+			attr.Attr("type", "button"),
+			attr.Bind("id", props.ID),
+			attr.Bind("aria-expanded", dom.If(props.Expanded, "true", "false")),
+			attr.Bind("aria-controls", dom.Str(props.Controls)),
+			event.OnClick(props.Onclick),
 		},
 		html.Children(children...),
 	)
@@ -61,12 +63,12 @@ func AccordionTrigger(props AccordionTriggerProps, children ...gothic.Component)
 
 func AccordionPanel(props AccordionPanelProps, children ...gothic.Component) gothic.Component {
 	return html.Div(
-		html.Attrs{
-			html.Attr("data-part", "accordion-panel"),
-			html.Attr("role", "region"),
-			html.Bind("id", props.ID),
-			html.Bind("aria-labelledby", dom.Str(props.LabelledBy)),
-			html.Bind("hidden", !props.Expanded),
+		html.Attr{
+			attr.Attr("data-part", "accordion-panel"),
+			attr.Attr("role", "region"),
+			attr.Bind("id", props.ID),
+			attr.Bind("aria-labelledby", dom.Str(props.LabelledBy)),
+			attr.Bind("hidden", !props.Expanded),
 		},
 		html.Children(children...),
 	)

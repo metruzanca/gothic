@@ -2,7 +2,7 @@
 
 ## Client routing
 
-Define a `LocationChanged` message and mark anchors with `html.Route()`:
+Define a `LocationChanged` message and mark anchors with `attr.Route()`:
 
 ```go
 type LocationChanged struct {
@@ -21,7 +21,7 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 
 func (m Model) View() gothic.Component {
 	return html.A(
-		html.Attrs{html.Attr("href", "/about"), html.Route()},
+		html.Attr{attr.Attr("href", "/about"), attr.Route()},
 		html.Static("About"),
 	)
 }
@@ -44,9 +44,9 @@ segment, and `*name` as the final segment captures the rest of the path.
 
 ## Soft page visits
 
-Mark an anchor with `html.Visit()` to fetch the next page and swap the app
+Mark an anchor with `attr.Visit()` to fetch the next page and swap the app
 without a full document load. Back and forward fetch the page again. Use
-`html.Route()` for client-side state and `html.Visit()` for server data.
+`attr.Route()` for client-side state and `attr.Visit()` for server data.
 
 ## Programmatic navigation
 

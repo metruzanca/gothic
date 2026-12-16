@@ -15,7 +15,7 @@ second language or a template syntax.
 
 ## What gothic is
 
-Views are ordinary Go functions using `github.com/metruzanca/gothic/html`.
+Views are ordinary Go functions using `github.com/metruzanca/gothic/html` for elements, `html/attr` for attributes, and `html/event` for events.
 Application state follows Bubble Tea's Model-View-Update loop. One build renders
 on the server and compiles `Init`, `Update`, commands, and the view to
 JavaScript for the browser. There is no WebAssembly, no virtual DOM, and no npm
@@ -24,15 +24,15 @@ on the happy path.
 ```go
 func (m Model) View() gothic.Component {
 	return html.Div(
-		html.Attrs{html.Class("app")},
-		html.Input(html.Attrs{
-			html.Value(m.Draft),
-			html.OnInput(func(e gothic.Event) gothic.Msg {
+		html.Attr{attr.Class("app")},
+		html.Input(html.Attr{
+			attr.Value(m.Draft),
+			event.OnInput(func(e gothic.Event) gothic.Msg {
 				return DraftChanged{Text: e.TargetValue()}
 			}),
-			html.OnEnter(PostClicked{}),
+			event.OnEnter(PostClicked{}),
 		}),
-		html.Button(html.Attrs{html.OnClick(PostClicked{})}, html.Static("Post")),
+		html.Button(html.Attr{event.OnClick(PostClicked{})}, html.Static("Post")),
 		html.Ul(nil, html.For(m.Messages, func(message Message, i int) gothic.Component {
 			return html.Keyed(i, html.Li(nil, html.Text(message.Text)))
 		})),

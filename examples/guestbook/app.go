@@ -5,6 +5,8 @@ import (
 
 	"github.com/metruzanca/gothic"
 	"github.com/metruzanca/gothic/html"
+	"github.com/metruzanca/gothic/html/attr"
+	"github.com/metruzanca/gothic/html/event"
 )
 
 type Message struct {
@@ -69,17 +71,17 @@ func Entry(props EntryProps) gothic.Component {
 
 func (model Model) View() gothic.Component {
 	return html.Div(
-		html.Attrs{html.Class("app")},
-		html.Input(html.Attrs{
-			html.Value(model.Draft),
-			html.OnInput(func(e gothic.Event) gothic.Msg {
+		html.Attr{attr.Class("app")},
+		html.Input(html.Attr{
+			attr.Value(model.Draft),
+			event.OnInput(func(e gothic.Event) gothic.Msg {
 				return DraftChanged{Text: e.TargetValue()}
 			}),
-			html.OnEnter(PostClicked{}),
-			html.Attr("placeholder", "Leave a message"),
+			event.OnEnter(PostClicked{}),
+			attr.Attr("placeholder", "Leave a message"),
 		}),
-		html.Button(html.Attrs{
-			html.OnClick(PostClicked{}),
+		html.Button(html.Attr{
+			event.OnClick(PostClicked{}),
 		}, html.Static("Post")),
 		html.If(len(model.Messages) == 0,
 			html.P(nil, html.Static("No messages yet.")),

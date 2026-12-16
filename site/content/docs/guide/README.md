@@ -1,7 +1,8 @@
 # Guide
 
 Gothic is the UI part of a full-stack Go app. Views are ordinary Go functions
-that build HTML with `github.com/metruzanca/gothic/html`. One build renders on
+that build HTML with `github.com/metruzanca/gothic/html` and its `attr` and
+`event` subpackages. One build renders on
 the server and compiles state and views to JavaScript for the browser, with no
 WebAssembly and no npm on the happy path.
 

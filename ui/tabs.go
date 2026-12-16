@@ -4,6 +4,8 @@ import (
 	"github.com/metruzanca/gothic"
 	"github.com/metruzanca/gothic/dom"
 	"github.com/metruzanca/gothic/html"
+	"github.com/metruzanca/gothic/html/attr"
+	"github.com/metruzanca/gothic/html/event"
 )
 
 type TabsProps struct {
@@ -32,16 +34,16 @@ type TabsPanelProps struct {
 }
 
 func Tabs(props TabsProps, children ...gothic.Component) gothic.Component {
-	return html.Div(html.Attrs{html.Attr("data-part", "tabs")}, html.Children(children...))
+	return html.Div(html.Attr{attr.Attr("data-part", "tabs")}, html.Children(children...))
 }
 
 func TabsList(props TabsListProps, children ...gothic.Component) gothic.Component {
 	return html.Div(
-		html.Attrs{
-			html.Attr("data-part", "tabs-list"),
-			html.Attr("role", "tablist"),
-			html.Bind("aria-label", dom.Str(props.Label)),
-			html.OnKeyNav(props.Onkeynav),
+		html.Attr{
+			attr.Attr("data-part", "tabs-list"),
+			attr.Attr("role", "tablist"),
+			attr.Bind("aria-label", dom.Str(props.Label)),
+			event.OnKeyNav(props.Onkeynav),
 		},
 		html.Children(children...),
 	)
@@ -49,16 +51,16 @@ func TabsList(props TabsListProps, children ...gothic.Component) gothic.Componen
 
 func TabsTrigger(props TabsTriggerProps, children ...gothic.Component) gothic.Component {
 	return html.Button(
-		html.Attrs{
-			html.Attr("data-part", "tabs-trigger"),
-			html.Bind("data-active", dom.If(props.Active, "true", "")),
-			html.Attr("type", "button"),
-			html.Attr("role", "tab"),
-			html.Bind("id", props.ID),
-			html.Bind("aria-selected", dom.If(props.Active, "true", "false")),
-			html.Bind("aria-controls", dom.Str(props.Controls)),
-			html.Bind("tabindex", dom.If(props.Active, "0", "-1")),
-			html.OnClick(props.Onclick),
+		html.Attr{
+			attr.Attr("data-part", "tabs-trigger"),
+			attr.Bind("data-active", dom.If(props.Active, "true", "")),
+			attr.Attr("type", "button"),
+			attr.Attr("role", "tab"),
+			attr.Bind("id", props.ID),
+			attr.Bind("aria-selected", dom.If(props.Active, "true", "false")),
+			attr.Bind("aria-controls", dom.Str(props.Controls)),
+			attr.Bind("tabindex", dom.If(props.Active, "0", "-1")),
+			event.OnClick(props.Onclick),
 		},
 		html.Children(children...),
 	)
@@ -66,13 +68,13 @@ func TabsTrigger(props TabsTriggerProps, children ...gothic.Component) gothic.Co
 
 func TabsPanel(props TabsPanelProps, children ...gothic.Component) gothic.Component {
 	return html.Div(
-		html.Attrs{
-			html.Attr("data-part", "tabs-panel"),
-			html.Bind("data-active", dom.If(props.Active, "true", "")),
-			html.Attr("role", "tabpanel"),
-			html.Bind("id", props.ID),
-			html.Bind("aria-labelledby", dom.Str(props.LabelledBy)),
-			html.Bind("hidden", !props.Active),
+		html.Attr{
+			attr.Attr("data-part", "tabs-panel"),
+			attr.Bind("data-active", dom.If(props.Active, "true", "")),
+			attr.Attr("role", "tabpanel"),
+			attr.Bind("id", props.ID),
+			attr.Bind("aria-labelledby", dom.Str(props.LabelledBy)),
+			attr.Bind("hidden", !props.Active),
 		},
 		html.Children(children...),
 	)

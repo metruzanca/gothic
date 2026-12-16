@@ -3,6 +3,7 @@ package main
 import (
 	"github.com/metruzanca/gothic"
 	"github.com/metruzanca/gothic/html"
+	"github.com/metruzanca/gothic/html/attr"
 	"github.com/metruzanca/gothic/site/markdown"
 )
 
@@ -49,19 +50,19 @@ type SpansProps struct {
 
 func Markdown(props MarkdownProps) gothic.Component {
 	return html.Article(
-		html.Attrs{html.Class("markdown")},
+		html.Attr{attr.Class("markdown")},
 		html.For(props.Blocks, func(block markdown.Block, i int) gothic.Component {
 			return html.Keyed(i,
 				html.Div(
-					html.Attrs{html.Class("block")},
+					html.Attr{attr.Class("block")},
 					html.If(block.Kind == "heading",
 						html.If(block.Level == 1,
-							html.H1(html.Attrs{html.Bind("id", block.ID)}, Spans(SpansProps{Spans: block.Spans})),
+							html.H1(html.Attr{attr.Bind("id", block.ID)}, Spans(SpansProps{Spans: block.Spans})),
 							html.If(block.Level == 2,
-								html.H2(html.Attrs{html.Bind("id", block.ID)}, Spans(SpansProps{Spans: block.Spans})),
+								html.H2(html.Attr{attr.Bind("id", block.ID)}, Spans(SpansProps{Spans: block.Spans})),
 								html.If(block.Level == 3,
-									html.H3(html.Attrs{html.Bind("id", block.ID)}, Spans(SpansProps{Spans: block.Spans})),
-									html.H4(html.Attrs{html.Bind("id", block.ID)}, Spans(SpansProps{Spans: block.Spans})),
+									html.H3(html.Attr{attr.Bind("id", block.ID)}, Spans(SpansProps{Spans: block.Spans})),
+									html.H4(html.Attr{attr.Bind("id", block.ID)}, Spans(SpansProps{Spans: block.Spans})),
 								),
 							),
 						),
@@ -69,20 +70,20 @@ func Markdown(props MarkdownProps) gothic.Component {
 							html.P(nil, Spans(SpansProps{Spans: block.Spans})),
 							html.If(block.Kind == "code",
 								html.Div(
-									html.Attrs{html.Class("code")},
+									html.Attr{attr.Class("code")},
 									html.Div(
-										html.Attrs{html.Class("code-head")},
-										html.Span(html.Attrs{html.Class("code-lang")}, html.Text(block.Lang)),
-										html.Button(html.Attrs{
-											html.Attr("type", "button"),
-											html.Class("copy"),
-											html.Attr("data-copy", ""),
-											html.Attr("aria-label", "Copy code"),
+										html.Attr{attr.Class("code-head")},
+										html.Span(html.Attr{attr.Class("code-lang")}, html.Text(block.Lang)),
+										html.Button(html.Attr{
+											attr.Attr("type", "button"),
+											attr.Class("copy"),
+											attr.Attr("data-copy", ""),
+											attr.Attr("aria-label", "Copy code"),
 										}, html.Static("Copy")),
 									),
-									html.Pre(nil, html.Code(html.Attrs{
-										html.Class("chroma"),
-										html.Bind("data-code", i),
+									html.Pre(nil, html.Code(html.Attr{
+										attr.Class("chroma"),
+										attr.Bind("data-code", i),
 									})),
 								),
 								html.If(block.Kind == "list",
@@ -96,7 +97,7 @@ func Markdown(props MarkdownProps) gothic.Component {
 									),
 									html.If(block.Kind == "table",
 										html.Div(
-											html.Attrs{html.Class("table-wrap")},
+											html.Attr{attr.Class("table-wrap")},
 											html.Table(
 												nil,
 												html.Thead(
@@ -118,11 +119,11 @@ func Markdown(props MarkdownProps) gothic.Component {
 												html.Hr(nil),
 												html.If(block.Kind == "image",
 													html.P(
-														html.Attrs{html.Class("hero")},
-														html.Img(html.Attrs{
-															html.Bind("src", block.Src),
-															html.Bind("alt", block.Alt),
-															html.Attr("loading", "lazy"),
+														html.Attr{attr.Class("hero")},
+														html.Img(html.Attr{
+															attr.Bind("src", block.Src),
+															attr.Bind("alt", block.Alt),
+															attr.Attr("loading", "lazy"),
 														}),
 													),
 												),
@@ -135,25 +136,25 @@ func Markdown(props MarkdownProps) gothic.Component {
 					),
 					html.If(props.HasDemo && i == props.DemoAfter,
 						html.Div(
-							html.Attrs{html.Class("demo")},
+							html.Attr{attr.Class("demo")},
 							html.Div(
-								html.Attrs{html.Class("demo-head")},
+								html.Attr{attr.Class("demo-head")},
 								html.Span(nil, html.Static("Live preview")),
 								html.A(
-									html.Attrs{
-										html.Class("demo-open"),
-										html.Attr("href", "/taste"),
-										html.Attr("target", "_blank"),
-										html.Attr("rel", "noopener"),
+									html.Attr{
+										attr.Class("demo-open"),
+										attr.Attr("href", "/taste"),
+										attr.Attr("target", "_blank"),
+										attr.Attr("rel", "noopener"),
 									},
 									html.Static("Open full page"),
 								),
 							),
-							html.Tag("iframe", html.Attrs{
-								html.Class("demo-frame"),
-								html.Attr("src", "/taste"),
-								html.Attr("title", "Live preview of the A taste app"),
-								html.Attr("loading", "lazy"),
+							html.Tag("iframe", html.Attr{
+								attr.Class("demo-frame"),
+								attr.Attr("src", "/taste"),
+								attr.Attr("title", "Live preview of the A taste app"),
+								attr.Attr("loading", "lazy"),
 							}),
 						),
 					),
@@ -165,34 +166,34 @@ func Markdown(props MarkdownProps) gothic.Component {
 
 func Spans(props SpansProps) gothic.Component {
 	return html.Span(
-		html.Attrs{html.Class("spans")},
+		html.Attr{attr.Class("spans")},
 		html.For(props.Spans, func(span markdown.Span, i int) gothic.Component {
 			return html.Keyed(i,
 				html.Span(
-					html.Attrs{html.Class("s")},
+					html.Attr{attr.Class("s")},
 					html.If(span.Image,
-						html.Img(html.Attrs{
-							html.Bind("src", span.Href),
-							html.Bind("alt", span.Alt),
-							html.Attr("loading", "lazy"),
+						html.Img(html.Attr{
+							attr.Bind("src", span.Href),
+							attr.Bind("alt", span.Alt),
+							attr.Attr("loading", "lazy"),
 						}),
 						html.If(span.Strong,
 							html.Strong(nil,
 								html.If(span.Code,
 									html.Code(nil, html.Text(span.Text)),
 									html.If(len(span.Href) > 0,
-										html.A(html.Attrs{html.Bind("href", span.Href)}, html.Text(span.Text)),
+										html.A(html.Attr{attr.Bind("href", span.Href)}, html.Text(span.Text)),
 										html.Text(span.Text),
 									),
 								),
 							),
 							html.If(span.Code,
 								html.If(span.Href != "",
-									html.A(html.Attrs{html.Bind("href", span.Href)}, html.Code(nil, html.Text(span.Text))),
+									html.A(html.Attr{attr.Bind("href", span.Href)}, html.Code(nil, html.Text(span.Text))),
 									html.Code(nil, html.Text(span.Text)),
 								),
 								html.If(len(span.Href) > 0,
-									html.A(html.Attrs{html.Bind("href", span.Href)}, html.Text(span.Text)),
+									html.A(html.Attr{attr.Bind("href", span.Href)}, html.Text(span.Text)),
 									html.If(span.Em,
 										html.Em(nil, html.Text(span.Text)),
 										html.Text(span.Text),
@@ -209,62 +210,62 @@ func Spans(props SpansProps) gothic.Component {
 
 func (model Model) View() gothic.Component {
 	return html.Div(
-		html.Attrs{html.Class("shell")},
-		html.A(html.Attrs{html.Class("skip"), html.Attr("href", "#content")}, html.Static("Skip to content")),
+		html.Attr{attr.Class("shell")},
+		html.A(html.Attr{attr.Class("skip"), attr.Attr("href", "#content")}, html.Static("Skip to content")),
 		html.Header(
-			html.Attrs{html.Class("topbar")},
+			html.Attr{attr.Class("topbar")},
 			html.Button(
-				html.Attrs{
-					html.Attr("type", "button"),
-					html.Class("nav-toggle"),
-					html.Attr("data-nav-toggle", ""),
-					html.Attr("aria-label", "Toggle navigation"),
-					html.Attr("aria-controls", "sidebar"),
-					html.Attr("aria-expanded", "false"),
+				html.Attr{
+					attr.Attr("type", "button"),
+					attr.Class("nav-toggle"),
+					attr.Attr("data-nav-toggle", ""),
+					attr.Attr("aria-label", "Toggle navigation"),
+					attr.Attr("aria-controls", "sidebar"),
+					attr.Attr("aria-expanded", "false"),
 				},
-				html.Span(html.Attrs{html.Attr("data-icon", "menu")}),
+				html.Span(html.Attr{attr.Attr("data-icon", "menu")}),
 			),
 			html.A(
-				html.Attrs{html.Class("brand"), html.Attr("href", "/")},
-				html.Img(html.Attrs{html.Class("brand-wordmark"), html.Bind("src", model.Wordmark), html.Attr("alt", "Gothic")}),
-				html.Span(html.Attrs{html.Class("brand-suffix")}, html.Static("docs")),
+				html.Attr{attr.Class("brand"), attr.Attr("href", "/")},
+				html.Img(html.Attr{attr.Class("brand-wordmark"), attr.Bind("src", model.Wordmark), attr.Attr("alt", "Gothic")}),
+				html.Span(html.Attr{attr.Class("brand-suffix")}, html.Static("docs")),
 			),
 			html.Nav(
-				html.Attrs{html.Class("topbar-links")},
-				html.A(html.Attrs{html.Bind("href", model.RepoURL)}, html.Static("GitHub")),
-				html.Button(html.Attrs{
-					html.Attr("type", "button"),
-					html.Class("theme"),
-					html.Attr("data-theme-toggle", ""),
-					html.Attr("aria-label", "Toggle color theme"),
+				html.Attr{attr.Class("topbar-links")},
+				html.A(html.Attr{attr.Bind("href", model.RepoURL)}, html.Static("GitHub")),
+				html.Button(html.Attr{
+					attr.Attr("type", "button"),
+					attr.Class("theme"),
+					attr.Attr("data-theme-toggle", ""),
+					attr.Attr("aria-label", "Toggle color theme"),
 				}, html.Static("Theme")),
 			),
 		),
 		html.Div(
-			html.Attrs{html.Class("columns")},
+			html.Attr{attr.Class("columns")},
 			html.Aside(
-				html.Attrs{html.Class("sidebar"), html.Attr("id", "sidebar")},
+				html.Attr{attr.Class("sidebar"), attr.Attr("id", "sidebar")},
 				html.Nav(
-					html.Attrs{html.Class("nav"), html.Attr("aria-label", "Documentation")},
+					html.Attr{attr.Class("nav"), attr.Attr("aria-label", "Documentation")},
 					html.Ul(
-						html.Attrs{html.Class("nav-home")},
-						html.Li(nil, html.A(html.Attrs{
-							html.Class("nav-link"),
-							html.ClassIf(model.HomeActive, "active"),
-							html.Attr("href", "/"),
+						html.Attr{attr.Class("nav-home")},
+						html.Li(nil, html.A(html.Attr{
+							attr.Class("nav-link"),
+							attr.ClassIf(model.HomeActive, "active"),
+							attr.Attr("href", "/"),
 						}, html.Static("Home"))),
 					),
 					html.For(model.Nav, func(group NavGroup, gi int) gothic.Component {
 						return html.Keyed(group.Title,
 							html.Div(
-								html.Attrs{html.Class("nav-group")},
-								html.P(html.Attrs{html.Class("nav-title")}, html.Text(group.Title)),
+								html.Attr{attr.Class("nav-group")},
+								html.P(html.Attr{attr.Class("nav-title")}, html.Text(group.Title)),
 								html.Ul(nil, html.For(group.Items, func(item NavItem, ii int) gothic.Component {
 									return html.Keyed(item.Href,
-										html.Li(nil, html.A(html.Attrs{
-											html.Class("nav-link"),
-											html.ClassIf(item.Active, "active"),
-											html.Bind("href", item.Href),
+										html.Li(nil, html.A(html.Attr{
+											attr.Class("nav-link"),
+											attr.ClassIf(item.Active, "active"),
+											attr.Bind("href", item.Href),
 										}, html.Text(item.Label))),
 									)
 								})),
@@ -273,15 +274,15 @@ func (model Model) View() gothic.Component {
 					}),
 				),
 				html.P(
-					html.Attrs{html.Class("sidebar-foot")},
+					html.Attr{attr.Class("sidebar-foot")},
 					html.Static("Docs for"), html.Static(" "),
-					html.A(html.Attrs{html.Bind("href", model.VersionURL)}, html.Text(model.Version)),
+					html.A(html.Attr{attr.Bind("href", model.VersionURL)}, html.Text(model.Version)),
 				),
 			),
 			html.Main(
-				html.Attrs{html.Class("main"), html.Attr("id", "content")},
+				html.Attr{attr.Class("main"), attr.Attr("id", "content")},
 				html.Div(
-					html.Attrs{html.Class("page")},
+					html.Attr{attr.Class("page")},
 					Markdown(MarkdownProps{
 						Blocks:    model.Doc.Blocks,
 						HasDemo:   model.HasDemo,
@@ -289,40 +290,40 @@ func (model Model) View() gothic.Component {
 					}),
 					html.If(model.HasPrev || model.HasNext,
 						html.Nav(
-							html.Attrs{html.Class("pager"), html.Attr("aria-label", "Pagination")},
+							html.Attr{attr.Class("pager"), attr.Attr("aria-label", "Pagination")},
 							html.If(model.HasPrev,
 								html.A(
-									html.Attrs{html.Class("pager-link pager-prev"), html.Bind("href", model.PrevHref)},
-									html.Span(html.Attrs{html.Class("pager-label")}, html.Static("Previous")),
+									html.Attr{attr.Class("pager-link pager-prev"), attr.Bind("href", model.PrevHref)},
+									html.Span(html.Attr{attr.Class("pager-label")}, html.Static("Previous")),
 									html.Strong(nil, html.Text(model.PrevLabel)),
 								),
 							),
 							html.If(model.HasNext,
 								html.A(
-									html.Attrs{html.Class("pager-link pager-next"), html.Bind("href", model.NextHref)},
-									html.Span(html.Attrs{html.Class("pager-label")}, html.Static("Next")),
+									html.Attr{attr.Class("pager-link pager-next"), attr.Bind("href", model.NextHref)},
+									html.Span(html.Attr{attr.Class("pager-label")}, html.Static("Next")),
 									html.Strong(nil, html.Text(model.NextLabel)),
 								),
 							),
 						),
 					),
 					html.Footer(
-						html.Attrs{html.Class("page-foot")},
+						html.Attr{attr.Class("page-foot")},
 						html.If(model.HasEdit,
-							html.A(html.Attrs{html.Bind("href", model.EditURL)}, html.Static("Edit this page on GitHub")),
+							html.A(html.Attr{attr.Bind("href", model.EditURL)}, html.Static("Edit this page on GitHub")),
 						),
 						html.Span(nil, html.Static("Gothic"), html.Static(" "), html.Text(model.Version)),
 					),
 				),
 				html.If(len(model.TOC) > 0,
 					html.Aside(
-						html.Attrs{html.Class("toc")},
-						html.P(html.Attrs{html.Class("toc-title")}, html.Static("On this page")),
+						html.Attr{attr.Class("toc")},
+						html.P(html.Attr{attr.Class("toc-title")}, html.Static("On this page")),
 						html.Ul(nil, html.For(model.TOC, func(item TOCItem, i int) gothic.Component {
 							return html.Keyed(i,
 								html.Li(
-									html.Attrs{html.Class("toc-item"), html.ClassIf(item.Level >= 3, "toc-sub")},
-									html.A(html.Attrs{html.Bind("href", item.Href)}, html.Text(item.Text)),
+									html.Attr{attr.Class("toc-item"), attr.ClassIf(item.Level >= 3, "toc-sub")},
+									html.A(html.Attr{attr.Bind("href", item.Href)}, html.Text(item.Text)),
 								),
 							)
 						})),

@@ -6,6 +6,8 @@ import (
 	"github.com/metruzanca/gothic"
 	"github.com/metruzanca/gothic/dom"
 	"github.com/metruzanca/gothic/html"
+	"github.com/metruzanca/gothic/html/attr"
+	"github.com/metruzanca/gothic/html/event"
 )
 
 type ComboboxItem struct {
@@ -289,35 +291,35 @@ func (m ComboboxModel) Update(msg gothic.Msg, props ComboboxProps) (ComboboxMode
 
 func (m ComboboxModel) View(props ComboboxProps) gothic.Component {
 	return html.Div(
-		html.Attrs{
-			html.Attr("data-part", "combobox"),
-			html.Bind("data-open", dom.If(m.Open, "true", "")),
-			html.Bind("data-invalid", dom.If(props.Invalid != nil && *props.Invalid, "true", "")),
-			html.Bind("data-multiple", dom.If(m.Multi, "true", "")),
+		html.Attr{
+			attr.Attr("data-part", "combobox"),
+			attr.Bind("data-open", dom.If(m.Open, "true", "")),
+			attr.Bind("data-invalid", dom.If(props.Invalid != nil && *props.Invalid, "true", "")),
+			attr.Bind("data-multiple", dom.If(m.Multi, "true", "")),
 		},
 		html.If(props.FieldLabel != nil,
 			html.Label(
-				html.Attrs{
-					html.Attr("data-part", "combobox-label"),
-					html.Bind("for", props.ID),
+				html.Attr{
+					attr.Attr("data-part", "combobox-label"),
+					attr.Bind("for", props.ID),
 				},
 				html.Text(dom.Str(props.FieldLabel)),
 			),
 		),
 		html.If(m.Multi && len(m.Selected) > 0,
 			html.Div(
-				html.Attrs{html.Attr("data-part", "combobox-chips")},
+				html.Attr{attr.Attr("data-part", "combobox-chips")},
 				html.For(m.Selected, func(item ComboboxItem, i int) gothic.Component {
 					return html.Keyed(item.Value,
 						html.Span(
-							html.Attrs{html.Attr("data-part", "combobox-chip")},
-							html.Span(html.Attrs{html.Attr("data-part", "combobox-chip-label")}, html.Text(item.Label)),
+							html.Attr{attr.Attr("data-part", "combobox-chip")},
+							html.Span(html.Attr{attr.Attr("data-part", "combobox-chip-label")}, html.Text(item.Label)),
 							html.Button(
-								html.Attrs{
-									html.Attr("data-part", "combobox-chip-remove"),
-									html.Attr("type", "button"),
-									html.Bind("aria-label", "Remove "+item.Label),
-									html.OnClick(ComboboxRemove{Value: item.Value}),
+								html.Attr{
+									attr.Attr("data-part", "combobox-chip-remove"),
+									attr.Attr("type", "button"),
+									attr.Bind("aria-label", "Remove "+item.Label),
+									event.OnClick(ComboboxRemove{Value: item.Value}),
 								},
 								html.Static("×"),
 							),
@@ -327,38 +329,38 @@ func (m ComboboxModel) View(props ComboboxProps) gothic.Component {
 			),
 		),
 		html.Div(
-			html.Attrs{html.Attr("data-part", "combobox-control")},
-			html.Input(html.Attrs{
-				html.Attr("data-part", "combobox-input"),
-				html.Bind("id", props.ID),
-				html.Attr("role", "combobox"),
-				html.Bind("aria-expanded", dom.If(m.Open, "true", "false")),
-				html.Bind("aria-controls", props.ID+"-listbox"),
-				html.Attr("aria-autocomplete", "list"),
-				html.Bind("aria-activedescendant", dom.If(m.Open && len(m.Visible) > 0, dom.ID(props.ID+"-option", m.Active), "")),
-				html.Bind("aria-label", dom.Str(props.AriaLabel)),
-				html.Bind("aria-invalid", dom.True(props.Invalid)),
-				html.Attr("autocomplete", "off"),
-				html.Bind("placeholder", dom.Str(props.Placeholder)),
-				html.Value(m.Query),
-				html.Bind("disabled", props.Disabled != nil && *props.Disabled),
-				html.Bind("required", props.Required != nil && *props.Required),
-				html.OnInput(func(e gothic.Event) gothic.Msg {
+			html.Attr{attr.Attr("data-part", "combobox-control")},
+			html.Input(html.Attr{
+				attr.Attr("data-part", "combobox-input"),
+				attr.Bind("id", props.ID),
+				attr.Attr("role", "combobox"),
+				attr.Bind("aria-expanded", dom.If(m.Open, "true", "false")),
+				attr.Bind("aria-controls", props.ID+"-listbox"),
+				attr.Attr("aria-autocomplete", "list"),
+				attr.Bind("aria-activedescendant", dom.If(m.Open && len(m.Visible) > 0, dom.ID(props.ID+"-option", m.Active), "")),
+				attr.Bind("aria-label", dom.Str(props.AriaLabel)),
+				attr.Bind("aria-invalid", dom.True(props.Invalid)),
+				attr.Attr("autocomplete", "off"),
+				attr.Bind("placeholder", dom.Str(props.Placeholder)),
+				attr.Value(m.Query),
+				attr.Bind("disabled", props.Disabled != nil && *props.Disabled),
+				attr.Bind("required", props.Required != nil && *props.Required),
+				event.OnInput(func(e gothic.Event) gothic.Msg {
 					return ComboboxInput{Text: e.TargetValue()}
 				}),
-				html.OnFocus(ComboboxOpened{}),
-				html.OnBlur(ComboboxClosed{}),
-				html.OnKeyNavFunc(func(e gothic.Event) gothic.Msg {
+				event.OnFocus(ComboboxOpened{}),
+				event.OnBlur(ComboboxClosed{}),
+				event.OnKeyNavFunc(func(e gothic.Event) gothic.Msg {
 					return ComboboxKey{Key: e.Key()}
 				}),
 			}),
 			html.If(props.Clearable != nil && *props.Clearable && ((m.Multi && len(m.Selected) > 0) || (!m.Multi && m.Value != "")),
 				html.Button(
-					html.Attrs{
-						html.Attr("data-part", "combobox-clear"),
-						html.Attr("type", "button"),
-						html.Bind("aria-label", dom.StrOr(props.ClearLabel, "Clear")),
-						html.OnClick(ComboboxCleared{}),
+					html.Attr{
+						attr.Attr("data-part", "combobox-clear"),
+						attr.Attr("type", "button"),
+						attr.Bind("aria-label", dom.StrOr(props.ClearLabel, "Clear")),
+						event.OnClick(ComboboxCleared{}),
 					},
 					html.Static("×"),
 				),
@@ -366,28 +368,28 @@ func (m ComboboxModel) View(props ComboboxProps) gothic.Component {
 		),
 		html.If(m.Open,
 			html.Ul(
-				html.Attrs{
-					html.Attr("data-part", "combobox-listbox"),
-					html.Bind("id", props.ID+"-listbox"),
-					html.Attr("role", "listbox"),
-					html.Bind("aria-multiselectable", dom.If(m.Multi, "true", "false")),
+				html.Attr{
+					attr.Attr("data-part", "combobox-listbox"),
+					attr.Bind("id", props.ID+"-listbox"),
+					attr.Attr("role", "listbox"),
+					attr.Bind("aria-multiselectable", dom.If(m.Multi, "true", "false")),
 				},
 				html.If(len(m.Visible) == 0,
-					html.Li(html.Attrs{html.Attr("data-part", "combobox-empty")}, html.Text(dom.StrOr(props.EmptyText, "No results"))),
+					html.Li(html.Attr{attr.Attr("data-part", "combobox-empty")}, html.Text(dom.StrOr(props.EmptyText, "No results"))),
 				),
 				html.For(m.Visible, func(item ComboboxItem, i int) gothic.Component {
 					return html.Li(
-						html.Attrs{
-							html.Attr("data-part", "combobox-option"),
-							html.Bind("id", dom.ID(props.ID+"-option", i)),
-							html.Attr("role", "option"),
-							html.Bind("aria-selected", dom.If(m.SelectedSet[item.Value], "true", "false")),
-							html.Bind("data-highlighted", dom.If(i == m.Active, "true", "")),
-							html.Bind("data-hovered", dom.If(i == m.Hovered, "true", "")),
-							html.Scroll(i == m.Active),
-							html.OnMouseEnter(ComboboxHovered{Index: i}),
-							html.OnMouseLeave(ComboboxUnhovered{Index: i}),
-							html.OnMouseDown(ComboboxSelected{Index: i}),
+						html.Attr{
+							attr.Attr("data-part", "combobox-option"),
+							attr.Bind("id", dom.ID(props.ID+"-option", i)),
+							attr.Attr("role", "option"),
+							attr.Bind("aria-selected", dom.If(m.SelectedSet[item.Value], "true", "false")),
+							attr.Bind("data-highlighted", dom.If(i == m.Active, "true", "")),
+							attr.Bind("data-hovered", dom.If(i == m.Hovered, "true", "")),
+							attr.Scroll(i == m.Active),
+							event.OnMouseEnter(ComboboxHovered{Index: i}),
+							event.OnMouseLeave(ComboboxUnhovered{Index: i}),
+							event.OnMouseDown(ComboboxSelected{Index: i}),
 						},
 						html.Text(item.Label),
 					)
@@ -397,19 +399,19 @@ func (m ComboboxModel) View(props ComboboxProps) gothic.Component {
 		html.If(props.Name != nil,
 			html.If(m.Multi,
 				html.Div(
-					html.Attrs{},
+					html.Attr{},
 					html.For(m.Selected, func(item ComboboxItem, i int) gothic.Component {
-						return html.Input(html.Attrs{
-							html.Attr("type", "hidden"),
-							html.Bind("name", dom.Str(props.Name)),
-							html.Value(item.Value),
+						return html.Input(html.Attr{
+							attr.Attr("type", "hidden"),
+							attr.Bind("name", dom.Str(props.Name)),
+							attr.Value(item.Value),
 						})
 					}),
 				),
-				html.Input(html.Attrs{
-					html.Attr("type", "hidden"),
-					html.Bind("name", dom.Str(props.Name)),
-					html.Value(m.Value),
+				html.Input(html.Attr{
+					attr.Attr("type", "hidden"),
+					attr.Bind("name", dom.Str(props.Name)),
+					attr.Value(m.Value),
 				}),
 			),
 		),

@@ -14,8 +14,8 @@ Open <http://localhost:8080>. Set `PORT` to change the port.
 
 ## What it shows
 
-- `html.Value(model.Draft)` with `html.OnInput` and `e.TargetValue()`.
-- `html.OnEnter` to post from the keyboard.
+- `attr.Value(model.Draft)` with `event.OnInput` and `e.TargetValue()`.
+- `event.OnEnter` to post from the keyboard.
 - A command closure that calls the `Post` procedure and turns the result into a
   message.
 - An empty state through `html.If`.
