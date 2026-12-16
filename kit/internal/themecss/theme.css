@@ -1,0 +1,173 @@
+:root {
+  color-scheme: light;
+  --kit-background: #ffffff;
+  --kit-foreground: #0f172a;
+  --kit-card: #ffffff;
+  --kit-card-foreground: #0f172a;
+  --kit-muted: #f1f5f9;
+  --kit-muted-foreground: #64748b;
+  --kit-border: #e2e8f0;
+  --kit-ring: #2563eb;
+  --kit-primary: #2563eb;
+  --kit-primary-foreground: #ffffff;
+  --kit-primary-hover: #1d4ed8;
+  --kit-secondary: #ffffff;
+  --kit-secondary-foreground: #0f172a;
+  --kit-secondary-hover: #f8fafc;
+  --kit-danger: #dc2626;
+  --kit-danger-foreground: #ffffff;
+  --kit-danger-hover: #b91c1c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --kit-background: #020617;
+    --kit-foreground: #f8fafc;
+    --kit-card: #0f172a;
+    --kit-card-foreground: #f8fafc;
+    --kit-muted: #1e293b;
+    --kit-muted-foreground: #94a3b8;
+    --kit-border: #334155;
+    --kit-ring: #60a5fa;
+    --kit-primary: #3b82f6;
+    --kit-primary-foreground: #ffffff;
+    --kit-primary-hover: #2563eb;
+    --kit-secondary: #0f172a;
+    --kit-secondary-foreground: #f8fafc;
+    --kit-secondary-hover: #1e293b;
+    --kit-danger: #ef4444;
+    --kit-danger-foreground: #ffffff;
+    --kit-danger-hover: #dc2626;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --kit-background: #020617;
+  --kit-foreground: #f8fafc;
+  --kit-card: #0f172a;
+  --kit-card-foreground: #f8fafc;
+  --kit-muted: #1e293b;
+  --kit-muted-foreground: #94a3b8;
+  --kit-border: #334155;
+  --kit-ring: #60a5fa;
+  --kit-primary: #3b82f6;
+  --kit-primary-foreground: #ffffff;
+  --kit-primary-hover: #2563eb;
+  --kit-secondary: #0f172a;
+  --kit-secondary-foreground: #f8fafc;
+  --kit-secondary-hover: #1e293b;
+  --kit-danger: #ef4444;
+  --kit-danger-foreground: #ffffff;
+  --kit-danger-hover: #dc2626;
+}
+
+.kit-checkbox input[data-part="checkbox-input"] {
+  appearance: none;
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  border: 1px solid var(--kit-border);
+  border-radius: 0.25rem;
+  background: var(--kit-background);
+  display: inline-grid;
+  place-content: center;
+  cursor: pointer;
+}
+
+.kit-checkbox input[data-part="checkbox-input"]::before {
+  content: "";
+  width: 0.75rem;
+  height: 0.75rem;
+  transform: scale(0);
+  background: var(--kit-primary-foreground);
+}
+
+.kit-checkbox input[data-part="checkbox-input"]:checked {
+  border-color: var(--kit-primary);
+  background: var(--kit-primary);
+}
+
+.kit-checkbox input[data-part="checkbox-input"]:checked::before {
+  transform: scale(1);
+}
+
+.kit-checkbox input[data-part="checkbox-input"]:focus-visible {
+  outline: 2px solid var(--kit-ring);
+  outline-offset: 2px;
+}
+
+.kit-checkbox [data-part="checkbox-indicator"] {
+  display: none;
+}
+
+.kit-switch input[data-part="switch-input"] {
+  appearance: none;
+  width: 2.25rem;
+  height: 1.25rem;
+  margin: 0;
+  border-radius: 9999px;
+  background: var(--kit-muted);
+  border: 1px solid var(--kit-border);
+  position: relative;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.kit-switch input[data-part="switch-input"]::before {
+  content: "";
+  position: absolute;
+  top: 0.125rem;
+  left: 0.125rem;
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 9999px;
+  background: var(--kit-foreground);
+  transition: transform 150ms ease;
+}
+
+.kit-switch input[data-part="switch-input"]:checked {
+  background: var(--kit-primary);
+  border-color: var(--kit-primary);
+}
+
+.kit-switch input[data-part="switch-input"]:checked::before {
+  transform: translateX(1rem);
+  background: var(--kit-primary-foreground);
+}
+
+.kit-switch input[data-part="switch-input"]:focus-visible {
+  outline: 2px solid var(--kit-ring);
+  outline-offset: 2px;
+}
+
+.kit-switch [data-part="switch-indicator"] {
+  display: none;
+}
+
+.kit-icon-chevron::after {
+  content: "";
+  width: 1rem;
+  height: 1rem;
+  background: currentColor;
+}
+
+.kit-icon-x::after {
+  content: "";
+  width: 1rem;
+  height: 1rem;
+  background: currentColor;
+}
+
+.kit-popup {
+  margin: 0.25rem 0;
+}
+
+.kit-tooltip {
+  margin: 0.25rem 0;
+}
+
+.kit-dialog-panel::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}

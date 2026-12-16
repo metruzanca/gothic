@@ -1,0 +1,4 @@
+github.com/andreyvit/rocketwind v0.1.0/go.mod h1:lka0ifY8opnE/2Zuvat4RXMDfhBLXHDyz2/SIogkaV8=
+github.com/kaugesaar/lucide-go v0.39.0/go.mod h1:XewB1pV8an9xmQ3+x7riCwjCtCrwfeUTaI3fiBhfjbY=
+github.com/metruzanca/gothic v0.6.0/go.mod h1:XI9Z3ckEkiXSeEtu/Em0W3AIyMjv0BdgsN4Xqm2HPVo=
+github.com/metruzanca/gothic/ui v0.5.0/go.mod h1:h54gOnshvkbBRvsf3feMMLUCVa2+2aAYtjusAftnhCE=

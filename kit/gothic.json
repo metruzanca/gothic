@@ -1,0 +1,9 @@
+{
+  "kind": "library",
+  "package": "github.com/metruzanca/gothic/kit",
+  "alias": "kit",
+  "module_file": "kit_gothic.js",
+  "module_url": "/_gothic/modules/kit_gothic.js",
+  "go_file": "kit_gothic.go",
+  "manifest": "gothic-components.json"
+}

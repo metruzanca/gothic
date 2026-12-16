@@ -1,0 +1,6 @@
+{
+  "package": "github.com/metruzanca/gothic/kit",
+  "alias": "kit",
+  "module": "/_gothic/modules/kit_gothic.js",
+  "components": null
+}
