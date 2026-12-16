@@ -70,7 +70,7 @@ func AccordionItem(state AccordionState, props AccordionItemProps, children ...g
 	return html.Div(
 		html.Attr{
 			attr.Attr("data-part", "accordion-item"),
-			attr.Attr("data-value", props.Value),
+			attr.Bind("data-value", props.Value),
 			attr.Bind("data-open", dom.If(state.Value == props.Value, "true", "")),
 			attr.Spread(props.Attrs),
 		},

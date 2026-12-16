@@ -60,7 +60,7 @@ func Tabs(state TabsState, props TabsProps, children ...gothic.Component) gothic
 	return html.Div(
 		html.Attr{
 			attr.Attr("data-part", "tabs"),
-			attr.Attr("data-value", state.Value),
+			attr.Bind("data-value", state.Value),
 			attr.Spread(props.Attrs),
 		},
 		html.Children(children...),
