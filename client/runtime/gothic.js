@@ -305,13 +305,17 @@ export function createSubscriptions(lifetime, send, env = {}) {
   return { sync };
 }
 
-export function registerApp(root, dispose) {
+export function registerApp(root, dispose, send) {
   let onPageHide = null;
   const run = () => {
     if (onPageHide && typeof window !== "undefined") {
       window.removeEventListener("pagehide", onPageHide);
     }
     onPageHide = null;
+    if (root) {
+      if (root.__gothicDispose === run) root.__gothicDispose = null;
+      if (root.__gothicSend === send) root.__gothicSend = null;
+    }
     dispose();
   };
   if (typeof window !== "undefined") {
@@ -323,8 +327,21 @@ export function registerApp(root, dispose) {
       root.__gothicDispose();
     }
     root.__gothicDispose = run;
+    root.__gothicSend = typeof send === "function" ? send : null;
   }
   return run;
+}
+
+export function sendTo(rootID, msg) {
+  if (typeof document === "undefined") return false;
+  const roots = document.querySelectorAll("[data-gothic-root]");
+  for (const root of roots) {
+    if (root.getAttribute("data-gothic-root") !== String(rootID)) continue;
+    if (typeof root.__gothicSend !== "function") return false;
+    root.__gothicSend(msg);
+    return true;
+  }
+  return false;
 }
 
 function disposeApp(root) {
@@ -788,6 +805,7 @@ if (typeof window !== "undefined") {
   window.addEventListener("popstate", () => {
     if (globalThis.__gothicVisit) visit(location.href, false);
   });
+  window.__gothicSend = (rootID, msg) => sendTo(rootID, msg);
 }
 
 function joinRoutePath(prefix, pattern) {

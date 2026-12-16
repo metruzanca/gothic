@@ -399,7 +399,7 @@ async function loadTodos(__scope) {
 registerApp(root, () => {
   loop.dispose();
   lifetime.dispose();
-});
+}, dispatch);
 render(model);
 writeDevState("app", model);
 run(init());

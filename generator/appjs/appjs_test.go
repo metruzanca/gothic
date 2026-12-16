@@ -2987,3 +2987,86 @@ func (m ClockModel) Subscriptions() []gothic.Sub {
 		}
 	}
 }
+
+func TestGenerateDestroyHook(t *testing.T) {
+	view, err := parser.ParseViews("bye.gth", []byte(`package app
+
+view App(model Model) {
+	<div></div>
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, err := goapp.ParseSource("app.go", []byte(`package app
+
+type Model struct{}
+
+func (m Model) Init() Cmd { return nil }
+func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
+func (m Model) Destroy() {
+	browser.Log("bye")
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := appjs.Generate(view, app, appjs.Options{FileName: "bye.gth"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(out)
+	for _, want := range []string{
+		`function modelDestroy(m) {`,
+		`console.log("bye");`,
+		`  modelDestroy(model);`,
+		`}, dispatch);`,
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("generated JS missing %q\n\n%s", want, src)
+		}
+	}
+}
+
+func TestGenerateComponentDestroyHook(t *testing.T) {
+	view, err := parser.ParseViews("box.gth", []byte(`package ui
+
+view Box(model BoxModel) {
+	<div>{ model.Text }</div>
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, err := goapp.ParseComponents("box.go", []byte(`package ui
+
+type BoxModel struct{ Text string }
+
+func (m BoxModel) Init() Cmd { return nil }
+func (m BoxModel) Update(msg Msg) (BoxModel, Cmd) { return m, nil }
+func (m BoxModel) Destroy() {
+	browser.Log("gone")
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := appjs.GenerateComponents([]*generator.Stateful{{
+		Name: "Box", View: view.Templates[0], App: app.ComponentApp("BoxModel"),
+		ModelJSON: `{"Text":""}`, ModelType: "BoxModel",
+		MountFunc: "mountBox", CreateFunc: "createBox",
+	}}, appjs.Options{FileName: "box.gth"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(out)
+	for _, want := range []string{
+		`function modelDestroy(m) {`,
+		`console.log("gone");`,
+		`destroy() { if (!lifetime.alive) return; lifetime.dispose(); loop.dispose(); modelDestroy(model); }`,
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("generated component JS missing %q\n\n%s", want, src)
+		}
+	}
+}

@@ -137,6 +137,9 @@ func Generate(view *parser.File, app *goapp.App, opts Options) ([]byte, error) {
 	if err := g.emitSubscriptions(&b, app.Subscriptions); err != nil {
 		return nil, wrapFile(opts.FileName, err)
 	}
+	if err := g.emitDestroy(&b, app.Destroy); err != nil {
+		return nil, wrapFile(opts.FileName, err)
+	}
 	for name := range app.ReferencedCommands {
 		fn := app.Commands[name]
 		if fn == nil {
@@ -157,7 +160,11 @@ func Generate(view *parser.File, app *goapp.App, opts Options) ([]byte, error) {
 	if app.Subscriptions != nil {
 		syncInit = "subscriptionManager.sync(subscriptions(model));\n"
 	}
-	fmt.Fprintf(&b, "registerApp(root, () => {\n  loop.dispose();\n  lifetime.dispose();\n});\nrender(model);\nwriteDevState(%s, model);\n%srun(init());\n", jsString(g.rootID), syncInit)
+	destroyCall := ""
+	if app.Destroy != nil {
+		destroyCall = "  modelDestroy(model);\n"
+	}
+	fmt.Fprintf(&b, "registerApp(root, () => {\n  loop.dispose();\n  lifetime.dispose();\n%s}, dispatch);\nrender(model);\nwriteDevState(%s, model);\n%srun(init());\n", destroyCall, jsString(g.rootID), syncInit)
 	if _, ok := app.Messages["LocationChanged"]; ok {
 		b.WriteString(`function locationMessage() {
   return {tag: "LocationChanged", Path: window.location.pathname, Query: window.location.search, Hash: window.location.hash};
@@ -1437,6 +1444,27 @@ func (g *gen) emitSubscriptions(b *strings.Builder, fn *ast.FuncDecl) error {
 		return parser.PosError(g.appPos(fn.Pos()), "Subscriptions takes no parameters", "Subscriptions takes no parameters")
 	}
 	fmt.Fprintf(b, "function subscriptions(%s) {\n", receiverName(fn))
+	ctx := &exprCtx{allowJS: true}
+	for _, st := range fn.Body.List {
+		if err := g.stmt(b, st, ctx, 1); err != nil {
+			return err
+		}
+	}
+	b.WriteString("}\n\n")
+	return nil
+}
+
+func (g *gen) emitDestroy(b *strings.Builder, fn *ast.FuncDecl) error {
+	if fn == nil {
+		return nil
+	}
+	if fn.Type.Params != nil && len(fn.Type.Params.List) != 0 {
+		return parser.PosError(g.appPos(fn.Pos()), "Destroy takes no parameters", "Destroy takes no parameters")
+	}
+	if fn.Type.Results != nil && len(fn.Type.Results.List) != 0 {
+		return parser.PosError(g.appPos(fn.Pos()), "Destroy returns no values", "Destroy returns no values")
+	}
+	fmt.Fprintf(b, "function modelDestroy(%s) {\n", receiverName(fn))
 	ctx := &exprCtx{allowJS: true}
 	for _, st := range fn.Body.List {
 		if err := g.stmt(b, st, ctx, 1); err != nil {
@@ -2800,6 +2828,10 @@ func GenerateComponents(components []*generator.Stateful, opts Options) ([]byte,
 		if err := g.emitSubscriptions(&subscriptionsFn, comp.App.Subscriptions); err != nil {
 			return nil, wrapFile(comp.Name, err)
 		}
+		var destroyFn strings.Builder
+		if err := g.emitDestroy(&destroyFn, comp.App.Destroy); err != nil {
+			return nil, wrapFile(comp.Name, err)
+		}
 
 		fmt.Fprintf(&b, "export function %s(root%s, __gothicParentDispatch%s) {\n", comp.MountFunc, propSig, childSig)
 		fmt.Fprintf(&b, "  const saved = readComponentState(root);\n")
@@ -2827,6 +2859,7 @@ func GenerateComponents(components []*generator.Stateful, opts Options) ([]byte,
 		}
 		b.WriteString(indentJS(commandFns.String(), "  "))
 		b.WriteString(indentJS(subscriptionsFn.String(), "  "))
+		b.WriteString(indentJS(destroyFn.String(), "  "))
 		dispatchArgs := modelName + ", msg"
 		if updatePropParam != "" {
 			dispatchArgs += ", props"
@@ -2895,7 +2928,11 @@ func GenerateComponents(components []*generator.Stateful, opts Options) ([]byte,
 			}
 			b.WriteString("    if (changed) { props = nextProps; dispatch({tag: \"PropsChanged\"}); } else { render(" + modelName + "); }\n")
 		}
-		b.WriteString("  }, destroy() { if (!lifetime.alive) return; lifetime.dispose(); loop.dispose(); } };\n}\n\n")
+		destroyCall := ""
+		if comp.App.Destroy != nil {
+			destroyCall = fmt.Sprintf(" modelDestroy(%s);", modelName)
+		}
+		fmt.Fprintf(&b, "  }, destroy() { if (!lifetime.alive) return; lifetime.dispose(); loop.dispose();%s } };\n}\n\n", destroyCall)
 
 		cg := &gen{
 			t: comp.View, app: comp.App, modelName: modelName,

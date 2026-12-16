@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { createLifetime, createLoop, createSubscriptions, runCommand } from "./gothic.js";
+import { createLifetime, createLoop, createSubscriptions, registerApp, runCommand, sendTo } from "./gothic.js";
 
 function deferred() {
   let resolve;
@@ -361,4 +361,33 @@ test("createSubscriptions delivers visibility, online, and resize events", () =>
   subs.sync([{ id: "vis2", kind: "visibility" }]);
   lifetime.dispose();
   assert.equal(doc.count("visibilitychange"), 0);
+});
+
+test("registerApp exposes a send handle and clears it on dispose", () => {
+  const root = {
+    getAttribute(name) {
+      return name === "data-gothic-root" ? "app" : null;
+    },
+  };
+  const sent = [];
+  let disposed = 0;
+  const previous = globalThis.document;
+  globalThis.document = { querySelectorAll: () => [root] };
+  try {
+    const dispose = registerApp(root, () => {
+      disposed++;
+    }, (msg) => sent.push(msg));
+
+    assert.equal(sendTo("missing", { tag: "X" }), false);
+    assert.equal(sendTo("app", { tag: "A" }), true);
+    assert.deepEqual(sent, [{ tag: "A" }]);
+
+    dispose();
+    assert.equal(disposed, 1);
+    assert.equal(sendTo("app", { tag: "B" }), false);
+    assert.deepEqual(sent, [{ tag: "A" }]);
+  } finally {
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+  }
 });

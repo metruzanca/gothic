@@ -22,7 +22,9 @@ type App struct {
 	Load *ast.FuncDecl
 	// Subscriptions declares the client event sources the app needs.
 	Subscriptions *ast.FuncDecl
-	Commands      map[string]*ast.FuncDecl
+	// Destroy releases user-owned resources when the app is disposed.
+	Destroy  *ast.FuncDecl
+	Commands map[string]*ast.FuncDecl
 	// ReferencedCommands are the command functions returned by Init or Update.
 	ReferencedCommands map[string]bool
 	// ProceduresType is the interface that embeds gothic.RPCService.
@@ -44,6 +46,7 @@ type Component struct {
 	Update             *ast.FuncDecl
 	Load               *ast.FuncDecl
 	Subscriptions      *ast.FuncDecl
+	Destroy            *ast.FuncDecl
 	Commands           map[string]*ast.FuncDecl
 	ReferencedCommands map[string]bool
 }
@@ -145,6 +148,8 @@ func parseSource(name string, src []byte, requireApp bool) (*App, error) {
 						app.Update = d
 					case "Subscriptions":
 						app.Subscriptions = d
+					case "Destroy":
+						app.Destroy = d
 					}
 					continue
 				}
@@ -169,6 +174,8 @@ func parseSource(name string, src []byte, requireApp bool) (*App, error) {
 					comp.Load = d
 				case "Subscriptions":
 					comp.Subscriptions = d
+				case "Destroy":
+					comp.Destroy = d
 				}
 				continue
 			}
@@ -207,6 +214,7 @@ func (a *App) ComponentApp(modelType string) *App {
 		Update:             comp.Update,
 		Load:               comp.Load,
 		Subscriptions:      comp.Subscriptions,
+		Destroy:            comp.Destroy,
 		Commands:           a.Commands,
 		ReferencedCommands: comp.ReferencedCommands,
 		ProceduresType:     a.ProceduresType,
@@ -431,6 +439,9 @@ func (a *App) Merge(other *App) {
 	}
 	if a.Subscriptions == nil {
 		a.Subscriptions = other.Subscriptions
+	}
+	if a.Destroy == nil {
+		a.Destroy = other.Destroy
 	}
 	if a.Components == nil {
 		a.Components = map[string]*Component{}
