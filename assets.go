@@ -26,6 +26,10 @@ const (
 
 	// ModulesPrefix is where generated modules are served.
 	ModulesPrefix = frameworkPrefix + "/modules/"
+
+	// AssetsPrefix is where static assets registered with RegisterAsset are
+	// served.
+	AssetsPrefix = frameworkPrefix + "/assets/"
 )
 
 // Assets returns a handler that serves the client runtime, the generated
@@ -53,13 +57,13 @@ func Assets() http.Handler {
 			serveJS(w, devclient.DevJS)
 		case DevMode() && path == DevStatusPath:
 			serveDevStatus(w)
-		case strings.HasPrefix(path, ModulesPrefix):
-			data, ok := lookupModule(path)
+		case strings.HasPrefix(path, ModulesPrefix) || strings.HasPrefix(path, AssetsPrefix):
+			asset, ok := lookupAsset(path)
 			if !ok {
 				http.NotFound(w, r)
 				return
 			}
-			serveImmutable(w, data)
+			serveImmutable(w, asset)
 		default:
 			http.NotFound(w, r)
 		}
@@ -73,12 +77,12 @@ func serveJS(w http.ResponseWriter, data []byte) {
 	_, _ = w.Write(data)
 }
 
-// serveImmutable writes a content-hashed module that never changes under its
+// serveImmutable writes a content-hashed asset that never changes under its
 // URL.
-func serveImmutable(w http.ResponseWriter, data []byte) {
-	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+func serveImmutable(w http.ResponseWriter, asset registeredAsset) {
+	w.Header().Set("Content-Type", asset.contentType)
 	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-	_, _ = w.Write(data)
+	_, _ = w.Write(asset.data)
 }
 
 // serveRuntime writes the stable runtime URL with an ETag so browsers

@@ -146,9 +146,15 @@ func (a *App) view(r *http.Request) (Model, Component, error) {
 	return model, model.View(), nil
 }
 
+type registeredAsset struct {
+	data        []byte
+	contentType string
+}
+
 var (
 	moduleMu   sync.RWMutex
-	modules    = map[string][]byte{}
+	assets     = map[string]registeredAsset{}
+	assetURLs  = map[string]string{}
 	moduleURLs = map[string]string{}
 )
 
@@ -159,8 +165,34 @@ func RegisterModule(path string, data []byte) {
 	hashed := modulePath(path, data)
 	moduleMu.Lock()
 	defer moduleMu.Unlock()
-	modules[hashed] = data
+	assets[hashed] = registeredAsset{data: data, contentType: "text/javascript; charset=utf-8"}
+	assetURLs[path] = hashed
 	moduleURLs[path] = hashed
+}
+
+// RegisterAsset registers a static asset served by Assets at a content-hashed
+// URL. contentType is the response Content-Type. The asset is addressed with
+// AssetURL.
+func RegisterAsset(path, contentType string, data []byte) {
+	hashed := modulePath(path, data)
+	if contentType == "" {
+		contentType = "application/octet-stream"
+	}
+	moduleMu.Lock()
+	defer moduleMu.Unlock()
+	assets[hashed] = registeredAsset{data: data, contentType: contentType}
+	assetURLs[path] = hashed
+}
+
+// AssetURL returns the content-hashed URL of a registered asset, or the
+// logical path when the asset is not registered.
+func AssetURL(path string) string {
+	moduleMu.RLock()
+	defer moduleMu.RUnlock()
+	if hashed, ok := assetURLs[path]; ok {
+		return hashed
+	}
+	return path
 }
 
 // ModuleURL returns the content-hashed URL of a registered module, or the
@@ -204,9 +236,9 @@ func modulePath(logical string, data []byte) string {
 	return base + "." + hash + ext
 }
 
-func lookupModule(path string) ([]byte, bool) {
+func lookupAsset(path string) (registeredAsset, bool) {
 	moduleMu.RLock()
 	defer moduleMu.RUnlock()
-	data, ok := modules[path]
-	return data, ok
+	asset, ok := assets[path]
+	return asset, ok
 }
