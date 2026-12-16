@@ -127,6 +127,8 @@ type counts struct {
 	classN     int
 	focusN     int
 	scrollN    int
+	popoverN   int
+	dialogN    int
 	textN      int
 	ifN        int
 	eachN      int
@@ -212,6 +214,12 @@ func numberElement(e *elementNode, c *counts) error {
 		case internalattr.Scroll:
 			internalattr.SetMarker(raw, c.scrollN)
 			c.scrollN++
+		case internalattr.Popover:
+			internalattr.SetMarker(raw, c.popoverN)
+			c.popoverN++
+		case internalattr.Dialog:
+			internalattr.SetMarker(raw, c.dialogN)
+			c.dialogN++
 		}
 	}
 	for _, child := range e.children {
@@ -546,6 +554,13 @@ func renderElement(ctx context.Context, w io.Writer, e *elementNode, c *counts, 
 			fmt.Fprintf(&b, ` data-gothic-focus="%d"`, marker)
 		case internalattr.Scroll:
 			fmt.Fprintf(&b, ` data-gothic-scroll="%d"`, marker)
+		case internalattr.Popover:
+			fmt.Fprintf(&b, ` data-gothic-popover="%d"`, marker)
+		case internalattr.Dialog:
+			fmt.Fprintf(&b, ` data-gothic-dialog="%d"`, marker)
+			if truthy(value) {
+				b.WriteString(" open")
+			}
 		case internalattr.Event, internalattr.Route, internalattr.Visit:
 			eventMarkers = append(eventMarkers, fmt.Sprintf("%d", marker))
 		}

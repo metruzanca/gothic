@@ -52,3 +52,9 @@ func Visit() Attribute { return attribute.New(attribute.Visit, "", nil) }
 func Spread(attrs []Attribute) Attribute {
 	return attribute.SpreadAttrs(attrs)
 }
+
+// Popover syncs a native popover element with an open boolean.
+func Popover(open any) Attribute { return attribute.New(attribute.Popover, "", open) }
+
+// Dialog syncs a native dialog element with an open boolean.
+func Dialog(open any) Attribute { return attribute.New(attribute.Dialog, "", open) }

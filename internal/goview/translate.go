@@ -53,7 +53,7 @@ var htmlNames = map[string]bool{
 var attrNames = map[string]bool{
 	"Class": true, "ClassIf": true, "Attr": true, "Bind": true,
 	"Value": true, "Checked": true, "Focus": true, "Scroll": true,
-	"Route": true, "Visit": true,
+	"Route": true, "Visit": true, "Spread": true, "Popover": true, "Dialog": true,
 }
 
 // eventNames are the exported helpers in the html/event package.
@@ -871,6 +871,10 @@ func (t *translator) translateAttrCall(call *ast.CallExpr, name string) (parser.
 			return nil, parser.PosError(t.pos(call.Pos()), "attr.Spread takes one attribute list", "invalid attr.Spread call")
 		}
 		return &parser.SpreadAttr{Expr: call.Args[0]}, nil
+	case "Popover":
+		return &parser.ExprAttr{Name: "popover", Expr: firstArg(call)}, nil
+	case "Dialog":
+		return &parser.ExprAttr{Name: "dialog", Expr: firstArg(call)}, nil
 	case "On":
 		if len(call.Args) != 2 {
 			return nil, parser.PosError(t.pos(call.Pos()), "event.On takes an event name and message", "invalid event.On call")

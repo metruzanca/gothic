@@ -15,6 +15,8 @@ const (
 	Route
 	Visit
 	Spread
+	Popover
+	Dialog
 )
 
 // Attribute is one element attribute.

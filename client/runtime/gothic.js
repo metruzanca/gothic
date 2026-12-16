@@ -772,7 +772,33 @@ export function textLocal(root, marker, value) { return text(root, marker, value
 export function onLocal(root, marker, event, handler) { return on(root, marker, event, handler, false); }
 export function attrLocal(root, marker, value) { return attr(root, marker, value, false); }
 export function classToggleLocal(root, marker, active) { return classToggle(root, marker, active, false); }
+export function popover(root, marker, open, skipComponents = true) {
+  const el = findEl(root, `[data-gothic-popover="${marker}"]`, skipComponents);
+  if (!el) return;
+  try {
+    if (open) {
+      if (!el.matches(":popover-open")) el.showPopover();
+    } else if (el.matches(":popover-open")) {
+      el.hidePopover();
+    }
+  } catch (_) {}
+}
+
+export function dialog(root, marker, open, skipComponents = true) {
+  const el = findEl(root, `[data-gothic-dialog="${marker}"]`, skipComponents);
+  if (!el) return;
+  try {
+    if (open) {
+      if (!el.open) el.showModal();
+    } else if (el.open) {
+      el.close();
+    }
+  } catch (_) {}
+}
+
 export function focusLocal(root, marker, active) { return focus(root, marker, active, false); }
 
 export function scrollLocal(root, marker, active) { return scroll(root, marker, active, false); }
+export function popoverLocal(root, marker, open) { return popover(root, marker, open, false); }
+export function dialogLocal(root, marker, open) { return dialog(root, marker, open, false); }
 export function listLocal(root, marker, render, hydrate, key) { return list(root, marker, render, hydrate, key, false); }
