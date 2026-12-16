@@ -14,6 +14,8 @@ import (
 	"github.com/metruzanca/gothic/parser"
 )
 
+const appRuntimeImport = `import { attr, classToggle, createLifetime, createLoop, createSubscriptions, dialog, entries, focus, ifBlock, len, list, on, popover, px, readState, registerApp, roving, runCommand, scroll, rpc, routeParams, routeBuild, visitClick, text, virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState }`
+
 const appSrc = `package app
 
 type Model struct{ Messages []string }
@@ -135,7 +137,7 @@ func TestGenerate(t *testing.T) {
 	}
 	src := string(out)
 	for _, want := range []string{
-		`import { attr, classToggle, createLifetime, createLoop, createSubscriptions, dialog, entries, focus, ifBlock, len, list, on, popover, px, readState, registerApp, roving, runCommand, scroll, rpc, routeParams, routeBuild, visitClick, text, virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState } from "/_gothic/runtime.js";`,
+		appRuntimeImport + ` from "/_gothic/runtime.js";`,
 		`const Ping = (__scope) => rpc("Ping", [], __scope);`,
 		`on(root, "0", "click", (event) => dispatch({tag: "PingClicked"}));`,
 		`const renderList0 = list(root, "0", (m, __i0) => {`,
@@ -2199,7 +2201,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 	src := string(out)
 	for _, want := range []string{
 		`"height:" + px(model.Top)`,
-		`import { attr, classToggle, createLifetime, createLoop, createSubscriptions, dialog, entries, focus, ifBlock, len, list, on, popover, px, readState, registerApp, roving, runCommand, scroll, rpc, routeParams, routeBuild, visitClick, text, virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState }`,
+		appRuntimeImport,
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("generated JS missing %q\n\n%s", want, src)
