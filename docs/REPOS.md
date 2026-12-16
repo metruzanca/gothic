@@ -44,6 +44,26 @@ Core source layout:
 | `examples/` | Run examples using chi and standard `net/http` |
 | `site/` | Documentation site served at gothic.run, with its own markdown in `site/content/` |
 
+## Adding a client feature
+
+Client-side behavior crosses several layers. Check each one when adding a
+method, message, helper, or runtime primitive:
+
+- `goapp/goapp.go` parses model methods (`Init`, `Update`, `Load`,
+  `Subscriptions`, `Destroy`) and the `Procedures` interface.
+- `internal/goview/translate.go` translates Go view functions into parser
+  templates.
+- `internal/compile/` discovers view packages, wires procedures and loaders, and
+  type-checks generated Go glue.
+- `generator/appjs/appjs.go` compiles the client Go subset, views, commands,
+  and `gothic.*` or `time.*` helpers to JavaScript.
+- `client/runtime/gothic.js` holds the loop, lifetimes, subscriptions, RPC,
+  rendering helpers, and browser integration.
+- `client/runtime/gothic.test.js` tests runtime behavior. `generator/appjs` tests
+  generated JavaScript. Example tests assert generated snippets used by real
+  apps.
+- Run `mise run generate` to update committed artifacts, then `mise run check`.
+
 During local multi-repo development, use an untracked `go.work` file in each
 consumer repository. Do not commit `replace github.com/metruzanca/gothic => ...`
 lines in `go.mod`. Releases pin published versions after core and UI are tagged.
