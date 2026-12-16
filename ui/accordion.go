@@ -8,67 +8,107 @@ import (
 	"github.com/metruzanca/gothic/html/event"
 )
 
+type AccordionState struct {
+	ID    string
+	Value string
+}
+
+type AccordionValueChanged struct {
+	ID    string
+	Value string
+}
+
+func NewAccordionState(id string) AccordionState {
+	return AccordionState{ID: id}
+}
+
+func (s AccordionState) Update(msg gothic.Msg) (AccordionState, gothic.Cmd) {
+	switch msg := msg.(type) {
+	case AccordionValueChanged:
+		if msg.ID == s.ID {
+			s.Value = msg.Value
+		}
+	}
+	return s, nil
+}
+
 type AccordionProps struct {
 	gothic.Children
+	Attrs html.Attr `gothic:"optional"`
 }
 
 type AccordionItemProps struct {
 	gothic.Children
-	Open bool
+	Value string
+	Attrs html.Attr `gothic:"optional"`
 }
 
 type AccordionTriggerProps struct {
 	gothic.Children
-	ID       string
-	Controls *string
-	Expanded bool
-	Onclick  gothic.Msg
+	Value    string
+	Disabled *bool     `gothic:"optional"`
+	Attrs    html.Attr `gothic:"optional"`
 }
 
 type AccordionPanelProps struct {
 	gothic.Children
-	ID         string
-	LabelledBy *string
-	Expanded   bool
+	Value string
+	Attrs html.Attr `gothic:"optional"`
 }
 
-func Accordion(props AccordionProps, children ...gothic.Component) gothic.Component {
-	return html.Div(html.Attr{attr.Attr("data-part", "accordion")}, html.Children(children...))
+func Accordion(state AccordionState, props AccordionProps, children ...gothic.Component) gothic.Component {
+	return html.Div(
+		html.Attr{
+			attr.Attr("data-part", "accordion"),
+			attr.Spread(props.Attrs),
+		},
+		html.Children(children...),
+	)
 }
 
-func AccordionItem(props AccordionItemProps, children ...gothic.Component) gothic.Component {
+func AccordionItem(state AccordionState, props AccordionItemProps, children ...gothic.Component) gothic.Component {
 	return html.Div(
 		html.Attr{
 			attr.Attr("data-part", "accordion-item"),
-			attr.Bind("data-open", dom.If(props.Open, "true", "")),
+			attr.Attr("data-value", props.Value),
+			attr.Bind("data-open", dom.If(state.Value == props.Value, "true", "")),
+			attr.Spread(props.Attrs),
 		},
 		html.Children(children...),
 	)
 }
 
-func AccordionTrigger(props AccordionTriggerProps, children ...gothic.Component) gothic.Component {
+func AccordionTrigger(state AccordionState, props AccordionTriggerProps, children ...gothic.Component) gothic.Component {
 	return html.Button(
 		html.Attr{
 			attr.Attr("data-part", "accordion-trigger"),
-			attr.Bind("data-expanded", dom.If(props.Expanded, "true", "")),
 			attr.Attr("type", "button"),
-			attr.Bind("id", props.ID),
-			attr.Bind("aria-expanded", dom.If(props.Expanded, "true", "false")),
-			attr.Bind("aria-controls", dom.Str(props.Controls)),
-			event.OnClick(props.Onclick),
+			attr.Bind("id", state.ID+"-trigger-"+props.Value),
+			attr.Bind("aria-controls", state.ID+"-panel-"+props.Value),
+			attr.Bind("aria-expanded", dom.If(state.Value == props.Value, "true", "false")),
+			attr.Bind("data-expanded", dom.If(state.Value == props.Value, "true", "")),
+			attr.Bind("data-disabled", dom.If(props.Disabled != nil && *props.Disabled, "true", "")),
+			attr.Bind("disabled", props.Disabled != nil && *props.Disabled),
+			attr.Spread(props.Attrs),
+			event.OnClick(AccordionValueChanged{
+				ID:    state.ID,
+				Value: dom.If(state.Value == props.Value, "", props.Value),
+			}),
 		},
 		html.Children(children...),
 	)
 }
 
-func AccordionPanel(props AccordionPanelProps, children ...gothic.Component) gothic.Component {
+func AccordionPanel(state AccordionState, props AccordionPanelProps, children ...gothic.Component) gothic.Component {
 	return html.Div(
 		html.Attr{
 			attr.Attr("data-part", "accordion-panel"),
 			attr.Attr("role", "region"),
-			attr.Bind("id", props.ID),
-			attr.Bind("aria-labelledby", dom.Str(props.LabelledBy)),
-			attr.Bind("hidden", !props.Expanded),
+			attr.Bind("id", state.ID+"-panel-"+props.Value),
+			attr.Bind("aria-labelledby", state.ID+"-trigger-"+props.Value),
+			attr.Bind("data-open", dom.If(state.Value == props.Value, "true", "")),
+			attr.Bind("hidden", state.Value != props.Value),
+			attr.Spread(props.Attrs),
 		},
 		html.Children(children...),
 	)

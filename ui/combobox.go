@@ -15,23 +15,55 @@ type ComboboxItem struct {
 	Label string
 }
 
+type ComboboxState struct {
+	ID     string
+	Value  string
+	Values []string
+}
+
+type ComboboxValueChanged struct {
+	ID    string
+	Value string
+}
+
+type ComboboxValuesChanged struct {
+	ID     string
+	Values []string
+}
+
+func NewComboboxState(id string) ComboboxState {
+	return ComboboxState{ID: id}
+}
+
+func (s ComboboxState) Update(msg gothic.Msg) (ComboboxState, gothic.Cmd) {
+	switch msg := msg.(type) {
+	case ComboboxValueChanged:
+		if msg.ID == s.ID {
+			s.Value = msg.Value
+		}
+	case ComboboxValuesChanged:
+		if msg.ID == s.ID {
+			s.Values = msg.Values
+		}
+	}
+	return s, nil
+}
+
 type ComboboxProps struct {
-	ID          string
-	Items       []ComboboxItem
-	FieldLabel  *string
-	Value       *string
-	Label       *string
-	Values      []string
-	Multiple    *bool
-	AriaLabel   *string
-	Placeholder *string
-	EmptyText   *string
-	Name        *string
-	Disabled    *bool
-	Required    *bool
-	Invalid     *bool
-	Clearable   *bool
-	ClearLabel  *string
+	State       ComboboxState
+	Items       []ComboboxItem `gothic:"optional"`
+	FieldLabel  *string        `gothic:"optional"`
+	Multiple    *bool          `gothic:"optional"`
+	AriaLabel   *string        `gothic:"optional"`
+	Placeholder *string        `gothic:"optional"`
+	EmptyText   *string        `gothic:"optional"`
+	Name        *string        `gothic:"optional"`
+	Disabled    *bool          `gothic:"optional"`
+	Required    *bool          `gothic:"optional"`
+	Invalid     *bool          `gothic:"optional"`
+	Clearable   *bool          `gothic:"optional"`
+	ClearLabel  *string        `gothic:"optional"`
+	Class       string         `gothic:"optional"`
 }
 
 type ComboboxModel struct {
@@ -45,18 +77,6 @@ type ComboboxModel struct {
 	Active      int
 	Hovered     int
 	Visible     []ComboboxItem
-}
-
-type ComboboxValueChanged struct {
-	ID    string
-	Value string
-	Label string
-}
-
-type ComboboxValuesChanged struct {
-	ID     string
-	Values []string
-	Labels []string
 }
 
 type ComboboxInput struct{ Text string }
@@ -82,7 +102,7 @@ func (m ComboboxModel) Update(msg gothic.Msg, props ComboboxProps) (ComboboxMode
 			m.SelectedSet = map[string]bool{}
 			if m.Multi {
 				for _, item := range props.Items {
-					for _, value := range props.Values {
+					for _, value := range props.State.Values {
 						if item.Value == value {
 							m.Selected = append(m.Selected, item)
 							m.SelectedSet[item.Value] = true
@@ -90,17 +110,17 @@ func (m ComboboxModel) Update(msg gothic.Msg, props ComboboxProps) (ComboboxMode
 					}
 				}
 			} else {
-				if props.Value != nil {
-					m.Value = *props.Value
-					m.SelectedSet[m.Value] = true
+				m.Value = props.State.Value
+				m.SelectedSet[m.Value] = true
+				for _, item := range props.Items {
+					if item.Value == m.Value {
+						m.Label = item.Label
+					}
 				}
-				if props.Label != nil {
-					m.Label = *props.Label
+				if m.Label == "" {
+					m.Label = m.Value
 				}
 				m.Query = m.Label
-				if m.Query == "" {
-					m.Query = m.Value
-				}
 			}
 		}
 	case ComboboxInput:
@@ -197,12 +217,10 @@ func (m ComboboxModel) Update(msg gothic.Msg, props ComboboxProps) (ComboboxMode
 					m.Visible = props.Items
 					m.Active = 0
 					values := []string{}
-					labels := []string{}
 					for _, selected := range m.Selected {
 						values = append(values, selected.Value)
-						labels = append(labels, selected.Label)
 					}
-					return m, gothic.Emit(ComboboxValuesChanged{ID: props.ID, Values: values, Labels: labels})
+					return m, gothic.Emit(ComboboxValuesChanged{ID: props.State.ID, Values: values})
 				}
 				item := m.Visible[m.Active]
 				m.Value = item.Value
@@ -210,7 +228,7 @@ func (m ComboboxModel) Update(msg gothic.Msg, props ComboboxProps) (ComboboxMode
 				m.Query = item.Label
 				m.Open = false
 				m.SelectedSet = map[string]bool{item.Value: true}
-				return m, gothic.Emit(ComboboxValueChanged{ID: props.ID, Value: m.Value, Label: m.Label})
+				return m, gothic.Emit(ComboboxValueChanged{ID: props.State.ID, Value: m.Value})
 			}
 		case "Escape":
 			m.Open = false
@@ -242,12 +260,10 @@ func (m ComboboxModel) Update(msg gothic.Msg, props ComboboxProps) (ComboboxMode
 				m.Visible = props.Items
 				m.Active = 0
 				values := []string{}
-				labels := []string{}
 				for _, selected := range m.Selected {
 					values = append(values, selected.Value)
-					labels = append(labels, selected.Label)
 				}
-				return m, gothic.Emit(ComboboxValuesChanged{ID: props.ID, Values: values, Labels: labels})
+				return m, gothic.Emit(ComboboxValuesChanged{ID: props.State.ID, Values: values})
 			}
 			item := m.Visible[msg.Index]
 			m.Value = item.Value
@@ -255,7 +271,7 @@ func (m ComboboxModel) Update(msg gothic.Msg, props ComboboxProps) (ComboboxMode
 			m.Query = item.Label
 			m.Open = false
 			m.SelectedSet = map[string]bool{item.Value: true}
-			return m, gothic.Emit(ComboboxValueChanged{ID: props.ID, Value: m.Value, Label: m.Label})
+			return m, gothic.Emit(ComboboxValueChanged{ID: props.State.ID, Value: m.Value})
 		}
 	case ComboboxRemove:
 		next := []ComboboxItem{}
@@ -267,24 +283,22 @@ func (m ComboboxModel) Update(msg gothic.Msg, props ComboboxProps) (ComboboxMode
 		m.Selected = next
 		delete(m.SelectedSet, msg.Value)
 		values := []string{}
-		labels := []string{}
 		for _, selected := range m.Selected {
 			values = append(values, selected.Value)
-			labels = append(labels, selected.Label)
 		}
-		return m, gothic.Emit(ComboboxValuesChanged{ID: props.ID, Values: values, Labels: labels})
+		return m, gothic.Emit(ComboboxValuesChanged{ID: props.State.ID, Values: values})
 	case ComboboxCleared:
 		m.Query = ""
 		m.Open = false
 		if m.Multi {
 			m.Selected = nil
 			m.SelectedSet = map[string]bool{}
-			return m, gothic.Emit(ComboboxValuesChanged{ID: props.ID})
+			return m, gothic.Emit(ComboboxValuesChanged{ID: props.State.ID})
 		}
 		m.Value = ""
 		m.Label = ""
 		m.SelectedSet = map[string]bool{}
-		return m, gothic.Emit(ComboboxValueChanged{ID: props.ID, Value: "", Label: ""})
+		return m, gothic.Emit(ComboboxValueChanged{ID: props.State.ID, Value: ""})
 	}
 	return m, nil
 }
@@ -296,12 +310,13 @@ func (m ComboboxModel) View(props ComboboxProps) gothic.Component {
 			attr.Bind("data-open", dom.If(m.Open, "true", "")),
 			attr.Bind("data-invalid", dom.If(props.Invalid != nil && *props.Invalid, "true", "")),
 			attr.Bind("data-multiple", dom.If(m.Multi, "true", "")),
+			attr.Bind("class", props.Class),
 		},
 		html.If(props.FieldLabel != nil,
 			html.Label(
 				html.Attr{
 					attr.Attr("data-part", "combobox-label"),
-					attr.Bind("for", props.ID),
+					attr.Bind("for", props.State.ID),
 				},
 				html.Text(dom.Str(props.FieldLabel)),
 			),
@@ -321,7 +336,7 @@ func (m ComboboxModel) View(props ComboboxProps) gothic.Component {
 									attr.Bind("aria-label", "Remove "+item.Label),
 									event.OnClick(ComboboxRemove{Value: item.Value}),
 								},
-								html.Static("×"),
+								html.Static("x"),
 							),
 						),
 					)
@@ -332,12 +347,12 @@ func (m ComboboxModel) View(props ComboboxProps) gothic.Component {
 			html.Attr{attr.Attr("data-part", "combobox-control")},
 			html.Input(html.Attr{
 				attr.Attr("data-part", "combobox-input"),
-				attr.Bind("id", props.ID),
+				attr.Bind("id", props.State.ID),
 				attr.Attr("role", "combobox"),
 				attr.Bind("aria-expanded", dom.If(m.Open, "true", "false")),
-				attr.Bind("aria-controls", props.ID+"-listbox"),
+				attr.Bind("aria-controls", props.State.ID+"-listbox"),
 				attr.Attr("aria-autocomplete", "list"),
-				attr.Bind("aria-activedescendant", dom.If(m.Open && len(m.Visible) > 0, dom.ID(props.ID+"-option", m.Active), "")),
+				attr.Bind("aria-activedescendant", dom.If(m.Open && len(m.Visible) > 0, dom.ID(props.State.ID+"-option", m.Active), "")),
 				attr.Bind("aria-label", dom.Str(props.AriaLabel)),
 				attr.Bind("aria-invalid", dom.True(props.Invalid)),
 				attr.Attr("autocomplete", "off"),
@@ -362,7 +377,7 @@ func (m ComboboxModel) View(props ComboboxProps) gothic.Component {
 						attr.Bind("aria-label", dom.StrOr(props.ClearLabel, "Clear")),
 						event.OnClick(ComboboxCleared{}),
 					},
-					html.Static("×"),
+					html.Static("x"),
 				),
 			),
 		),
@@ -370,7 +385,7 @@ func (m ComboboxModel) View(props ComboboxProps) gothic.Component {
 			html.Ul(
 				html.Attr{
 					attr.Attr("data-part", "combobox-listbox"),
-					attr.Bind("id", props.ID+"-listbox"),
+					attr.Bind("id", props.State.ID+"-listbox"),
 					attr.Attr("role", "listbox"),
 					attr.Bind("aria-multiselectable", dom.If(m.Multi, "true", "false")),
 				},
@@ -381,7 +396,7 @@ func (m ComboboxModel) View(props ComboboxProps) gothic.Component {
 					return html.Li(
 						html.Attr{
 							attr.Attr("data-part", "combobox-option"),
-							attr.Bind("id", dom.ID(props.ID+"-option", i)),
+							attr.Bind("id", dom.ID(props.State.ID+"-option", i)),
 							attr.Attr("role", "option"),
 							attr.Bind("aria-selected", dom.If(m.SelectedSet[item.Value], "true", "false")),
 							attr.Bind("data-highlighted", dom.If(i == m.Active, "true", "")),
@@ -418,6 +433,7 @@ func (m ComboboxModel) View(props ComboboxProps) gothic.Component {
 	)
 }
 
-func Combobox(props ComboboxProps) gothic.Component {
+func Combobox(state ComboboxState, props ComboboxProps) gothic.Component {
+	props.State = state
 	return html.IslandProps(ComboboxModel{}, props)
 }

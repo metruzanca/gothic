@@ -8,73 +8,107 @@ import (
 	"github.com/metruzanca/gothic/html/event"
 )
 
+type TabsState struct {
+	ID    string
+	Value string
+}
+
+type TabsValueChanged struct {
+	ID    string
+	Value string
+}
+
+func NewTabsState(id string) TabsState {
+	return TabsState{ID: id}
+}
+
+func (s TabsState) Update(msg gothic.Msg) (TabsState, gothic.Cmd) {
+	switch msg := msg.(type) {
+	case TabsValueChanged:
+		if msg.ID == s.ID {
+			s.Value = msg.Value
+		}
+	}
+	return s, nil
+}
+
 type TabsProps struct {
 	gothic.Children
+	Attrs html.Attr `gothic:"optional"`
 }
 
 type TabsListProps struct {
 	gothic.Children
-	Label    *string
-	Onkeynav gothic.Msg
+	Label *string   `gothic:"optional"`
+	Attrs html.Attr `gothic:"optional"`
 }
 
 type TabsTriggerProps struct {
 	gothic.Children
-	ID       string
-	Controls *string
-	Active   bool
-	Onclick  gothic.Msg
+	Value    string
+	Disabled *bool     `gothic:"optional"`
+	Attrs    html.Attr `gothic:"optional"`
 }
 
 type TabsPanelProps struct {
 	gothic.Children
-	ID         string
-	LabelledBy *string
-	Active     bool
+	Value string
+	Attrs html.Attr `gothic:"optional"`
 }
 
-func Tabs(props TabsProps, children ...gothic.Component) gothic.Component {
-	return html.Div(html.Attr{attr.Attr("data-part", "tabs")}, html.Children(children...))
+func Tabs(state TabsState, props TabsProps, children ...gothic.Component) gothic.Component {
+	return html.Div(
+		html.Attr{
+			attr.Attr("data-part", "tabs"),
+			attr.Attr("data-value", state.Value),
+			attr.Spread(props.Attrs),
+		},
+		html.Children(children...),
+	)
 }
 
-func TabsList(props TabsListProps, children ...gothic.Component) gothic.Component {
+func TabsList(state TabsState, props TabsListProps, children ...gothic.Component) gothic.Component {
 	return html.Div(
 		html.Attr{
 			attr.Attr("data-part", "tabs-list"),
 			attr.Attr("role", "tablist"),
 			attr.Bind("aria-label", dom.Str(props.Label)),
-			event.OnKeyNav(props.Onkeynav),
+			attr.Spread(props.Attrs),
 		},
 		html.Children(children...),
 	)
 }
 
-func TabsTrigger(props TabsTriggerProps, children ...gothic.Component) gothic.Component {
+func TabsTrigger(state TabsState, props TabsTriggerProps, children ...gothic.Component) gothic.Component {
 	return html.Button(
 		html.Attr{
 			attr.Attr("data-part", "tabs-trigger"),
-			attr.Bind("data-active", dom.If(props.Active, "true", "")),
 			attr.Attr("type", "button"),
 			attr.Attr("role", "tab"),
-			attr.Bind("id", props.ID),
-			attr.Bind("aria-selected", dom.If(props.Active, "true", "false")),
-			attr.Bind("aria-controls", dom.Str(props.Controls)),
-			attr.Bind("tabindex", dom.If(props.Active, "0", "-1")),
-			event.OnClick(props.Onclick),
+			attr.Bind("id", state.ID+"-tab-"+props.Value),
+			attr.Bind("aria-controls", state.ID+"-panel-"+props.Value),
+			attr.Bind("aria-selected", dom.If(state.Value == props.Value, "true", "false")),
+			attr.Bind("data-active", dom.If(state.Value == props.Value, "true", "")),
+			attr.Bind("data-disabled", dom.If(props.Disabled != nil && *props.Disabled, "true", "")),
+			attr.Bind("tabindex", dom.If(state.Value == props.Value, "0", "-1")),
+			attr.Bind("disabled", props.Disabled != nil && *props.Disabled),
+			attr.Spread(props.Attrs),
+			event.OnClick(TabsValueChanged{ID: state.ID, Value: props.Value}),
 		},
 		html.Children(children...),
 	)
 }
 
-func TabsPanel(props TabsPanelProps, children ...gothic.Component) gothic.Component {
+func TabsPanel(state TabsState, props TabsPanelProps, children ...gothic.Component) gothic.Component {
 	return html.Div(
 		html.Attr{
 			attr.Attr("data-part", "tabs-panel"),
-			attr.Bind("data-active", dom.If(props.Active, "true", "")),
 			attr.Attr("role", "tabpanel"),
-			attr.Bind("id", props.ID),
-			attr.Bind("aria-labelledby", dom.Str(props.LabelledBy)),
-			attr.Bind("hidden", !props.Active),
+			attr.Bind("id", state.ID+"-panel-"+props.Value),
+			attr.Bind("aria-labelledby", state.ID+"-tab-"+props.Value),
+			attr.Bind("data-active", dom.If(state.Value == props.Value, "true", "")),
+			attr.Bind("hidden", state.Value != props.Value),
+			attr.Spread(props.Attrs),
 		},
 		html.Children(children...),
 	)

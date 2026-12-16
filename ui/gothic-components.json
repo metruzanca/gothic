@@ -9,70 +9,81 @@
       "mount": "mountCombobox",
       "create": "createCombobox",
       "props_type": "ComboboxProps",
+      "args": [
+        {
+          "name": "state",
+          "type": "ComboboxState"
+        }
+      ],
       "props": [
         {
-          "name": "ID",
-          "type": "string"
+          "name": "State",
+          "type": "ComboboxState"
         },
         {
           "name": "Items",
-          "type": "[]ComboboxItem"
+          "type": "[]ComboboxItem",
+          "optional": true
         },
         {
           "name": "FieldLabel",
-          "type": "*string"
-        },
-        {
-          "name": "Value",
-          "type": "*string"
-        },
-        {
-          "name": "Label",
-          "type": "*string"
-        },
-        {
-          "name": "Values",
-          "type": "[]string"
+          "type": "*string",
+          "optional": true
         },
         {
           "name": "Multiple",
-          "type": "*bool"
+          "type": "*bool",
+          "optional": true
         },
         {
           "name": "AriaLabel",
-          "type": "*string"
+          "type": "*string",
+          "optional": true
         },
         {
           "name": "Placeholder",
-          "type": "*string"
+          "type": "*string",
+          "optional": true
         },
         {
           "name": "EmptyText",
-          "type": "*string"
+          "type": "*string",
+          "optional": true
         },
         {
           "name": "Name",
-          "type": "*string"
+          "type": "*string",
+          "optional": true
         },
         {
           "name": "Disabled",
-          "type": "*bool"
+          "type": "*bool",
+          "optional": true
         },
         {
           "name": "Required",
-          "type": "*bool"
+          "type": "*bool",
+          "optional": true
         },
         {
           "name": "Invalid",
-          "type": "*bool"
+          "type": "*bool",
+          "optional": true
         },
         {
           "name": "Clearable",
-          "type": "*bool"
+          "type": "*bool",
+          "optional": true
         },
         {
           "name": "ClearLabel",
-          "type": "*string"
+          "type": "*string",
+          "optional": true
+        },
+        {
+          "name": "Class",
+          "type": "string",
+          "optional": true
         }
       ]
     }

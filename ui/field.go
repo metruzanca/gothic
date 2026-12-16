@@ -11,11 +11,12 @@ type FieldProps struct {
 	gothic.Children
 	ID          string
 	Label       string
-	Description *string
-	Error       *string
-	Invalid     *bool
-	Required    *bool
-	Disabled    *bool
+	Description *string   `gothic:"optional"`
+	Error       *string   `gothic:"optional"`
+	Invalid     *bool     `gothic:"optional"`
+	Required    *bool     `gothic:"optional"`
+	Disabled    *bool     `gothic:"optional"`
+	Attrs       html.Attr `gothic:"optional"`
 }
 
 func Field(props FieldProps, children ...gothic.Component) gothic.Component {
@@ -25,6 +26,7 @@ func Field(props FieldProps, children ...gothic.Component) gothic.Component {
 			attr.Bind("data-invalid", dom.If(props.Invalid != nil && *props.Invalid, "true", "")),
 			attr.Bind("data-required", dom.If(props.Required != nil && *props.Required, "true", "")),
 			attr.Bind("data-disabled", dom.If(props.Disabled != nil && *props.Disabled, "true", "")),
+			attr.Spread(props.Attrs),
 		},
 		html.Label(
 			html.Attr{
