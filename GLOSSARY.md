@@ -121,8 +121,17 @@ as a tab trigger under a tab group.
 _Avoid_: Subcomponent, slot, widget
 
 **Primitive**:
-An exported headless component or component family from the UI kit.
-_Avoid_: Widget, control, base component
+An exported headless component or component family from `ui`.
+_Avoid_: Widget, control, base component, kit component
+
+**Kit component**:
+A styled component from `kit` that wraps one or more primitives.
+_Avoid_: Primitive, styled primitive, widget
+
+**Primitive state**:
+The mutable state of one primitive instance, embedded in the app model and
+updated by the primitive's `Update` method.
+_Avoid_: Context, store, child state
 
 **Headless**:
 Shipping markup and behavior without CSS, class names, or visual styling.
