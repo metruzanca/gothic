@@ -11,3 +11,5 @@
 /laravel/example/todomvc/todomvc
 
 /examples/out
+go.work
+go.work.sum
