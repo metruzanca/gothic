@@ -79,6 +79,31 @@ HTTP request. If a command lets a procedure error escape instead of handling it,
 the runtime dispatches `gothic.CommandFailed` with the procedure name, message,
 and code.
 
+## Streaming procedures
+
+A procedure method can return a receive channel of a named message struct:
+
+```go
+type LogLine struct{ Text string }
+
+type Procedures interface {
+	gothic.RPCService
+	Watch(ctx context.Context, label string) (<-chan LogLine, error)
+}
+```
+
+The generated client stub returns `gothic.Stream`, which is passed to
+`gothic.OnStream` in a model's `Subscriptions` method. Each channel element is
+delivered to `Update` as a `LogLine` message. Streams use server-sent events on
+the same `POST /_gothic/rpc/<name>` route, stop when the subscription is removed
+or disposed, and report failures as `gothic.StreamFailed`.
+
+The standard `gothic.RPC` and `gothic.Handler` hosts support streaming
+procedures. The Laravel adapter does not yet stream channels and responds with
+`streaming_not_supported`. See
+[Effects and subscriptions](07-effects.md#streaming-procedures) for the full
+pattern.
+
 ## Implement on the server
 
 The implementation is ordinary Go on your host. It owns the database, session,

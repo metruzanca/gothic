@@ -38,6 +38,10 @@ Procedures are declared once per app.
 
 Workaround: group page-specific procedures on the single app interface and
 document the naming convention.
+Streaming procedures are supported by the standard `gothic.RPC` and
+`gothic.Handler` hosts. The Laravel adapter rejects them with
+`streaming_not_supported`.
+
 
 ## Component loaders
 
@@ -50,8 +54,9 @@ document the naming convention.
 - On server rendering, `Load` needs the request carried by the host render call (`App.Render`,
   `App.RenderDocument`, or `WriteDocument`). Rendering a component with a bare `context.Background()`
   gives `Load` a nil request.
-- If `Load` fails on the client, the initial model is kept and `Init` still
-  runs. There is no built-in loading or error view.
+- If `Load` fails on the client, the initial model is kept, `Init` still runs,
+  and `Update` receives `gothic.LoadFailed`. There is no built-in loading or
+  error view.
 
 Workarounds:
 

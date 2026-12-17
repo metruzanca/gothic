@@ -78,6 +78,30 @@ A procedure call whose error is not handled rejects the command and produces
 normal message continue to work unchanged. Intentional cancellation from
 `Latest`, unmount, or dispose is not reported as a failure.
 
+## Runtime and loader errors
+
+If `Update` throws, the loop keeps running and dispatches a built-in message:
+
+```go
+case gothic.RuntimeError:
+	m.Error = msg.Message
+	// msg.Phase is "update".
+```
+
+If handling `RuntimeError` also throws, the runtime reports the error instead
+of redispatching it forever. Errors thrown while rendering are reported the
+same way: to the console and, in dev mode, in a page overlay. They do not wedge
+the message queue.
+
+A failed component `Load` keeps the initial model and still runs `Init`. It also
+dispatches `gothic.LoadFailed` to the component so it can render an error or
+retry state:
+
+```go
+case gothic.LoadFailed:
+	m.LoadError = msg.Message
+```
+
 ## Subscriptions
 
 Declare external event sources with an optional `Subscriptions` method. The
@@ -256,8 +280,101 @@ message through the send bridge described in
 [Browser interop](05-browser.md#send-bridge). Injected messages go through the
 same queue and lifetime cleanup as view events.
 
+## Streaming procedures
+
+A procedure can return a receive channel instead of one result. Gothic streams
+each channel element to the client and feeds it into the message loop as a
+subscription.
+
+Declare a channel result on the procedure interface:
+
+```go
+type LogLine struct{ Text string }
+
+type Procedures interface {
+	gothic.RPCService
+	Watch(ctx context.Context, label string) (<-chan LogLine, error)
+}
+```
+
+The generated client stub returns `gothic.Stream`. Subscribe to it from
+`Subscriptions` with `gothic.OnStream`:
+
+```go
+func (m Model) Subscriptions() []gothic.Sub {
+	if !m.Watching {
+		return nil
+	}
+	return []gothic.Sub{gothic.OnStream(Watch(m.WatchLabel))}
+}
+
+func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
+	switch msg := msg.(type) {
+	case LogLine:
+		m.LastLine = msg.Text
+	case gothic.StreamFailed:
+		m.Error = msg.Message
+	}
+	return m, nil
+}
+```
+
+The channel element must be a named message struct that `Update` can type
+switch on. The server-side handler ranges the channel using the request context,
+so cancelling the subscription closes the request and lets your producer stop:
+
+```go
+func (s *service) Watch(ctx context.Context, label string) (<-chan LogLine, error) {
+	lines := make(chan LogLine)
+	go func() {
+		defer close(lines)
+		for next := range source(ctx) {
+			select {
+			case lines <- LogLine{Text: next}:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	return lines, nil
+}
+```
+
+Streams travel as server-sent events over the same `POST /_gothic/rpc/<name>`
+route as ordinary procedures. Removing the subscription, changing its
+arguments, or disposing the lifetime aborts the request. A failed stream
+delivers `gothic.StreamFailed{Procedure, Message, Code}` to `Update`.
+
+The standard `gothic.RPC` and `gothic.Handler` hosts support streams. The
+Laravel adapter currently answers streaming procedures with
+`streaming_not_supported`.
+
+## Headless tests
+
+Generated app modules can run without a DOM for deterministic tests. Loaded
+without `document`, the module skips rendering and exposes `__gothicTest`:
+
+```js
+globalThis.__gothicTestModel = { Count: 0 }
+const mod = await import("./app_gothic.js")
+const app = mod.__gothicTest
+
+app.send({ tag: "Clicked" })
+app.flush()
+console.log(app.model.Count)
+app.dispose()
+```
+
+`send` injects a message, `model` reads the current model, `flush` runs the
+render callback and drains the queue, and `dispose` runs lifetime cleanup. Stub
+`globalThis.fetch` to provide procedure responses, and use Node mock timers for
+`Tick` and `Every`. See
+[`examples/effects/headless.test.mjs`](https://github.com/metruzanca/gothic/tree/main/examples/effects/headless.test.mjs)
+for tick, command failure, and SSE stream coverage.
+
 ## Complete example
 
 The [`examples/effects`](https://github.com/metruzanca/gothic/tree/main/examples/effects)
 app combines debounced search with `Latest` and `Tick`, a toggled clock
-subscription with `Every`, and `CommandFailed` handling.
+subscription with `Every`, a streaming procedure with `OnStream`, and
+`CommandFailed` handling.

@@ -13,7 +13,7 @@ module; Gothicbook is its own nested module.
 | [`todomvc`](todomvc) | SQLite persistence, procedures, keyed editing | `cd todomvc && go run ./cmd/todomvc` |
 | [`router`](router) | Client routing and deep links | `cd router && go run .` |
 | [`virtual`](virtual) | Windowed long lists with `gothic/virtual` | `cd virtual && go run .` |
-| [`effects`](effects) | Timers, latest commands, subscriptions, command failures | `cd effects && go run .` |
+| [`effects`](effects) | Timers, latest commands, subscriptions, streams, command failures | `cd effects && go run .` |
 | [`gothicbook`](gothicbook) | The headless UI kit | `cd gothicbook && go run .` |
 
 From the repository root, `go generate ./examples/...` regenerates committed

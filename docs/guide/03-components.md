@@ -147,6 +147,10 @@ When the component is created after hydration, the client calls a generated
 loader RPC. Call `RegisterComponentLoaders(reg)` in the host when components use
 `Load`.
 
+If the loader fails, the initial model is kept, `Init` still runs, and the
+component's `Update` receives `gothic.LoadFailed{Message string}` so it can
+render an error or retry state.
+
 ## External components
 
 Component packages ship a component manifest and precompiled JavaScript for

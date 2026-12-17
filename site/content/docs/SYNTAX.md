@@ -190,7 +190,9 @@ type Procedures interface {
 
 The generator emits `RegisterProcedures` and client stubs. Procedure calls work
 from commands. Commands are `func() gothic.Msg` closures returned by `Init` or
-`Update`; use `gothic.Batch` and `gothic.Sequence` to compose them.
+`Update`; use `gothic.Batch` and `gothic.Sequence` to compose them. Procedures
+that return a receive channel are streaming procedures whose generated stub
+returns `gothic.Stream` for use with `gothic.OnStream` in `Subscriptions`.
 For the client call pattern and server wiring with `gothic.ProcedureList` and
 the Laravel adapter, see [Procedures](guide/06-procedures.md) in the guide.
 
@@ -218,7 +220,9 @@ compile a growing Go subset: field access, indexing and two-index slicing, map
 literals and indexing, `len`, `delete`, `append`, assignments, `++`/`--`, `if`,
 range loops over slices and maps with `break`/`continue`, non-type switches,
 procedure calls in commands, `gothic.Tick`, `gothic.Latest`, subscription
-helpers, Go duration constants, built-in messages, and command closures.
+helpers including `gothic.OnStream`, Go duration constants, built-in messages
+such as `gothic.RuntimeError`, `gothic.LoadFailed`, and `gothic.StreamFailed`,
+and command closures.
 Three-index slices, `&^=`, labels, `goto`, `fallthrough`, and variable
 declarations in view expressions are not supported.
 
