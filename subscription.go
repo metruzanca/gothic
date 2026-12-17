@@ -29,6 +29,17 @@ func OnResize() Sub {
 	return Sub{}
 }
 
+// Stream is an opaque handle to a streaming procedure. Build one by calling a
+// streaming procedure client stub and pass it to OnStream.
+type Stream struct{}
+
+// OnStream returns a subscription that reads a streaming procedure and
+// delivers each decoded channel element to Update. The element type must be a
+// message struct declared for the app.
+func OnStream(stream Stream) Sub {
+	return Sub{}
+}
+
 // Resize is delivered by OnResize with the current window dimensions.
 type Resize struct {
 	Width  int

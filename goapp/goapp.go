@@ -61,9 +61,11 @@ type Field struct {
 
 // Procedure is a method declared on the procedure interface.
 type Procedure struct {
-	Name       string
-	Params     []Param
-	ResultType string
+	Name        string
+	Params      []Param
+	ResultType  string
+	Stream      bool
+	ElementType string
 }
 
 // Param is a procedure argument, excluding the leading context.Context.
@@ -341,6 +343,17 @@ func procedureResults(ft *ast.FuncType, p *Procedure) error {
 		if !isErrorType(results[1].Type) {
 			return fmt.Errorf("second result must be error")
 		}
+		if ch, ok := results[0].Type.(*ast.ChanType); ok {
+			if ch.Dir == ast.SEND {
+				return fmt.Errorf("stream result must be a receive channel")
+			}
+			name, ok := messageTypeName(ch.Value)
+			if !ok {
+				return fmt.Errorf("stream result must be a channel of a named message type")
+			}
+			p.Stream = true
+			p.ElementType = name
+		}
 		p.ResultType = exprString(results[0].Type)
 	default:
 		return fmt.Errorf("must return (T, error) or error")
@@ -420,8 +433,27 @@ func exprString(e ast.Expr) string {
 		return "map[" + exprString(t.Key) + "]" + exprString(t.Value)
 	case *ast.SelectorExpr:
 		return exprString(t.X) + "." + t.Sel.Name
+	case *ast.ChanType:
+		switch t.Dir {
+		case ast.RECV:
+			return "<-chan " + exprString(t.Value)
+		case ast.SEND:
+			return "chan<- " + exprString(t.Value)
+		default:
+			return "chan " + exprString(t.Value)
+		}
 	}
 	return "any"
+}
+
+func messageTypeName(e ast.Expr) (string, bool) {
+	switch t := e.(type) {
+	case *ast.Ident:
+		return t.Name, true
+	case *ast.SelectorExpr:
+		return t.Sel.Name, true
+	}
+	return "", false
 }
 
 // Merge adds declarations from another file in the same package.

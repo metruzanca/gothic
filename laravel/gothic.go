@@ -149,6 +149,12 @@ func (r Registrar) WithMaxBodyBytes(n int64) Registrar {
 // generated client calls. When the bound arguments define a Rules method,
 // Laravel validates them before the procedure runs.
 func (r Registrar) RegisterProcedure(p core.Procedure) {
+	if p.Stream {
+		r.route.Post(FrameworkPrefix+"/rpc/"+p.Name, func(req *web.Request) *web.Response {
+			return Fail(core.Errorf(http.StatusNotImplemented, "streaming_not_supported", "streaming procedures are not supported by the Laravel adapter"))
+		})
+		return
+	}
 	limit := r.maxBodyBytes
 	if limit <= 0 {
 		limit = core.DefaultMaxBodyBytes

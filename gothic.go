@@ -126,6 +126,33 @@ type CommandFailed struct {
 	Code string
 }
 
+// RuntimeError is delivered to a model when Update throws in the browser. If
+// handling RuntimeError also throws, the loop reports the error and keeps
+// running instead of redispatching.
+type RuntimeError struct {
+	// Phase is the failing loop phase, currently "update".
+	Phase string
+	// Message is the error message.
+	Message string
+}
+
+// StreamFailed is delivered when a streaming procedure subscription fails
+// before or while reading events. Cancellation does not produce it.
+type StreamFailed struct {
+	// Procedure is the streaming RPC name.
+	Procedure string
+	// Message is the error message.
+	Message string
+	// Code is the machine-readable error code, when known.
+	Code string
+}
+
+// LoadFailed is delivered to a stateful component when its Load RPC fails.
+type LoadFailed struct {
+	// Message is the error message.
+	Message string
+}
+
 // Children marks a pure component props field that receives child content.
 //
 // Embed it in a pure component props struct to let the component accept

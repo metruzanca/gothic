@@ -40,6 +40,20 @@ func RegisterProcedures(reg gothic.ProcedureRegistrar, impl Procedures) {
 			return nil, nil
 		},
 	})
+	reg.RegisterProcedure(gothic.Procedure{
+		Name:   "Watch",
+		Stream: true,
+		Bind: func(body []byte) (any, error) {
+			var arg0 string
+			if err := gothic.UnmarshalArgs(body, &arg0); err != nil {
+				return nil, err
+			}
+			return []any{arg0}, nil
+		},
+		Run: func(ctx context.Context, args any) (any, error) {
+			return impl.Watch(ctx, args.([]any)[0].(string))
+		},
+	})
 }
 
 // Search is the client-side stub for the Search procedure.
@@ -50,4 +64,9 @@ func Search(arg0 string) (string, error) {
 // Check is the client-side stub for the Check procedure.
 func Check() error {
 	panic("gothic: Check is a client-only procedure")
+}
+
+// Watch is the client-side stub for the streaming Watch procedure.
+func Watch(arg0 string) gothic.Stream {
+	panic("gothic: Watch is a client-only procedure")
 }

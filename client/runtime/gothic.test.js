@@ -391,3 +391,45 @@ test("registerApp exposes a send handle and clears it on dispose", () => {
     else globalThis.document = previous;
   }
 });
+
+test("createLoop catches update and render errors without wedging", () => {
+  const frames = [];
+  const applied = [];
+  const reported = [];
+  let renders = 0;
+  const loop = createLoop({
+    schedule(fn) {
+      frames.push(fn);
+    },
+    apply(msg) {
+      if (msg === 1) throw new Error("bad update");
+      applied.push(msg);
+      return null;
+    },
+    render() {
+      renders++;
+      if (renders === 1) throw new Error("bad render");
+    },
+    onError(err, phase, msg) {
+      reported.push([phase, msg, err.message]);
+    },
+  });
+
+  loop.send(1);
+  loop.send(2);
+  assert.deepEqual(applied, [2]);
+  assert.deepEqual(reported, [["update", 1, "bad update"]]);
+  assert.equal(frames.length, 1);
+
+  frames.shift()();
+  assert.deepEqual(reported, [
+    ["update", 1, "bad update"],
+    ["render", undefined, "bad render"],
+  ]);
+  assert.equal(renders, 1);
+
+  loop.send(3);
+  assert.deepEqual(applied, [2, 3]);
+  frames.shift()();
+  assert.equal(renders, 2);
+});

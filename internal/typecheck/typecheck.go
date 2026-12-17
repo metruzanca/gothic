@@ -85,6 +85,13 @@ func checkProcedures(pkg *packages.Package, app *goapp.App) error {
 				return fmt.Errorf("%s: procedure %s argument %s cannot be encoded as JSON",
 					pkg.Fset.Position(method.Pos()), procedure.Name, arg)
 			}
+			if procedure.Stream {
+				ch, ok := sig.Results().At(0).Type().Underlying().(*types.Chan)
+				if !ok || !Serializable(ch.Elem()) {
+					return fmt.Errorf("%s: procedure %s stream element cannot be encoded as JSON",
+						pkg.Fset.Position(method.Pos()), procedure.Name)
+				}
+			}
 		}
 	}
 	return nil

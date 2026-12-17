@@ -14,7 +14,7 @@ import (
 	"github.com/metruzanca/gothic/parser"
 )
 
-const appRuntimeImport = `import { attr, classToggle, createLifetime, createLoop, createSubscriptions, dialog, entries, focus, ifBlock, len, list, on, popover, px, readState, registerApp, roving, runCommand, scroll, rpc, routeParams, routeBuild, visitClick, text, virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState }`
+const appRuntimeImport = `import { attr, classToggle, createLifetime, createLoop, createSubscriptions, dialog, entries, errorMessage, focus, ifBlock, len, list, on, popover, px, readState, registerApp, reportRuntimeError, roving, runCommand, scroll, rpc, routeParams, routeBuild, visitClick, text, virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState }`
 
 const appSrc = `package app
 
@@ -147,6 +147,8 @@ func TestGenerate(t *testing.T) {
 		`function render(model) {`,
 		`renderList0(model.Messages);`,
 		`function update(m, msg) {`,
+		`onError(err, phase, msg) {`,
+		`dispatch({tag: "RuntimeError", Phase: phase, Message: errorMessage(err)});`,
 		`switch (msg.tag) {`,
 		`case "PingClicked":`,
 		`(m.Messages = m.Messages || []).push("ping");`,
@@ -1031,6 +1033,8 @@ func (m CounterModel) Load(ctx context.Context, r *http.Request) (CounterModel, 
 	for _, want := range []string{
 		`async function load() {`,
 		`const loaded = await rpc("__gothic_load_Counter", [], lifetime);`,
+		`catch (err) {`,
+		`dispatch({tag: "LoadFailed", Message: errorMessage(err)});`,
 		`load().then(() => { if (lifetime.alive) run(init()); });`,
 	} {
 		if !strings.Contains(src, want) {
@@ -3022,7 +3026,7 @@ func (m Model) Destroy() {
 		`function modelDestroy(m) {`,
 		`console.log("bye");`,
 		`  modelDestroy(model);`,
-		`}, dispatch);`,
+		`registerApp(root, disposeApp, dispatch);`,
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("generated JS missing %q\n\n%s", want, src)
@@ -3070,5 +3074,114 @@ func (m BoxModel) Destroy() {
 		if !strings.Contains(src, want) {
 			t.Errorf("generated component JS missing %q\n\n%s", want, src)
 		}
+	}
+}
+
+func TestGenerateHeadlessTestSurface(t *testing.T) {
+	view, err := parser.ParseViews("headless.gth", []byte(`package app
+
+view App(model Model) {
+	<div>
+		<button onclick={ Clicked{} }>{ model.Count }</button>
+	</div>
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, err := goapp.ParseSource("app.go", []byte(`package app
+
+type Model struct{ Count int }
+type Clicked struct{}
+
+func (m Model) Init() Cmd { return nil }
+func (m Model) Update(msg Msg) (Model, Cmd) {
+	switch msg := msg.(type) {
+	case Clicked:
+		m.Count++
+	}
+	return m, nil
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := appjs.Generate(view, app, appjs.Options{FileName: "headless.gth"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(out)
+	for _, want := range []string{
+		`typeof document !== "undefined" ? document.querySelector`,
+		`globalThis.__gothicTestModel || {}`,
+		`if (root) {`,
+		`if (root) render(model);`,
+		`export const __gothicTest = {`,
+		`get model() { return model; },`,
+		`send: dispatch,`,
+		`flush() { loop.flush(); },`,
+		`dispose: disposeApp,`,
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("generated JS missing %q\n\n%s", want, src)
+		}
+	}
+}
+
+func TestGenerateStreamingProcedureSubscription(t *testing.T) {
+	view, err := parser.ParseViews("stream.gth", []byte(`package app
+
+view App(model Model) {
+	<div>{ model.Last }</div>
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, err := goapp.ParseSource("app.go", []byte(`package app
+
+import "context"
+
+type Model struct {
+	Watching bool
+	Topic    string
+	Last     string
+}
+type StreamLine struct{ Text string }
+
+type Procedures interface {
+	gothic.RPCService
+	Watch(ctx context.Context, topic string) (<-chan StreamLine, error)
+}
+
+func (m Model) Init() Cmd { return nil }
+func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
+func (m Model) Subscriptions() []gothic.Sub {
+	if !m.Watching {
+		return nil
+	}
+	return []gothic.Sub{gothic.OnStream(Watch(m.Topic))}
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := appjs.Generate(view, app, appjs.Options{
+		FileName:   "stream.gth",
+		RuntimeURL: "/_gothic/runtime.js",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(out)
+	for _, want := range []string{
+		`{ id: "app.go:23:22", kind: "stream", stream: { __gothicStream: { procedure: "Watch", args: [m.Topic], tag: "StreamLine" } } }`,
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("generated JS missing %q\n\n%s", want, src)
+		}
+	}
+	if strings.Contains(src, "const Watch =") {
+		t.Errorf("streaming procedure should not emit an RPC stub\n\n%s", src)
 	}
 }

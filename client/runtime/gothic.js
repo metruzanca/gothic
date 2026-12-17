@@ -72,7 +72,37 @@ function defaultSchedule(fn) {
   queueMicrotask(fn);
 }
 
-export function createLoop({ apply, render, run, schedule }) {
+export function errorMessage(err) {
+  if (err && typeof err.message === "string" && err.message) return err.message;
+  return String(err);
+}
+
+export function reportRuntimeError(err, phase) {
+  if (typeof console !== "undefined") {
+    console.error(`gothic: ${phase} failed`, err);
+  }
+  if (!globalThis.__gothicDev || typeof document === "undefined") return;
+  let el = document.querySelector("[data-gothic-error-overlay]");
+  if (!el) {
+    el = document.createElement("pre");
+    el.setAttribute("data-gothic-error-overlay", "");
+    el.style.position = "fixed";
+    el.style.inset = "0";
+    el.style.zIndex = "2147483647";
+    el.style.margin = "0";
+    el.style.padding = "1rem";
+    el.style.overflow = "auto";
+    el.style.background = "#fff";
+    el.style.color = "#b00020";
+    el.style.font = "13px/1.5 ui-monospace, monospace";
+    document.body.appendChild(el);
+  }
+  const detail = errorMessage(err);
+  const stack = err && typeof err.stack === "string" ? `\n\n${err.stack}` : "";
+  el.textContent = `gothic ${phase} failed\n\n${detail}${stack}`;
+}
+
+export function createLoop({ apply, render, run, schedule, onError }) {
   const scheduleFrame = schedule || defaultSchedule;
   const queue = [];
   let alive = true;
@@ -81,6 +111,19 @@ export function createLoop({ apply, render, run, schedule }) {
   let dirty = false;
   let frameScheduled = false;
 
+  function report(err, phase, msg) {
+    if (typeof onError === "function") {
+      try {
+        onError(err, phase, msg);
+        return;
+      } catch (nested) {
+        reportRuntimeError(nested, phase);
+        return;
+      }
+    }
+    reportRuntimeError(err, phase);
+  }
+
   function flushRender() {
     frameScheduled = false;
     if (!alive || !dirty || rendering) return;
@@ -88,6 +131,8 @@ export function createLoop({ apply, render, run, schedule }) {
     rendering = true;
     try {
       render();
+    } catch (err) {
+      report(err, "render");
     } finally {
       rendering = false;
       if (queue.length) drain();
@@ -106,7 +151,13 @@ export function createLoop({ apply, render, run, schedule }) {
     try {
       while (alive && queue.length) {
         const msg = queue.shift();
-        const cmd = apply(msg);
+        let cmd = null;
+        try {
+          cmd = apply(msg);
+        } catch (err) {
+          report(err, "update", msg);
+          continue;
+        }
         dirty = true;
         scheduleRender();
         if (cmd && run) run(cmd);
@@ -206,11 +257,89 @@ export function runCommand(cmd, lifetime, send) {
   })();
 }
 
+function appBaseURL() {
+  // The runtime is served from <base>/_gothic/runtime.js, so the app base is
+  // its parent directory. This keeps RPC and streams working under a prefix.
+  return new URL("../", import.meta.url);
+}
+
+function requestHeaders(contentType, accept) {
+  const headers = { "Content-Type": contentType };
+  const config = globalThis.__gothic;
+  if (config && config.csrf) {
+    headers[config.csrfHeader || "X-Gothic-Csrf"] = config.csrf;
+  }
+  if (accept) headers.Accept = accept;
+  return headers;
+}
+
+function rpcResponseError(name, res, detail) {
+  const err = new Error((detail && detail.message) || `rpc ${name} failed`);
+  err.name = "GothicError";
+  err.status = res.status;
+  err.procedure = name;
+  if (detail && detail.code) err.code = detail.code;
+  if (detail && detail.fields) err.fields = detail.fields;
+  return err;
+}
+
+async function readEventStream(res, onData) {
+  if (!res.body || typeof res.body.getReader !== "function") {
+    throw new Error("streaming response body is not readable");
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let dataLines = [];
+  const processLine = (line) => {
+    if (line.endsWith("\r")) line = line.slice(0, -1);
+    if (line === "") {
+      if (dataLines.length) {
+        const data = dataLines.join("\n");
+        dataLines = [];
+        onData(data);
+      }
+      return;
+    }
+    if (line.startsWith(":")) return;
+    const index = line.indexOf(":");
+    let field = line;
+    let value = "";
+    if (index >= 0) {
+      field = line.slice(0, index);
+      value = line.slice(index + 1);
+      if (value.startsWith(" ")) value = value.slice(1);
+    }
+    if (field === "data") dataLines.push(value);
+  };
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let index;
+      while ((index = buffer.indexOf("\n")) >= 0) {
+        processLine(buffer.slice(0, index));
+        buffer = buffer.slice(index + 1);
+      }
+    }
+    buffer += decoder.decode();
+    if (buffer) processLine(buffer);
+    processLine("");
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch (_) {}
+  }
+}
+
 export function createSubscriptions(lifetime, send, env = {}) {
   const win = env.window !== undefined ? env.window : (typeof window !== "undefined" ? window : null);
   const doc = env.document !== undefined ? env.document : (typeof document !== "undefined" ? document : null);
   const setIntervalFn = env.setInterval || globalThis.setInterval;
   const clearIntervalFn = env.clearInterval || globalThis.clearInterval;
+  const fetchFn = env.fetch || ((...args) => globalThis.fetch(...args));
+  const AbortControllerCtor = env.AbortController || globalThis.AbortController;
   const active = new Map();
 
   function stopEntry(entry) {
@@ -262,6 +391,66 @@ export function createSubscriptions(lifetime, send, env = {}) {
         handler();
         return true;
       }
+      case "stream": {
+        const raw = sub.stream || sub;
+        const stream = raw.__gothicStream || raw;
+        const controller = AbortControllerCtor ? new AbortControllerCtor() : null;
+        let stopped = false;
+        const abort = () => {
+          if (stopped) return;
+          stopped = true;
+          if (controller) controller.abort();
+        };
+        const off = lifetime.onDispose(abort);
+        entry.stop = () => {
+          off();
+          abort();
+        };
+        (async () => {
+          try {
+            const request = {
+              method: "POST",
+              headers: requestHeaders("application/json", "text/event-stream"),
+              body: JSON.stringify({ args: stream.args || [] }),
+            };
+            if (controller) request.signal = controller.signal;
+            const res = await fetchFn(
+              new URL(`_gothic/rpc/${encodeURIComponent(stream.procedure)}`, appBaseURL()),
+              request,
+            );
+            if (!res.ok) {
+              let data = null;
+              try {
+                data = await res.json();
+              } catch (_) {}
+              throw rpcResponseError(stream.procedure, res, (data && data.error) || {});
+            }
+            await readEventStream(res, (data) => {
+              if (stopped || !lifetime.alive) return;
+              let payload;
+              try {
+                payload = JSON.parse(data);
+              } catch (_) {
+                return;
+              }
+              if (payload && typeof payload === "object" && !Array.isArray(payload)) {
+                send({ ...payload, tag: stream.tag });
+              } else {
+                send({ Value: payload, tag: stream.tag });
+              }
+            });
+          } catch (err) {
+            if (stopped || !lifetime.alive || isAbortError(err) || (controller && controller.signal.aborted)) return;
+            send({
+              tag: "StreamFailed",
+              Procedure: stream.procedure,
+              Message: errorMessage(err),
+              Code: (err && err.code) || "",
+            });
+          }
+        })();
+        return true;
+      }
       default:
         return null;
     }
@@ -284,7 +473,25 @@ export function createSubscriptions(lifetime, send, env = {}) {
       const previous = active.get(id);
       if (previous) {
         if (previous.descriptor.kind === sub.kind) {
-          if (sub.kind !== "every" || previous.descriptor.duration === sub.duration) {
+          if (sub.kind === "every") {
+            if (previous.descriptor.duration === sub.duration) {
+              previous.descriptor = sub;
+              continue;
+            }
+          } else if (sub.kind === "stream") {
+            const prevRaw = previous.descriptor.stream || previous.descriptor;
+            const nextRaw = sub.stream || sub;
+            const prev = prevRaw.__gothicStream || prevRaw;
+            const next = nextRaw.__gothicStream || nextRaw;
+            if (
+              prev.procedure === next.procedure &&
+              prev.tag === next.tag &&
+              JSON.stringify(prev.args || []) === JSON.stringify(next.args || [])
+            ) {
+              previous.descriptor = sub;
+              continue;
+            }
+          } else {
             previous.descriptor = sub;
             continue;
           }
@@ -611,19 +818,13 @@ export async function rpc(name, args = [], scope = null) {
   // The runtime is served from <base>/_gothic/runtime.js, so the app base is
   // its parent directory. This keeps RPC working when an app is mounted under
   // a prefix.
-  const appBase = new URL("../", import.meta.url);
-  const headers = { "Content-Type": "application/json" };
-  const config = globalThis.__gothic;
-  if (config && config.csrf) {
-    headers[config.csrfHeader || "X-Gothic-Csrf"] = config.csrf;
-  }
   const request = {
     method: "POST",
-    headers,
+    headers: requestHeaders("application/json"),
     body: JSON.stringify({ args }),
   };
   if (scope && scope.signal) request.signal = scope.signal;
-  const res = await fetch(new URL(`_gothic/rpc/${encodeURIComponent(name)}`, appBase), request);
+  const res = await fetch(new URL(`_gothic/rpc/${encodeURIComponent(name)}`, appBaseURL()), request);
   let data = null;
   try {
     data = await res.json();
@@ -631,14 +832,7 @@ export async function rpc(name, args = [], scope = null) {
     data = null;
   }
   if (!res.ok || (data && data.error)) {
-    const detail = (data && data.error) || {};
-    const err = new Error(detail.message || `rpc ${name} failed`);
-    err.name = "GothicError";
-    err.status = res.status;
-    err.procedure = name;
-    if (detail.code) err.code = detail.code;
-    if (detail.fields) err.fields = detail.fields;
-    throw err;
+    throw rpcResponseError(name, res, (data && data.error) || {});
   }
   return data ? data.result : undefined;
 }

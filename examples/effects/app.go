@@ -11,18 +11,23 @@ import (
 )
 
 type Model struct {
-	Query     string
-	Result    string
-	Searching bool
-	Error     string
-	Ticking   bool
-	Ticks     int
+	Query      string
+	Result     string
+	Searching  bool
+	Error      string
+	Ticking    bool
+	Ticks      int
+	Watching   bool
+	WatchLabel string
+	WatchCount int
+	LastLine   string
 }
 
 type Procedures interface {
 	gothic.RPCService
 	Search(ctx context.Context, query string) (string, error)
 	Check(ctx context.Context) error
+	Watch(ctx context.Context, label string) (<-chan StreamLine, error)
 }
 
 type QueryChanged struct{ Query string }
@@ -34,6 +39,8 @@ type SearchLoaded struct {
 type SearchFailed struct{ Message string }
 type ToggleTicking struct{}
 type ClockTick struct{}
+type ToggleWatching struct{}
+type StreamLine struct{ Text string }
 type CheckRequested struct{}
 type CheckOK struct{}
 
@@ -42,12 +49,19 @@ func (m Model) Init() gothic.Cmd {
 }
 
 func (m Model) Subscriptions() []gothic.Sub {
-	if !m.Ticking {
-		return nil
+	if m.Ticking && m.Watching {
+		return []gothic.Sub{
+			gothic.Every(time.Second, ClockTick{}),
+			gothic.OnStream(Watch(m.WatchLabel)),
+		}
 	}
-	return []gothic.Sub{
-		gothic.Every(time.Second, ClockTick{}),
+	if m.Ticking {
+		return []gothic.Sub{gothic.Every(time.Second, ClockTick{})}
 	}
+	if m.Watching {
+		return []gothic.Sub{gothic.OnStream(Watch(m.WatchLabel))}
+	}
+	return nil
 }
 
 func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
@@ -84,6 +98,14 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.Ticking = !m.Ticking
 	case ClockTick:
 		m.Ticks++
+	case ToggleWatching:
+		m.Watching = !m.Watching
+		m.LastLine = ""
+	case StreamLine:
+		m.LastLine = msg.Text
+		m.WatchCount++
+	case gothic.StreamFailed:
+		m.Error = msg.Message
 	case CheckRequested:
 		return m, func() gothic.Msg {
 			Check()
@@ -126,6 +148,17 @@ func (m Model) View() gothic.Component {
 				html.Attr{event.OnClick(ToggleTicking{})},
 				html.If(m.Ticking, html.Static("Stop clock"), html.Static("Start clock")),
 			),
+		),
+		html.Section(
+			nil,
+			html.H2(nil, html.Static("Streaming procedure")),
+			html.P(nil, html.Static("A server channel streams lines into Update through gothic.OnStream.")),
+			html.Button(
+				html.Attr{event.OnClick(ToggleWatching{})},
+				html.If(m.Watching, html.Static("Stop stream"), html.Static("Start stream")),
+			),
+			html.P(nil, html.Static("Lines: "), html.Text(m.WatchCount)),
+			html.If(m.LastLine != "", html.P(html.Attr{attr.Class("status")}, html.Text(m.LastLine))),
 		),
 		html.Section(
 			nil,

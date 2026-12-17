@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 )
 
 func echoProcedure() Procedure {
@@ -148,5 +149,75 @@ func TestRPCFormRedirect(t *testing.T) {
 	}
 	if got := w.Header().Get("Location"); got != "/done" {
 		t.Fatalf("location = %q, want /done", got)
+	}
+}
+
+func TestRPCStreamProcedure(t *testing.T) {
+	stream := Procedure{
+		Name:   "Watch",
+		Stream: true,
+		Bind: func(body []byte) (any, error) {
+			var label string
+			if err := UnmarshalArg(body, &label); err != nil {
+				return nil, err
+			}
+			return &label, nil
+		},
+		Run: func(ctx context.Context, args any) (any, error) {
+			label := *(args.(*string))
+			ch := make(chan string, 2)
+			ch <- label + " 1"
+			ch <- label + " 2"
+			close(ch)
+			return (<-chan string)(ch), nil
+		},
+	}
+	h := RPC([]Procedure{stream})
+	req := httptest.NewRequest(http.MethodPost, "https://example.com/_gothic/rpc/Watch", strings.NewReader(`{"args":["live"]}`))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", w.Code, w.Body.String())
+	}
+	if ct := w.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/event-stream") {
+		t.Fatalf("content type = %q", ct)
+	}
+	body := w.Body.String()
+	for _, want := range []string{
+		": connected\n\n",
+		`data: "live 1"` + "\n\n",
+		`data: "live 2"` + "\n\n",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("stream body missing %q\n\n%s", want, body)
+		}
+	}
+}
+
+func TestRPCStreamCancellation(t *testing.T) {
+	stream := Procedure{
+		Name:   "Watch",
+		Stream: true,
+		Run: func(ctx context.Context, args any) (any, error) {
+			return (<-chan string)(make(chan string)), nil
+		},
+	}
+	h := RPC([]Procedure{stream})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	req := httptest.NewRequest(http.MethodPost, "https://example.com/_gothic/rpc/Watch", strings.NewReader(`{"args":[]}`)).WithContext(ctx)
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	done := make(chan struct{})
+	go func() {
+		h.ServeHTTP(w, req)
+		close(done)
+	}()
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("stream handler did not stop after request cancellation")
 	}
 }

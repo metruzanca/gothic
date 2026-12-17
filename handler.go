@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"reflect"
 	"strings"
 )
 
@@ -98,6 +100,14 @@ func (h *rpcHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if procedure.Stream {
+		if isForm {
+			writeProcedureError(w, Errorf(http.StatusUnsupportedMediaType, "unsupported_media_type", "streaming procedures require JSON"))
+			return
+		}
+		serveProcedureStream(w, r, procedure, args)
+		return
+	}
 	result, err := procedure.Run(WithRequest(r.Context(), r), args)
 	if err != nil {
 		writeProcedureFailure(w, err, isForm)
@@ -108,6 +118,49 @@ func (h *rpcHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"result": result})
+}
+
+func serveProcedureStream(w http.ResponseWriter, r *http.Request, procedure Procedure, args any) {
+	result, err := procedure.Run(WithRequest(r.Context(), r), args)
+	if err != nil {
+		writeProcedureError(w, err)
+		return
+	}
+	value := reflect.ValueOf(result)
+	if !value.IsValid() || value.Kind() != reflect.Chan || value.Type().ChanDir() == reflect.SendDir {
+		writeProcedureError(w, Internal("streaming procedure did not return a receive channel", nil))
+		return
+	}
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		writeProcedureError(w, Internal("streaming is not supported by this response writer", nil))
+		return
+	}
+	w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("X-Accel-Buffering", "no")
+	w.WriteHeader(http.StatusOK)
+	_, _ = io.WriteString(w, ": connected\n\n")
+	flusher.Flush()
+
+	cases := []reflect.SelectCase{
+		{Dir: reflect.SelectRecv, Chan: reflect.ValueOf(r.Context().Done())},
+		{Dir: reflect.SelectRecv, Chan: value},
+	}
+	for {
+		chosen, recv, ok := reflect.Select(cases)
+		if chosen == 0 || !ok {
+			return
+		}
+		data, err := json.Marshal(recv.Interface())
+		if err != nil {
+			return
+		}
+		if _, err := fmt.Fprintf(w, "data: %s\n\n", data); err != nil {
+			return
+		}
+		flusher.Flush()
+	}
 }
 
 // PageHandler renders app for GET requests with doc. Hosts that own the shell

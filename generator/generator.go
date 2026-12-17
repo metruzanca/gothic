@@ -106,6 +106,9 @@ func writeAppRegistrar(b *strings.Builder, app *goapp.App) {
 	for _, p := range app.Procedures {
 		b.WriteString("\treg.RegisterProcedure(gothic.Procedure{\n")
 		fmt.Fprintf(b, "\t\tName: %s,\n", strconv.Quote(p.Name))
+		if p.Stream {
+			b.WriteString("\t\tStream: true,\n")
+		}
 		if len(p.Params) > 0 {
 			b.WriteString("\t\tBind: func(body []byte) (any, error) {\n")
 			ptrs := make([]string, len(p.Params))
@@ -144,8 +147,15 @@ func writeAppRegistrar(b *strings.Builder, app *goapp.App) {
 	b.WriteString("}\n")
 
 	for _, p := range app.Procedures {
-		fmt.Fprintf(b, "\n// %s is the client-side stub for the %s procedure.\n", p.Name, p.Name)
 		sig := procedureArgsSig(p)
+		if p.Stream {
+			fmt.Fprintf(b, "\n// %s is the client-side stub for the streaming %s procedure.\n", p.Name, p.Name)
+			fmt.Fprintf(b, "func %s(%s) gothic.Stream {\n", p.Name, sig)
+			fmt.Fprintf(b, "\tpanic(%s)\n", strconv.Quote("gothic: "+p.Name+" is a client-only procedure"))
+			b.WriteString("}\n")
+			continue
+		}
+		fmt.Fprintf(b, "\n// %s is the client-side stub for the %s procedure.\n", p.Name, p.Name)
 		if p.ResultType == "" {
 			fmt.Fprintf(b, "func %s(%s) error {\n", p.Name, sig)
 		} else {

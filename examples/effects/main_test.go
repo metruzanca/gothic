@@ -27,6 +27,7 @@ func TestEffectsPage(t *testing.T) {
 		"<title>Gothic effects</title>",
 		"Debounced search",
 		"Clock subscription",
+		"Streaming procedure",
 		"Command failure",
 	} {
 		if !strings.Contains(string(body), want) {
@@ -47,6 +48,7 @@ func TestEffectsPage(t *testing.T) {
 		`__gothicTick: { duration: 300 * 1000000, msg: {tag: "SearchRequested", Query: query} }`,
 		`__gothicLatest:`,
 		`case "CommandFailed":`,
+		`kind: "stream", stream: { __gothicStream: { procedure: "Watch", args: [m.WatchLabel], tag: "StreamLine" } }`,
 		`subscriptionManager.sync(subscriptions(model));`,
 		`registerApp(root,`,
 	} {

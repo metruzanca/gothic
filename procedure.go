@@ -10,6 +10,9 @@ import (
 type Procedure struct {
 	// Name is the RPC name the client calls.
 	Name string
+	// Stream reports that Run returns a receive channel of events that the RPC
+	// handler serializes as server-sent events.
+	Stream bool
 	// Bind decodes the request arguments into a pointer to the typed value.
 	// It is nil for a procedure without arguments.
 	Bind func(body []byte) (args any, err error)

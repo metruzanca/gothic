@@ -21,7 +21,7 @@ go test -count=1 ./...
 (cd site && mise run check)
 node --check client/runtime/gothic.js
 node --check client/dev/dev.js
-node --test client/runtime/*.test.js
+node --test client/runtime/*.test.js examples/effects/headless.test.mjs
 for f in docs/SYNTAX.md docs/PITCH.md docs/MODULES.md docs/PLAN.md docs/RELEASING.md docs/guide/*.md; do
   diff -u "$f" "site/content/$f"
 done

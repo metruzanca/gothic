@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -37,10 +38,32 @@ func (service) Check(ctx context.Context) error {
 	return gothic.Internal("check failed", errors.New("simulated failure"))
 }
 
+func (service) Watch(ctx context.Context, label string) (<-chan StreamLine, error) {
+	lines := make(chan StreamLine)
+	go func() {
+		defer close(lines)
+		ticker := time.NewTicker(200 * time.Millisecond)
+		defer ticker.Stop()
+		for n := 1; ; n++ {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				select {
+				case lines <- StreamLine{Text: fmt.Sprintf("%s #%d", label, n)}:
+				case <-ctx.Done():
+					return
+				}
+			}
+		}
+	}()
+	return lines, nil
+}
+
 func newRouter() http.Handler {
 	var procedures gothic.ProcedureList
 	RegisterProcedures(&procedures, service{})
-	app := gothic.NewApp(Model{})
+	app := gothic.NewApp(Model{WatchLabel: "live"})
 	doc := gothic.Document{
 		Title:       "Gothic effects",
 		Description: "Timers, cancellable commands, subscriptions, and command failures in gothic.",
