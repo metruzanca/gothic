@@ -172,10 +172,28 @@ The message the runtime delivers when a command throws or rejects, represented
 by `gothic.CommandFailed`.
 _Avoid_: Error event, crash
 
+**Runtime error**:
+The message the runtime delivers when `Update` throws, represented by
+`gothic.RuntimeError`. Render errors are reported directly instead of delivered
+as messages.
+_Avoid_: Panic, crash
+
+**Load failure**:
+The message a stateful component receives when its loader RPC fails,
+represented by `gothic.LoadFailed`.
+_Avoid_: Loader error event
+
 **Subscription**:
 A declarative external event source returned by a model's `Subscriptions`
 method, started and stopped as model state changes.
 _Avoid_: Watcher, listener, stream
+
+**Streaming procedure**:
+A procedure whose server method returns a receive channel of message structs
+and whose client stub returns `gothic.Stream` for `gothic.OnStream`. Channel
+elements reach `Update` as messages and stream failures arrive as
+`gothic.StreamFailed`.
+_Avoid_: Socket, connection, subscription (alone)
 
 **Dispatch**:
 Delivering a message to a model's update loop.
@@ -267,8 +285,13 @@ _Avoid_: Anchor, sentinel, placeholder
 
 **Client Go subset**:
 The portion of Go that the compiler can lower to JavaScript in `Init`,
-`Update`, commands, and views.
+`Update`, `Subscriptions`, `Destroy`, commands, and views.
 _Avoid_: Dialect, client language, mini Go
+
+**Headless test surface**:
+The `__gothicTest` export of a generated module loaded without a document,
+exposing `model`, `send`, `flush`, and `dispose` for tests.
+_Avoid_: Mock DOM, test harness
 
 **Renderable**:
 A Go value that writes HTML to an `io.Writer`, represented in code by

@@ -117,7 +117,8 @@ wiring.
 compile a growing Go subset: field access, indexing, slicing, map literals,
 `len`, `delete`, `append`, assignments, `++`/`--`, `if`, range loops, non-type
 switches, procedure calls in commands, `gothic.Tick`, `gothic.Latest`,
-subscription helpers, Go duration constants such as `time.Second`, built-in
-messages such as `gothic.CommandFailed` and `gothic.Resize`, and command
-closures. `gothic generate` reports unsupported expressions with source
-context.
+subscription helpers including `gothic.OnStream`, Go duration constants such as
+`time.Second`, built-in messages such as `gothic.CommandFailed`,
+`gothic.RuntimeError`, `gothic.LoadFailed`, `gothic.StreamFailed`, and
+`gothic.Resize`, and command closures. `gothic generate` reports unsupported
+expressions with source context.

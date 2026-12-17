@@ -108,8 +108,8 @@ and `View` methods, plus a constructor that calls `html.Island` or
 ## Examples
 
 Runnable examples live in [`examples/`](examples): Guestbook, components,
-nested components, pages, TodoMVC, router, virtualized lists, and Gothicbook.
-Each uses chi and standard `net/http`.
+nested components, pages, TodoMVC, router, virtualized lists, effects, and
+Gothicbook. Each uses chi and standard `net/http`.
 
 ## Laravel
 
