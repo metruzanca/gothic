@@ -28,6 +28,7 @@ var testSources = []Source{
 	{Path: "docs/guide/README.md", Route: "/guide", Title: "Guide", Nav: "Guide"},
 	{Path: "docs/guide/01-quickstart.md", Route: "/guide/quickstart", Title: "Quickstart", Nav: "Guide"},
 	{Path: "docs/guide/06-procedures.md", Route: "/guide/procedures", Title: "Procedures", Nav: "Guide"},
+	{Path: "docs/guide/07-effects.md", Route: "/guide/effects", Title: "Effects and subscriptions", Nav: "Guide"},
 	{Path: "docs/SYNTAX.md", Route: "/syntax", Title: "Syntax", Nav: "Reference"},
 }
 
@@ -85,6 +86,7 @@ func TestLanding(t *testing.T) {
 		`Goals`,
 		`href="/guide/quickstart"`,
 		`href="/guide/procedures"`,
+		`href="/guide/effects"`,
 		`https://github.com/metruzanca/gothic/tree/v0.4.0`,
 		`data-theme-toggle`,
 		`data-copy`,
@@ -122,6 +124,39 @@ func TestProceduresGuide(t *testing.T) {
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("procedures guide missing %q", want)
+		}
+	}
+}
+
+func TestEffectsGuide(t *testing.T) {
+	ts := testServer(t, testSite(t))
+	status, html := get(t, ts.URL+"/guide/effects")
+	if status != http.StatusOK {
+		t.Fatalf("status = %d", status)
+	}
+	html = clean(html)
+	for _, want := range []string{
+		`<title>Effects and subscriptions · Gothic Docs</title>`,
+		`<h1 id="07-effects-and-subscriptions">`,
+		`Timers`,
+		`gothic.Tick`,
+		`gothic.Latest`,
+		`Command failures`,
+		`gothic.CommandFailed`,
+		`Subscriptions`,
+		`Global browser sources`,
+		`gothic.OnResize`,
+		`gothic.Resize`,
+		`gothic.OnVisibility`,
+		`gothic.OnOnline`,
+		`gothic.Every`,
+		`Watching the viewport with OnResize`,
+		`Lifetimes and Destroy`,
+		`gothic.CommandFailed`,
+		`href="/guide/effects" class="nav-link active"`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("effects guide missing %q", want)
 		}
 	}
 }
@@ -250,6 +285,7 @@ func TestLinkResolution(t *testing.T) {
 		{"README.md", "docs/SYNTAX.md#views", "/syntax#views"},
 		{"docs/guide/01-quickstart.md", "README.md", "/guide"},
 		{"docs/guide/01-quickstart.md", "../SYNTAX.md", "/syntax"},
+		{"docs/guide/README.md", "07-effects.md", "/guide/effects"},
 		{"README.md", "examples/guestbook", "https://github.com/metruzanca/gothic/tree/v0.4.0/examples/guestbook"},
 		{"README.md", "CREDITS.md", "https://github.com/metruzanca/gothic/blob/v0.4.0/CREDITS.md"},
 		{"README.md", "https://example.com/x", "https://example.com/x"},
