@@ -41,7 +41,6 @@ func TestGothicbookDocument(t *testing.T) {
 		`<meta property="og:image" content="` + ts.URL + `/og.png?v=`,
 		`<link rel="icon" href="/gothic-mark.svg" type="image/svg+xml">`,
 		`<link rel="stylesheet" href="/style.css?v=`,
-		`<link rel="stylesheet" href="/_gothic/assets/kit.`,
 		`data-theme-toggle`,
 		`prefers-color-scheme: dark`,
 		`A headless design system for gothic`,
@@ -58,8 +57,10 @@ func TestGothicbookDocument(t *testing.T) {
 			t.Errorf("overview missing link to %s", path)
 		}
 	}
-	if strings.Contains(html, "gothic-ui.css") {
-		t.Errorf("document should not load the removed UI stylesheet")
+	for _, unwanted := range []string{"gothic-ui.css", "/_gothic/assets/kit.", "--kit-", "Styled kit"} {
+		if strings.Contains(html, unwanted) {
+			t.Errorf("document should not contain %q", unwanted)
+		}
 	}
 }
 
@@ -73,51 +74,51 @@ func TestGothicbookPages(t *testing.T) {
 	}{
 		{
 			"/button",
-			[]string{`<h1>Button</h1>`, `data-part="button"`, `data-variant="primary"`, `Server count:`, `focus-visible:ring`},
+			[]string{`<h1>Button</h1>`, `data-part="button"`, `data-variant="primary"`, `Server count:`},
 		},
 		{
 			"/field",
-			[]string{`<h1>Field</h1>`, `data-part="field"`, `id="name-ui"`, `id="name-kit"`, `data-part="field-description"`, `flex flex-col gap-1.5`},
+			[]string{`<h1>Field</h1>`, `data-part="field"`, `id="name"`, `id="name-description"`, `data-part="field-description"`},
 		},
 		{
 			"/checkbox",
-			[]string{`<h1>Checkbox</h1>`, `data-part="checkbox"`, `data-part="checkbox-input"`, `id="done-ui"`, `id="done-kit"`},
+			[]string{`<h1>Checkbox</h1>`, `data-part="checkbox"`, `data-part="checkbox-input"`, `id="done"`},
 		},
 		{
 			"/switch",
-			[]string{`<h1>Switch</h1>`, `data-part="switch"`, `id="notify-ui"`, `id="notify-kit"`, `role="switch"`},
+			[]string{`<h1>Switch</h1>`, `data-part="switch"`, `id="notify"`, `role="switch"`},
 		},
 		{
 			"/tabs",
-			[]string{`<h1>Tabs</h1>`, `role="tablist"`, `role="tab"`, `role="tabpanel"`, `id="tabs-ui-tab-profile"`, `id="tabs-kit-tab-profile"`},
+			[]string{`<h1>Tabs</h1>`, `role="tablist"`, `role="tab"`, `role="tabpanel"`, `id="settings-tab-profile"`, `aria-selected="true"`},
 		},
 		{
 			"/accordion",
-			[]string{`<h1>Accordion</h1>`, `data-part="accordion"`, `id="accordion-ui-trigger-one"`, `id="accordion-kit-trigger-one"`, `aria-expanded="true"`},
+			[]string{`<h1>Accordion</h1>`, `data-part="accordion"`, `id="faq-trigger-one"`, `id="faq-panel-one"`, `aria-expanded="true"`},
 		},
 		{
 			"/combobox",
-			[]string{`<h1>Combobox</h1>`, `role="combobox"`, `aria-controls="fruit-ui-listbox"`, `aria-controls="fruit-kit-listbox"`, `name="fruit-ui"`, `name="fruit-kit"`, `data-part="combobox-chips"`, `Favourite fruits`},
+			[]string{`<h1>Combobox</h1>`, `role="combobox"`, `aria-controls="fruit-listbox"`, `aria-controls="fruits-multi-listbox"`, `name="fruit"`, `name="fruits"`, `data-part="combobox-chips"`, `Favourite fruits`},
 		},
 		{
 			"/popover",
-			[]string{`<h1>Popover</h1>`, `data-part="popover"`, `data-part="popover-trigger"`, `data-part="popover-content"`, `popover="auto"`},
+			[]string{`<h1>Popover</h1>`, `data-part="popover"`, `data-part="popover-trigger"`, `data-part="popover-content"`, `id="popover-trigger"`, `id="popover-content"`, `popover="auto"`},
 		},
 		{
 			"/dialog",
-			[]string{`<h1>Dialog</h1>`, `data-part="dialog"`, `data-part="dialog-trigger"`, `<dialog`, `data-part="dialog-panel"`, `data-part="dialog-title"`},
+			[]string{`<h1>Dialog</h1>`, `data-part="dialog"`, `data-part="dialog-trigger"`, `<dialog`, `data-part="dialog-panel"`, `data-part="dialog-title"`, `id="dialog-panel"`},
 		},
 		{
 			"/menu",
-			[]string{`<h1>Menu</h1>`, `data-part="menu"`, `data-part="menu-trigger"`, `role="menu"`, `role="menuitem"`, `data-gothic-roving`},
+			[]string{`<h1>Menu</h1>`, `data-part="menu"`, `data-part="menu-trigger"`, `data-part="menu-popup"`, `role="menu"`, `role="menuitem"`, `data-gothic-roving`},
 		},
 		{
 			"/select",
-			[]string{`<h1>Select</h1>`, `data-part="select"`, `data-part="select-trigger"`, `id="select-ui-popup"`, `id="select-kit-popup"`, `role="listbox"`, `role="option"`},
+			[]string{`<h1>Select</h1>`, `data-part="select"`, `data-part="select-trigger"`, `data-part="select-popup"`, `data-part="select-option"`, `id="select-popup"`, `role="listbox"`, `role="option"`},
 		},
 		{
 			"/tooltip",
-			[]string{`<h1>Tooltip</h1>`, `data-part="tooltip"`, `data-part="tooltip-trigger"`, `id="tooltip-ui-content"`, `id="tooltip-kit-content"`, `role="tooltip"`},
+			[]string{`<h1>Tooltip</h1>`, `data-part="tooltip"`, `data-part="tooltip-trigger"`, `data-part="tooltip-content"`, `id="tooltip-content"`, `role="tooltip"`},
 		},
 	}
 	for _, page := range pages {
@@ -127,16 +128,16 @@ func TestGothicbookPages(t *testing.T) {
 				t.Errorf("GET %s missing %q", page.path, want)
 			}
 		}
-		for _, want := range []string{
-			`class="sidebar"`,
-			`data-example="headless"`,
-			`data-example="kit"`,
-			`<h2>Headless ui</h2>`,
-			`<h2>Styled kit</h2>`,
-		} {
-			if !strings.Contains(html, want) {
-				t.Errorf("GET %s missing %q", page.path, want)
+		if strings.Count(html, `class="demo"`) != 1 {
+			t.Errorf("GET %s should have one demo section", page.path)
+		}
+		for _, unwanted := range []string{"data-example", "Styled kit", "Headless ui", "--kit-"} {
+			if strings.Contains(html, unwanted) {
+				t.Errorf("GET %s should not contain %q", page.path, unwanted)
 			}
+		}
+		if !strings.Contains(html, `class="sidebar"`) {
+			t.Errorf("GET %s missing the sidebar", page.path)
 		}
 	}
 
@@ -157,15 +158,8 @@ func TestGothicbookAssetsAndModules(t *testing.T) {
 	}
 
 	home := getPage(t, ts.URL+"/")
-	match := regexp.MustCompile(`<link rel="stylesheet" href="(/_gothic/assets/kit\.[^"]+\.css)">`).FindStringSubmatch(home)
-	if len(match) != 2 {
-		t.Fatalf("kit stylesheet link missing\n\n%s", home)
-	}
-	kitCSS := getPage(t, ts.URL+match[1])
-	for _, want := range []string{"--kit-primary", ".kit-checkbox", "prefers-color-scheme"} {
-		if !strings.Contains(kitCSS, want) {
-			t.Errorf("kit CSS missing %q", want)
-		}
+	if strings.Contains(home, "/_gothic/assets/kit.") {
+		t.Errorf("home should not load the kit stylesheet")
 	}
 
 	appJS := getPage(t, ts.URL+gothic.ModuleURL("/_gothic/modules/app_gothic.js"))
@@ -187,8 +181,10 @@ func TestGothicbookAssetsAndModules(t *testing.T) {
 			t.Errorf("app JS missing %q", want)
 		}
 	}
-	if strings.Contains(appJS, "pageForPath") {
-		t.Errorf("app JS calls a server-only helper")
+	for _, unwanted := range []string{"pageForPath", "kit_gothic", "Styled kit", "Headless ui"} {
+		if strings.Contains(appJS, unwanted) {
+			t.Errorf("app JS should not contain %q", unwanted)
+		}
 	}
 	for _, path := range []string{
 		`case "/button":`, `case "/field":`, `case "/checkbox":`, `case "/switch":`,
@@ -236,34 +232,45 @@ func updateModel(t *testing.T, m Model, msg gothic.Msg) Model {
 func TestGothicbookStateUpdates(t *testing.T) {
 	m := NewModelAt("/", 0)
 
-	m = updateModel(t, m, ui.TabsValueChanged{ID: "tabs-ui", Value: "billing"})
-	if m.TabsUI.Value != "billing" || m.TabsKit.Value == "billing" {
-		t.Fatalf("ui tabs state = %+v, kit tabs state = %+v", m.TabsUI, m.TabsKit)
+	m = updateModel(t, m, ui.CheckboxCheckedChanged{ID: "done", Checked: true})
+	if !m.Done.Checked {
+		t.Fatalf("checkbox state = %+v", m.Done)
 	}
-	m = updateModel(t, m, ui.TabsValueChanged{ID: "tabs-kit", Value: "notifications"})
-	if m.TabsKit.Value != "notifications" {
-		t.Fatalf("kit tabs state = %+v", m.TabsKit)
+	m = updateModel(t, m, ui.SwitchCheckedChanged{ID: "notify", Checked: true})
+	if !m.Notify.Checked {
+		t.Fatalf("switch state = %+v", m.Notify)
 	}
-
-	m = updateModel(t, m, ui.DialogOpenChanged{ID: "dialog-ui", Open: true})
-	if !m.DialogUI.Open || m.DialogKit.Open {
-		t.Fatalf("dialog states = %+v, %+v", m.DialogUI, m.DialogKit)
+	m = updateModel(t, m, ui.TabsValueChanged{ID: "settings", Value: "billing"})
+	if m.TabsState.Value != "billing" {
+		t.Fatalf("tabs state = %+v", m.TabsState)
 	}
-	m = updateModel(t, m, ui.MenuValueChanged{ID: "menu-kit", Value: "copy"})
-	if m.MenuKit.Value != "copy" || m.MenuUI.Value != "" {
-		t.Fatalf("menu states = %+v, %+v", m.MenuUI, m.MenuKit)
+	m = updateModel(t, m, ui.AccordionValueChanged{ID: "faq", Value: "two"})
+	if m.AccordionState.Value != "two" {
+		t.Fatalf("accordion state = %+v", m.AccordionState)
 	}
-	m = updateModel(t, m, ui.SelectValueChanged{ID: "select-ui", Value: "cherry"})
-	if m.SelectUI.Value != "cherry" || m.SelectKit.Value == "cherry" {
-		t.Fatalf("select states = %+v, %+v", m.SelectUI, m.SelectKit)
+	m = updateModel(t, m, ui.ComboboxValueChanged{ID: "fruit", Value: "cherry"})
+	if m.Fruit.Value != "cherry" {
+		t.Fatalf("combobox state = %+v", m.Fruit)
 	}
-	m = updateModel(t, m, ui.PopoverOpenChanged{ID: "popover-kit", Open: true})
-	if !m.PopoverKit.Open || m.PopoverUI.Open {
-		t.Fatalf("popover states = %+v, %+v", m.PopoverUI, m.PopoverKit)
+	m = updateModel(t, m, ui.PopoverOpenChanged{ID: "popover", Open: true})
+	if !m.Popover.Open {
+		t.Fatalf("popover state = %+v", m.Popover)
 	}
-	m = updateModel(t, m, ui.TooltipOpenChanged{ID: "tooltip-ui", Open: true})
-	if !m.TooltipUI.Open || m.TooltipKit.Open {
-		t.Fatalf("tooltip states = %+v, %+v", m.TooltipUI, m.TooltipKit)
+	m = updateModel(t, m, ui.DialogOpenChanged{ID: "dialog", Open: true})
+	if !m.Dialog.Open {
+		t.Fatalf("dialog state = %+v", m.Dialog)
+	}
+	m = updateModel(t, m, ui.MenuValueChanged{ID: "menu", Value: "copy"})
+	if m.Menu.Value != "copy" {
+		t.Fatalf("menu state = %+v", m.Menu)
+	}
+	m = updateModel(t, m, ui.SelectValueChanged{ID: "select", Value: "cherry"})
+	if m.Select.Value != "cherry" {
+		t.Fatalf("select state = %+v", m.Select)
+	}
+	m = updateModel(t, m, ui.TooltipOpenChanged{ID: "tooltip", Open: true})
+	if !m.Tooltip.Open {
+		t.Fatalf("tooltip state = %+v", m.Tooltip)
 	}
 }
 

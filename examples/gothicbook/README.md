@@ -1,6 +1,6 @@
 # Gothicbook
 
-A small demo for the gothic UI primitives and the styled kit.
+A small demo for the headless gothic ui primitives.
 
 ## Run
 
@@ -11,16 +11,12 @@ go run .
 
 Open <http://localhost:8080>. Set `PORT` to change the port.
 
-The example is a nested module pinned to gothic, ui, and kit. During deploy
-the build updates all three to the deployed commit.
+The example is a nested module pinned to gothic and ui. During deploy the
+build updates both to the deployed commit.
 
 ## Shows
 
-Every primitive is shown twice: first as the headless `ui` component styled by
-the demo's `style.css`, then as the styled `kit` component using the embedded
-kit theme.
-
-- `Button` with variants, sizes, and disabled states
+- `Button` with primary, secondary, and disabled states
 - `Field` with a label, description, inline validation, and child input
 - `Checkbox` and `Switch` as controlled primitives
 - `Tabs` with roving keyboard navigation and app-owned active state
@@ -32,10 +28,8 @@ kit theme.
 - client-side routing with server-rendered deep links
 - a system-aware theme with a session-only manual toggle
 
-The headless `ui` package ships no CSS. `style.css` styles the headless
-example markup through `[data-part]` and `[data-*]` attributes. The `kit`
-package includes its own embedded theme stylesheet through
-`kit.StylesheetURL()`.
+The headless `ui` package ships no CSS. `style.css` styles the demo markup
+through `[data-part]` and `[data-*]` attributes.
 
 ## Navigation and theme
 
@@ -70,9 +64,9 @@ Railway deploys this folder as the `Gothic UI` service:
 - no dashboard build or start command
 
 `railpack.json` owns the build. It installs `git`, then the build step fetches
-the core, ui, and kit modules at the deployed commit. Checksum database lookup
-is skipped for the gothic module family so a transient sum.golang.org error
-does not fail the deploy.
+the core and ui modules at the deployed commit. Checksum database lookup is
+skipped for the gothic module family so a transient sum.golang.org error does
+not fail the deploy.
 
 The stylesheet, wordmark, and social card URLs carry a content hash (`?v=...`).
 The Railway edge caches static assets for hours, so the hash ensures a deploy is

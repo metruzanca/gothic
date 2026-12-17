@@ -21,13 +21,13 @@ function render(model) {
     e0.setAttribute("class", "hero");
     const e1 = document.createElement("p");
     e1.setAttribute("class", "eyebrow");
-    e1.appendChild(document.createTextNode("ui + kit"));
+    e1.appendChild(document.createTextNode("headless ui"));
     e0.appendChild(e1);
     const e2 = document.createElement("h1");
     e2.appendChild(document.createTextNode("A headless design system for gothic"));
     e0.appendChild(e2);
     const e3 = document.createElement("p");
-    e3.appendChild(document.createTextNode("Every primitive is shown twice: the headless ui component styled by the demo, and the styled kit component with its built-in theme."));
+    e3.appendChild(document.createTextNode("Primitives ship markup and behavior. The demo stylesheet styles them through data-part and data attributes."));
     e0.appendChild(e3);
   frag.appendChild(e0);
   return frag; },
@@ -98,43 +98,35 @@ renderList1(model.Pages);
     () => { const frag = document.createDocumentFragment();
     const e8 = document.createElement("section");
     e8.setAttribute("class", "demo");
-    e8.setAttribute("data-example", "headless");
-    const e9 = document.createElement("h2");
-    e9.appendChild(document.createTextNode("Headless ui"));
-    e8.appendChild(e9);
-    const e10 = document.createElement("p");
-    e10.setAttribute("class", "demo-note");
-    e10.appendChild(document.createTextNode("ui.Button renders a native button and leaves styling to your CSS."));
-    e8.appendChild(e10);
-    const e11 = document.createElement("div");
-    e11.setAttribute("class", "row ui-demo");
+    const e9 = document.createElement("div");
+    e9.setAttribute("class", "row ui-demo");
+    const e10 = document.createElement("button");
+    e10.setAttribute("data-part", "button");
+    e10.setAttribute("data-gothic-attr-1", "type");
+    e10.setAttribute("data-gothic-attr-2", "disabled");
+    e10.setAttribute("data-gothic-attr-3", "aria-label");
+    e10.setAttribute("data-variant", "primary");
+    e10.setAttribute("data-gothic-on", "2");
+    e10.appendChild(document.createTextNode("Increment on the server"));
+    e9.appendChild(e10);
+    const e11 = document.createElement("button");
+    e11.setAttribute("data-part", "button");
+    e11.setAttribute("data-gothic-attr-4", "type");
+    e11.setAttribute("data-gothic-attr-5", "disabled");
+    e11.setAttribute("data-gothic-attr-6", "aria-label");
+    e11.setAttribute("data-variant", "secondary");
+    e11.setAttribute("data-gothic-on", "3");
+    e11.appendChild(document.createTextNode("Secondary"));
+    e9.appendChild(e11);
     const e12 = document.createElement("button");
     e12.setAttribute("data-part", "button");
-    e12.setAttribute("data-gothic-attr-1", "type");
-    e12.setAttribute("data-gothic-attr-2", "disabled");
-    e12.setAttribute("data-gothic-attr-3", "aria-label");
-    e12.setAttribute("data-variant", "primary");
-    e12.setAttribute("data-gothic-on", "2");
-    e12.appendChild(document.createTextNode("Increment on the server"));
-    e11.appendChild(e12);
-    const e13 = document.createElement("button");
-    e13.setAttribute("data-part", "button");
-    e13.setAttribute("data-gothic-attr-4", "type");
-    e13.setAttribute("data-gothic-attr-5", "disabled");
-    e13.setAttribute("data-gothic-attr-6", "aria-label");
-    e13.setAttribute("data-variant", "secondary");
-    e13.setAttribute("data-gothic-on", "3");
-    e13.appendChild(document.createTextNode("Secondary"));
-    e11.appendChild(e13);
-    const e14 = document.createElement("button");
-    e14.setAttribute("data-part", "button");
-    e14.setAttribute("data-gothic-attr-7", "type");
-    e14.setAttribute("data-gothic-attr-8", "disabled");
-    e14.setAttribute("data-gothic-attr-9", "aria-label");
-    e14.setAttribute("data-gothic-on", "4");
-    e14.appendChild(document.createTextNode("Disabled"));
-    e11.appendChild(e14);
-    e8.appendChild(e11);
+    e12.setAttribute("data-gothic-attr-7", "type");
+    e12.setAttribute("data-gothic-attr-8", "disabled");
+    e12.setAttribute("data-gothic-attr-9", "aria-label");
+    e12.setAttribute("data-gothic-on", "4");
+    e12.appendChild(document.createTextNode("Disabled"));
+    e9.appendChild(e12);
+    e8.appendChild(e9);
   frag.appendChild(e8);
   return frag; },
     () => { const frag = document.createDocumentFragment();
@@ -156,150 +148,30 @@ renderList1(model.Pages);
   ifBlock(root, "4",
     model.Page == "button",
     () => { const frag = document.createDocumentFragment();
-    const e15 = document.createElement("section");
-    e15.setAttribute("class", "demo");
-    e15.setAttribute("data-example", "kit");
-    const e16 = document.createElement("h2");
-    e16.appendChild(document.createTextNode("Styled kit"));
-    e15.appendChild(e16);
-    const e17 = document.createElement("p");
-    e17.setAttribute("class", "demo-note");
-    e17.appendChild(document.createTextNode("kit.Button adds variants, sizes, and focus ring classes from the theme."));
-    e15.appendChild(e17);
-    const e18 = document.createElement("div");
-    e18.setAttribute("class", "row");
-    const e19 = document.createElement("button");
-    e19.setAttribute("data-part", "button");
-    e19.setAttribute("data-gothic-attr-10", "type");
-    e19.setAttribute("data-gothic-attr-11", "disabled");
-    e19.setAttribute("data-gothic-attr-12", "aria-label");
-    e19.setAttribute("data-gothic-attr-13", "class");
-    e19.setAttribute("data-gothic-on", "5");
-    e19.appendChild(document.createTextNode("Increment on the server"));
-    e18.appendChild(e19);
-    const e20 = document.createElement("button");
-    e20.setAttribute("data-part", "button");
-    e20.setAttribute("data-gothic-attr-14", "type");
-    e20.setAttribute("data-gothic-attr-15", "disabled");
-    e20.setAttribute("data-gothic-attr-16", "aria-label");
-    e20.setAttribute("data-gothic-attr-17", "class");
-    e20.setAttribute("data-gothic-on", "6");
-    e20.appendChild(document.createTextNode("Secondary"));
-    e18.appendChild(e20);
-    const e21 = document.createElement("button");
-    e21.setAttribute("data-part", "button");
-    e21.setAttribute("data-gothic-attr-18", "type");
-    e21.setAttribute("data-gothic-attr-19", "disabled");
-    e21.setAttribute("data-gothic-attr-20", "aria-label");
-    e21.setAttribute("data-gothic-attr-21", "class");
-    e21.setAttribute("data-gothic-on", "7");
-    e21.appendChild(document.createTextNode("Ghost"));
-    e18.appendChild(e21);
-    const e22 = document.createElement("button");
-    e22.setAttribute("data-part", "button");
-    e22.setAttribute("data-gothic-attr-22", "type");
-    e22.setAttribute("data-gothic-attr-23", "disabled");
-    e22.setAttribute("data-gothic-attr-24", "aria-label");
-    e22.setAttribute("data-gothic-attr-25", "class");
-    e22.setAttribute("data-gothic-on", "8");
-    e22.appendChild(document.createTextNode("Danger"));
-    e18.appendChild(e22);
-    const e23 = document.createElement("button");
-    e23.setAttribute("data-part", "button");
-    e23.setAttribute("data-gothic-attr-26", "type");
-    e23.setAttribute("data-gothic-attr-27", "disabled");
-    e23.setAttribute("data-gothic-attr-28", "aria-label");
-    e23.setAttribute("data-gothic-attr-29", "class");
-    e23.setAttribute("data-gothic-on", "9");
-    e23.appendChild(document.createTextNode("Disabled"));
-    e18.appendChild(e23);
-    const e24 = document.createElement("button");
-    e24.setAttribute("data-part", "button");
-    e24.setAttribute("data-gothic-attr-30", "type");
-    e24.setAttribute("data-gothic-attr-31", "disabled");
-    e24.setAttribute("data-gothic-attr-32", "aria-label");
-    e24.setAttribute("data-gothic-attr-33", "class");
-    e24.setAttribute("data-gothic-on", "10");
-    e24.appendChild(document.createTextNode("Small"));
-    e18.appendChild(e24);
-    const e25 = document.createElement("button");
-    e25.setAttribute("data-part", "button");
-    e25.setAttribute("data-gothic-attr-34", "type");
-    e25.setAttribute("data-gothic-attr-35", "disabled");
-    e25.setAttribute("data-gothic-attr-36", "aria-label");
-    e25.setAttribute("data-gothic-attr-37", "class");
-    e25.setAttribute("data-gothic-on", "11");
-    e25.appendChild(document.createTextNode("Large"));
-    e18.appendChild(e25);
-    e15.appendChild(e18);
-  frag.appendChild(e15);
+    const e13 = document.createElement("p");
+    e13.setAttribute("class", "server-count");
+    e13.appendChild(document.createTextNode("Server count:"));
+    e13.appendChild(document.createTextNode(" "));
+    e13.appendChild(document.createComment("g:text:0:open"));
+    e13.appendChild(document.createTextNode(String(model.Count)));
+    e13.appendChild(document.createComment("g:text:0:close"));
+  frag.appendChild(e13);
   return frag; },
     () => { const frag = document.createDocumentFragment();
-  return frag; },
-    (region) => {   attr(region, "10", (((null)) ?? "button"));
-  attr(region, "11", ((null)) != null && ((null)));
-  attr(region, "12", (((null)) ?? ""));
-  attr(region, "13", "inline-flex items-center justify-center gap-2 rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--kit-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--kit-background)] disabled:pointer-events-none disabled:opacity-50 " + (("primary") == "secondary" ? "border border-[var(--kit-border)] bg-[var(--kit-secondary)] text-[var(--kit-secondary-foreground)] hover:bg-[var(--kit-secondary-hover)]" : (("primary") == "ghost" ? "bg-transparent text-[var(--kit-foreground)] hover:bg-[var(--kit-muted)]" : (("primary") == "danger" ? "bg-[var(--kit-danger)] text-[var(--kit-danger-foreground)] hover:bg-[var(--kit-danger-hover)]" : "bg-[var(--kit-primary)] text-[var(--kit-primary-foreground)] hover:bg-[var(--kit-primary-hover)]"))) + " " + ((null) == "sm" ? "h-8 px-3 text-sm" : ((null) == "lg" ? "h-11 px-6 text-base" : "h-9 px-4 text-sm")) + " " + (""));
-  on(region, "5", "click", (event) => dispatch((({tag: "IncrementClicked"}))));
-  attr(region, "14", (((null)) ?? "button"));
-  attr(region, "15", ((null)) != null && ((null)));
-  attr(region, "16", (((null)) ?? ""));
-  attr(region, "17", "inline-flex items-center justify-center gap-2 rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--kit-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--kit-background)] disabled:pointer-events-none disabled:opacity-50 " + (("secondary") == "secondary" ? "border border-[var(--kit-border)] bg-[var(--kit-secondary)] text-[var(--kit-secondary-foreground)] hover:bg-[var(--kit-secondary-hover)]" : (("secondary") == "ghost" ? "bg-transparent text-[var(--kit-foreground)] hover:bg-[var(--kit-muted)]" : (("secondary") == "danger" ? "bg-[var(--kit-danger)] text-[var(--kit-danger-foreground)] hover:bg-[var(--kit-danger-hover)]" : "bg-[var(--kit-primary)] text-[var(--kit-primary-foreground)] hover:bg-[var(--kit-primary-hover)]"))) + " " + ((null) == "sm" ? "h-8 px-3 text-sm" : ((null) == "lg" ? "h-11 px-6 text-base" : "h-9 px-4 text-sm")) + " " + (""));
-  on(region, "6", "click", (event) => dispatch(((null))));
-  attr(region, "18", (((null)) ?? "button"));
-  attr(region, "19", ((null)) != null && ((null)));
-  attr(region, "20", (((null)) ?? ""));
-  attr(region, "21", "inline-flex items-center justify-center gap-2 rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--kit-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--kit-background)] disabled:pointer-events-none disabled:opacity-50 " + (("ghost") == "secondary" ? "border border-[var(--kit-border)] bg-[var(--kit-secondary)] text-[var(--kit-secondary-foreground)] hover:bg-[var(--kit-secondary-hover)]" : (("ghost") == "ghost" ? "bg-transparent text-[var(--kit-foreground)] hover:bg-[var(--kit-muted)]" : (("ghost") == "danger" ? "bg-[var(--kit-danger)] text-[var(--kit-danger-foreground)] hover:bg-[var(--kit-danger-hover)]" : "bg-[var(--kit-primary)] text-[var(--kit-primary-foreground)] hover:bg-[var(--kit-primary-hover)]"))) + " " + ((null) == "sm" ? "h-8 px-3 text-sm" : ((null) == "lg" ? "h-11 px-6 text-base" : "h-9 px-4 text-sm")) + " " + (""));
-  on(region, "7", "click", (event) => dispatch(((null))));
-  attr(region, "22", (((null)) ?? "button"));
-  attr(region, "23", ((null)) != null && ((null)));
-  attr(region, "24", (((null)) ?? ""));
-  attr(region, "25", "inline-flex items-center justify-center gap-2 rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--kit-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--kit-background)] disabled:pointer-events-none disabled:opacity-50 " + (("danger") == "secondary" ? "border border-[var(--kit-border)] bg-[var(--kit-secondary)] text-[var(--kit-secondary-foreground)] hover:bg-[var(--kit-secondary-hover)]" : (("danger") == "ghost" ? "bg-transparent text-[var(--kit-foreground)] hover:bg-[var(--kit-muted)]" : (("danger") == "danger" ? "bg-[var(--kit-danger)] text-[var(--kit-danger-foreground)] hover:bg-[var(--kit-danger-hover)]" : "bg-[var(--kit-primary)] text-[var(--kit-primary-foreground)] hover:bg-[var(--kit-primary-hover)]"))) + " " + ((null) == "sm" ? "h-8 px-3 text-sm" : ((null) == "lg" ? "h-11 px-6 text-base" : "h-9 px-4 text-sm")) + " " + (""));
-  on(region, "8", "click", (event) => dispatch(((null))));
-  attr(region, "26", (((null)) ?? "button"));
-  attr(region, "27", ((true)) != null && ((true)));
-  attr(region, "28", (((null)) ?? ""));
-  attr(region, "29", "inline-flex items-center justify-center gap-2 rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--kit-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--kit-background)] disabled:pointer-events-none disabled:opacity-50 " + ((null) == "secondary" ? "border border-[var(--kit-border)] bg-[var(--kit-secondary)] text-[var(--kit-secondary-foreground)] hover:bg-[var(--kit-secondary-hover)]" : ((null) == "ghost" ? "bg-transparent text-[var(--kit-foreground)] hover:bg-[var(--kit-muted)]" : ((null) == "danger" ? "bg-[var(--kit-danger)] text-[var(--kit-danger-foreground)] hover:bg-[var(--kit-danger-hover)]" : "bg-[var(--kit-primary)] text-[var(--kit-primary-foreground)] hover:bg-[var(--kit-primary-hover)]"))) + " " + ((null) == "sm" ? "h-8 px-3 text-sm" : ((null) == "lg" ? "h-11 px-6 text-base" : "h-9 px-4 text-sm")) + " " + (""));
-  on(region, "9", "click", (event) => dispatch(((null))));
-  attr(region, "30", (((null)) ?? "button"));
-  attr(region, "31", ((null)) != null && ((null)));
-  attr(region, "32", (((null)) ?? ""));
-  attr(region, "33", "inline-flex items-center justify-center gap-2 rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--kit-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--kit-background)] disabled:pointer-events-none disabled:opacity-50 " + ((null) == "secondary" ? "border border-[var(--kit-border)] bg-[var(--kit-secondary)] text-[var(--kit-secondary-foreground)] hover:bg-[var(--kit-secondary-hover)]" : ((null) == "ghost" ? "bg-transparent text-[var(--kit-foreground)] hover:bg-[var(--kit-muted)]" : ((null) == "danger" ? "bg-[var(--kit-danger)] text-[var(--kit-danger-foreground)] hover:bg-[var(--kit-danger-hover)]" : "bg-[var(--kit-primary)] text-[var(--kit-primary-foreground)] hover:bg-[var(--kit-primary-hover)]"))) + " " + (("sm") == "sm" ? "h-8 px-3 text-sm" : (("sm") == "lg" ? "h-11 px-6 text-base" : "h-9 px-4 text-sm")) + " " + (""));
-  on(region, "10", "click", (event) => dispatch(((null))));
-  attr(region, "34", (((null)) ?? "button"));
-  attr(region, "35", ((null)) != null && ((null)));
-  attr(region, "36", (((null)) ?? ""));
-  attr(region, "37", "inline-flex items-center justify-center gap-2 rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--kit-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--kit-background)] disabled:pointer-events-none disabled:opacity-50 " + ((null) == "secondary" ? "border border-[var(--kit-border)] bg-[var(--kit-secondary)] text-[var(--kit-secondary-foreground)] hover:bg-[var(--kit-secondary-hover)]" : ((null) == "ghost" ? "bg-transparent text-[var(--kit-foreground)] hover:bg-[var(--kit-muted)]" : ((null) == "danger" ? "bg-[var(--kit-danger)] text-[var(--kit-danger-foreground)] hover:bg-[var(--kit-danger-hover)]" : "bg-[var(--kit-primary)] text-[var(--kit-primary-foreground)] hover:bg-[var(--kit-primary-hover)]"))) + " " + (("lg") == "sm" ? "h-8 px-3 text-sm" : (("lg") == "lg" ? "h-11 px-6 text-base" : "h-9 px-4 text-sm")) + " " + (""));
-  on(region, "11", "click", (event) => dispatch(((null))));
- },
-    (region) => {  });
-  ifBlock(root, "5",
-    model.Page == "button",
-    () => { const frag = document.createDocumentFragment();
-    const e26 = document.createElement("p");
-    e26.setAttribute("class", "server-count");
-    e26.appendChild(document.createTextNode("Server count:"));
-    e26.appendChild(document.createTextNode(" "));
-    e26.appendChild(document.createComment("g:text:0:open"));
-    e26.appendChild(document.createTextNode(String(model.Count)));
-    e26.appendChild(document.createComment("g:text:0:close"));
-  frag.appendChild(e26);
-  return frag; },
-    () => { const frag = document.createDocumentFragment();
-  frag.appendChild(document.createComment("g:if:6:open"));
-  frag.appendChild(document.createComment("g:if:6:close"));
+  frag.appendChild(document.createComment("g:if:5:open"));
+  frag.appendChild(document.createComment("g:if:5:close"));
   return frag; },
     (region) => {   text(region, "0", model.Count);
  },
-    (region) => {   ifBlock(region, "6",
+    (region) => {   ifBlock(region, "5",
     model.Error != "",
     () => { const frag = document.createDocumentFragment();
-    const e27 = document.createElement("p");
-    e27.setAttribute("class", "error");
-    e27.appendChild(document.createComment("g:text:1:open"));
-    e27.appendChild(document.createTextNode(String(model.Error)));
-    e27.appendChild(document.createComment("g:text:1:close"));
-  frag.appendChild(e27);
+    const e14 = document.createElement("p");
+    e14.setAttribute("class", "error");
+    e14.appendChild(document.createComment("g:text:1:open"));
+    e14.appendChild(document.createTextNode(String(model.Error)));
+    e14.appendChild(document.createComment("g:text:1:close"));
+  frag.appendChild(e14);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
@@ -307,547 +179,311 @@ renderList1(model.Pages);
  },
     (region) => {  });
  });
-  ifBlock(root, "7",
+  ifBlock(root, "6",
     model.Page == "field",
     () => { const frag = document.createDocumentFragment();
-    const e28 = document.createElement("header");
-    e28.setAttribute("class", "page-head");
-    const e29 = document.createElement("p");
-    e29.setAttribute("class", "eyebrow");
-    e29.appendChild(document.createTextNode("primitive"));
-    e28.appendChild(e29);
-    const e30 = document.createElement("h1");
-    e30.appendChild(document.createTextNode("Field"));
-    e28.appendChild(e30);
-  frag.appendChild(e28);
+    const e15 = document.createElement("header");
+    e15.setAttribute("class", "page-head");
+    const e16 = document.createElement("p");
+    e16.setAttribute("class", "eyebrow");
+    e16.appendChild(document.createTextNode("primitive"));
+    e15.appendChild(e16);
+    const e17 = document.createElement("h1");
+    e17.appendChild(document.createTextNode("Field"));
+    e15.appendChild(e17);
+  frag.appendChild(e15);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {  },
     (region) => {  });
-  ifBlock(root, "8",
+  ifBlock(root, "7",
     model.Page == "field",
     () => { const frag = document.createDocumentFragment();
-    const e31 = document.createElement("section");
-    e31.setAttribute("class", "demo");
-    e31.setAttribute("data-example", "headless");
-    const e32 = document.createElement("h2");
-    e32.appendChild(document.createTextNode("Headless ui"));
-    e31.appendChild(e32);
-    const e33 = document.createElement("p");
-    e33.setAttribute("class", "demo-note");
-    e33.appendChild(document.createTextNode("ui.Field connects the label, description, error, and input ids."));
-    e31.appendChild(e33);
-    const e34 = document.createElement("div");
-    e34.setAttribute("class", "ui-demo");
-    const e35 = document.createElement("div");
-    e35.setAttribute("data-part", "field");
-    e35.setAttribute("data-gothic-attr-38", "data-invalid");
-    e35.setAttribute("data-gothic-attr-39", "data-required");
-    e35.setAttribute("data-gothic-attr-40", "data-disabled");
-    const e36 = document.createElement("label");
-    e36.setAttribute("data-part", "field-label");
-    e36.setAttribute("data-gothic-attr-41", "for");
-    e36.appendChild(document.createComment("g:text:2:open"));
-    e36.appendChild(document.createTextNode(String(("Your name"))));
-    e36.appendChild(document.createComment("g:text:2:close"));
-    e35.appendChild(e36);
-    e35.appendChild(document.createComment("g:if:9:open"));
-    e35.appendChild(document.createComment("g:if:9:close"));
-    const e38 = document.createElement("input");
-    e38.setAttribute("class", "field-input");
-    e38.setAttribute("id", "name-ui");
-    e38.setAttribute("data-gothic-attr-43", "value");
-    e38.setAttribute("data-gothic-on", "12");
-    e35.appendChild(e38);
-    e35.appendChild(document.createComment("g:if:10:open"));
-    e35.appendChild(document.createComment("g:if:10:close"));
-    e34.appendChild(e35);
-    e31.appendChild(e34);
-  frag.appendChild(e31);
+    const e18 = document.createElement("section");
+    e18.setAttribute("class", "demo");
+    const e19 = document.createElement("div");
+    e19.setAttribute("class", "ui-demo");
+    const e20 = document.createElement("div");
+    e20.setAttribute("data-part", "field");
+    e20.setAttribute("data-gothic-attr-10", "data-invalid");
+    e20.setAttribute("data-gothic-attr-11", "data-required");
+    e20.setAttribute("data-gothic-attr-12", "data-disabled");
+    const e21 = document.createElement("label");
+    e21.setAttribute("data-part", "field-label");
+    e21.setAttribute("data-gothic-attr-13", "for");
+    e21.appendChild(document.createComment("g:text:2:open"));
+    e21.appendChild(document.createTextNode(String(("Your name"))));
+    e21.appendChild(document.createComment("g:text:2:close"));
+    e20.appendChild(e21);
+    e20.appendChild(document.createComment("g:if:8:open"));
+    e20.appendChild(document.createComment("g:if:8:close"));
+    const e23 = document.createElement("input");
+    e23.setAttribute("class", "field-input");
+    e23.setAttribute("id", "name");
+    e23.setAttribute("data-gothic-attr-15", "value");
+    e23.setAttribute("data-gothic-on", "5");
+    e20.appendChild(e23);
+    e20.appendChild(document.createComment("g:if:9:open"));
+    e20.appendChild(document.createComment("g:if:9:close"));
+    e19.appendChild(e20);
+    e18.appendChild(e19);
+  frag.appendChild(e18);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   attr(region, "38", ((model.NameError != "") != null && (model.NameError != "") ? "true" : ""));
-  attr(region, "39", ((true) != null && (true) ? "true" : ""));
-  attr(region, "40", ((null) != null && (null) ? "true" : ""));
-  attr(region, "41", ("name-ui"));
+    (region) => {   attr(region, "10", ((model.NameError != "") != null && (model.NameError != "") ? "true" : ""));
+  attr(region, "11", ((true) != null && (true) ? "true" : ""));
+  attr(region, "12", ((null) != null && (null) ? "true" : ""));
+  attr(region, "13", ("name"));
   text(region, "2", ("Your name"));
-  ifBlock(region, "9",
+  ifBlock(region, "8",
     ("The label and description are linked by id.") != null && ("The label and description are linked by id.") != "",
     () => { const frag = document.createDocumentFragment();
-    const e37 = document.createElement("p");
-    e37.setAttribute("data-part", "field-description");
-    e37.setAttribute("data-gothic-attr-42", "id");
-    e37.appendChild(document.createComment("g:text:3:open"));
-    e37.appendChild(document.createTextNode(String((("The label and description are linked by id.") ?? ""))));
-    e37.appendChild(document.createComment("g:text:3:close"));
-  frag.appendChild(e37);
+    const e22 = document.createElement("p");
+    e22.setAttribute("data-part", "field-description");
+    e22.setAttribute("data-gothic-attr-14", "id");
+    e22.appendChild(document.createComment("g:text:3:open"));
+    e22.appendChild(document.createTextNode(String((("The label and description are linked by id.") ?? ""))));
+    e22.appendChild(document.createComment("g:text:3:close"));
+  frag.appendChild(e22);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   attr(region, "42", ("name-ui") + "-description");
+    (region) => {   attr(region, "14", ("name") + "-description");
   text(region, "3", (("The label and description are linked by id.") ?? ""));
  },
     (region) => {  });
-  attr(region, "43", model.Name);
-  on(region, "12", "input", (event) => dispatch({tag: "NameChanged", Text: event.target.value}));
-  ifBlock(region, "10",
+  attr(region, "15", model.Name);
+  on(region, "5", "input", (event) => dispatch({tag: "NameChanged", Text: event.target.value}));
+  ifBlock(region, "9",
     (model.NameError) != null && (model.NameError) != "",
     () => { const frag = document.createDocumentFragment();
-    const e39 = document.createElement("p");
-    e39.setAttribute("data-part", "field-error");
-    e39.setAttribute("data-gothic-attr-44", "id");
-    e39.appendChild(document.createComment("g:text:4:open"));
-    e39.appendChild(document.createTextNode(String(((model.NameError) ?? ""))));
-    e39.appendChild(document.createComment("g:text:4:close"));
-  frag.appendChild(e39);
+    const e24 = document.createElement("p");
+    e24.setAttribute("data-part", "field-error");
+    e24.setAttribute("data-gothic-attr-16", "id");
+    e24.appendChild(document.createComment("g:text:4:open"));
+    e24.appendChild(document.createTextNode(String(((model.NameError) ?? ""))));
+    e24.appendChild(document.createComment("g:text:4:close"));
+  frag.appendChild(e24);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   attr(region, "44", ("name-ui") + "-error");
+    (region) => {   attr(region, "16", ("name") + "-error");
   text(region, "4", ((model.NameError) ?? ""));
  },
     (region) => {  });
  },
     (region) => {  });
+  ifBlock(root, "10",
+    model.Page == "checkbox",
+    () => { const frag = document.createDocumentFragment();
+    const e25 = document.createElement("header");
+    e25.setAttribute("class", "page-head");
+    const e26 = document.createElement("p");
+    e26.setAttribute("class", "eyebrow");
+    e26.appendChild(document.createTextNode("primitive"));
+    e25.appendChild(e26);
+    const e27 = document.createElement("h1");
+    e27.appendChild(document.createTextNode("Checkbox"));
+    e25.appendChild(e27);
+  frag.appendChild(e25);
+  return frag; },
+    () => { const frag = document.createDocumentFragment();
+  return frag; },
+    (region) => {  },
+    (region) => {  });
   ifBlock(root, "11",
-    model.Page == "field",
+    model.Page == "checkbox",
     () => { const frag = document.createDocumentFragment();
-    const e40 = document.createElement("section");
-    e40.setAttribute("class", "demo");
-    e40.setAttribute("data-example", "kit");
-    const e41 = document.createElement("h2");
-    e41.appendChild(document.createTextNode("Styled kit"));
+    const e28 = document.createElement("section");
+    e28.setAttribute("class", "demo");
+    const e29 = document.createElement("div");
+    e29.setAttribute("class", "ui-demo");
+    const e30 = document.createElement("label");
+    e30.setAttribute("data-part", "checkbox");
+    e30.setAttribute("data-gothic-attr-17", "data-checked");
+    e30.setAttribute("data-gothic-attr-18", "data-disabled");
+    const e31 = document.createElement("input");
+    e31.setAttribute("data-part", "checkbox-input");
+    e31.setAttribute("type", "checkbox");
+    e31.setAttribute("data-gothic-attr-19", "id");
+    e31.setAttribute("data-gothic-attr-20", "name");
+    e31.setAttribute("data-gothic-attr-21", "value");
+    e31.setAttribute("data-gothic-attr-22", "checked");
+    e31.setAttribute("data-gothic-attr-23", "disabled");
+    e31.setAttribute("data-gothic-attr-24", "required");
+    e31.setAttribute("data-gothic-on", "6");
+    e30.appendChild(e31);
+    const e32 = document.createElement("span");
+    e32.setAttribute("data-part", "checkbox-indicator");
+    e32.setAttribute("aria-hidden", "true");
+    e30.appendChild(e32);
+    const e33 = document.createElement("span");
+    e33.setAttribute("data-part", "checkbox-label");
+    e33.appendChild(document.createTextNode("Done"));
+    e30.appendChild(e33);
+    e29.appendChild(e30);
+    e28.appendChild(e29);
+  frag.appendChild(e28);
+  return frag; },
+    () => { const frag = document.createDocumentFragment();
+  return frag; },
+    (region) => {   attr(region, "17", ((model.Done).Checked ? "true" : ""));
+  attr(region, "18", ((null) != null && (null) ? "true" : ""));
+  attr(region, "19", (model.Done).ID);
+  attr(region, "20", (("done") ?? ""));
+  attr(region, "21", ((null) ?? ""));
+  attr(region, "22", (model.Done).Checked);
+  attr(region, "23", (null) != null && (null));
+  attr(region, "24", (null) != null && (null));
+  on(region, "6", "change", (event) => dispatch({tag: "CheckboxCheckedChanged", ID: (model.Done).ID, Checked: event.target.checked}));
+ },
+    (region) => {  });
+  ifBlock(root, "12",
+    model.Page == "checkbox",
+    () => { const frag = document.createDocumentFragment();
+    const e34 = document.createElement("p");
+    e34.setAttribute("class", "server-count");
+    e34.appendChild(document.createTextNode("Checked: "));
+    e34.appendChild(document.createComment("g:text:5:open"));
+    e34.appendChild(document.createTextNode(String(model.Done.Checked)));
+    e34.appendChild(document.createComment("g:text:5:close"));
+  frag.appendChild(e34);
+  return frag; },
+    () => { const frag = document.createDocumentFragment();
+  return frag; },
+    (region) => {   text(region, "5", model.Done.Checked);
+ },
+    (region) => {  });
+  ifBlock(root, "13",
+    model.Page == "switch",
+    () => { const frag = document.createDocumentFragment();
+    const e35 = document.createElement("header");
+    e35.setAttribute("class", "page-head");
+    const e36 = document.createElement("p");
+    e36.setAttribute("class", "eyebrow");
+    e36.appendChild(document.createTextNode("primitive"));
+    e35.appendChild(e36);
+    const e37 = document.createElement("h1");
+    e37.appendChild(document.createTextNode("Switch"));
+    e35.appendChild(e37);
+  frag.appendChild(e35);
+  return frag; },
+    () => { const frag = document.createDocumentFragment();
+  return frag; },
+    (region) => {  },
+    (region) => {  });
+  ifBlock(root, "14",
+    model.Page == "switch",
+    () => { const frag = document.createDocumentFragment();
+    const e38 = document.createElement("section");
+    e38.setAttribute("class", "demo");
+    const e39 = document.createElement("div");
+    e39.setAttribute("class", "ui-demo");
+    const e40 = document.createElement("label");
+    e40.setAttribute("data-part", "switch");
+    e40.setAttribute("data-gothic-attr-25", "data-checked");
+    e40.setAttribute("data-gothic-attr-26", "data-disabled");
+    const e41 = document.createElement("input");
+    e41.setAttribute("data-part", "switch-input");
+    e41.setAttribute("type", "checkbox");
+    e41.setAttribute("role", "switch");
+    e41.setAttribute("data-gothic-attr-27", "id");
+    e41.setAttribute("data-gothic-attr-28", "name");
+    e41.setAttribute("data-gothic-attr-29", "value");
+    e41.setAttribute("data-gothic-attr-30", "checked");
+    e41.setAttribute("data-gothic-attr-31", "disabled");
+    e41.setAttribute("data-gothic-attr-32", "required");
+    e41.setAttribute("data-gothic-on", "7");
     e40.appendChild(e41);
-    const e42 = document.createElement("p");
-    e42.setAttribute("class", "demo-note");
-    e42.appendChild(document.createTextNode("kit.Field applies the theme layout and typography classes."));
+    const e42 = document.createElement("span");
+    e42.setAttribute("data-part", "switch-indicator");
+    e42.setAttribute("aria-hidden", "true");
     e40.appendChild(e42);
-    const e43 = document.createElement("div");
-    e43.setAttribute("data-part", "field");
-    e43.setAttribute("data-gothic-attr-45", "data-invalid");
-    e43.setAttribute("data-gothic-attr-46", "data-required");
-    e43.setAttribute("data-gothic-attr-47", "data-disabled");
-    e43.setAttribute("data-gothic-attr-48", "class");
-    const e44 = document.createElement("label");
-    e44.setAttribute("data-part", "field-label");
-    e44.setAttribute("data-gothic-attr-49", "for");
-    e44.appendChild(document.createComment("g:text:5:open"));
-    e44.appendChild(document.createTextNode(String((("Your name")))));
-    e44.appendChild(document.createComment("g:text:5:close"));
-    e43.appendChild(e44);
-    e43.appendChild(document.createComment("g:if:12:open"));
-    e43.appendChild(document.createComment("g:if:12:close"));
-    const e46 = document.createElement("input");
-    e46.setAttribute("class", "field-input");
-    e46.setAttribute("id", "name-kit");
-    e46.setAttribute("data-gothic-attr-51", "value");
-    e46.setAttribute("data-gothic-on", "13");
-    e43.appendChild(e46);
-    e43.appendChild(document.createComment("g:if:13:open"));
-    e43.appendChild(document.createComment("g:if:13:close"));
+    const e43 = document.createElement("span");
+    e43.setAttribute("data-part", "switch-label");
+    e43.appendChild(document.createTextNode("Notify me"));
     e40.appendChild(e43);
-  frag.appendChild(e40);
+    e39.appendChild(e40);
+    e38.appendChild(e39);
+  frag.appendChild(e38);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   attr(region, "45", (((model.NameError != "")) != null && ((model.NameError != "")) ? "true" : ""));
-  attr(region, "46", (((true)) != null && ((true)) ? "true" : ""));
-  attr(region, "47", (((null)) != null && ((null)) ? "true" : ""));
-  attr(region, "48", "flex flex-col gap-1.5 " + (""));
-  attr(region, "49", (("name-kit")));
-  text(region, "5", (("Your name")));
-  ifBlock(region, "12",
-    (("The label and description are linked by id.")) != null && (("The label and description are linked by id.")) != "",
+    (region) => {   attr(region, "25", ((model.Notify).Checked ? "true" : ""));
+  attr(region, "26", ((null) != null && (null) ? "true" : ""));
+  attr(region, "27", (model.Notify).ID);
+  attr(region, "28", (("notify") ?? ""));
+  attr(region, "29", ((null) ?? ""));
+  attr(region, "30", (model.Notify).Checked);
+  attr(region, "31", (null) != null && (null));
+  attr(region, "32", (null) != null && (null));
+  on(region, "7", "change", (event) => dispatch({tag: "SwitchCheckedChanged", ID: (model.Notify).ID, Checked: event.target.checked}));
+ },
+    (region) => {  });
+  ifBlock(root, "15",
+    model.Page == "switch",
     () => { const frag = document.createDocumentFragment();
-    const e45 = document.createElement("p");
-    e45.setAttribute("data-part", "field-description");
-    e45.setAttribute("data-gothic-attr-50", "id");
-    e45.appendChild(document.createComment("g:text:6:open"));
-    e45.appendChild(document.createTextNode(String(((("The label and description are linked by id.")) ?? ""))));
-    e45.appendChild(document.createComment("g:text:6:close"));
+    const e44 = document.createElement("p");
+    e44.setAttribute("class", "server-count");
+    e44.appendChild(document.createTextNode("Checked: "));
+    e44.appendChild(document.createComment("g:text:6:open"));
+    e44.appendChild(document.createTextNode(String(model.Notify.Checked)));
+    e44.appendChild(document.createComment("g:text:6:close"));
+  frag.appendChild(e44);
+  return frag; },
+    () => { const frag = document.createDocumentFragment();
+  return frag; },
+    (region) => {   text(region, "6", model.Notify.Checked);
+ },
+    (region) => {  });
+  ifBlock(root, "16",
+    model.Page == "tabs",
+    () => { const frag = document.createDocumentFragment();
+    const e45 = document.createElement("header");
+    e45.setAttribute("class", "page-head");
+    const e46 = document.createElement("p");
+    e46.setAttribute("class", "eyebrow");
+    e46.appendChild(document.createTextNode("primitive"));
+    e45.appendChild(e46);
+    const e47 = document.createElement("h1");
+    e47.appendChild(document.createTextNode("Tabs"));
+    e45.appendChild(e47);
   frag.appendChild(e45);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   attr(region, "50", (("name-kit")) + "-description");
-  text(region, "6", ((("The label and description are linked by id.")) ?? ""));
- },
+    (region) => {  },
     (region) => {  });
-  attr(region, "51", model.Name);
-  on(region, "13", "input", (event) => dispatch({tag: "NameChanged", Text: event.target.value}));
-  ifBlock(region, "13",
-    ((model.NameError)) != null && ((model.NameError)) != "",
+  ifBlock(root, "17",
+    model.Page == "tabs",
     () => { const frag = document.createDocumentFragment();
-    const e47 = document.createElement("p");
-    e47.setAttribute("data-part", "field-error");
-    e47.setAttribute("data-gothic-attr-52", "id");
-    e47.appendChild(document.createComment("g:text:7:open"));
-    e47.appendChild(document.createTextNode(String((((model.NameError)) ?? ""))));
-    e47.appendChild(document.createComment("g:text:7:close"));
-  frag.appendChild(e47);
-  return frag; },
-    () => { const frag = document.createDocumentFragment();
-  return frag; },
-    (region) => {   attr(region, "52", (("name-kit")) + "-error");
-  text(region, "7", (((model.NameError)) ?? ""));
- },
-    (region) => {  });
- },
-    (region) => {  });
-  ifBlock(root, "14",
-    model.Page == "checkbox",
-    () => { const frag = document.createDocumentFragment();
-    const e48 = document.createElement("header");
-    e48.setAttribute("class", "page-head");
-    const e49 = document.createElement("p");
-    e49.setAttribute("class", "eyebrow");
-    e49.appendChild(document.createTextNode("primitive"));
+    const e48 = document.createElement("section");
+    e48.setAttribute("class", "demo");
+    const e49 = document.createElement("div");
+    e49.setAttribute("class", "ui-demo");
+    const e50 = document.createElement("div");
+    e50.setAttribute("data-part", "tabs");
+    e50.setAttribute("data-gothic-attr-33", "data-value");
+    const e51 = document.createElement("div");
+    e51.setAttribute("data-part", "tabs-list");
+    e51.setAttribute("role", "tablist");
+    e51.setAttribute("data-gothic-attr-34", "aria-label");
+    e51.setAttribute("data-gothic-roving", "0");
+    e51.appendChild(document.createComment("g:each:2:open"));
+    e51.appendChild(document.createComment("g:each:2:close"));
+    e50.appendChild(e51);
+    e50.appendChild(document.createComment("g:each:3:open"));
+    e50.appendChild(document.createComment("g:each:3:close"));
+    e49.appendChild(e50);
     e48.appendChild(e49);
-    const e50 = document.createElement("h1");
-    e50.appendChild(document.createTextNode("Checkbox"));
-    e48.appendChild(e50);
   frag.appendChild(e48);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {  },
-    (region) => {  });
-  ifBlock(root, "15",
-    model.Page == "checkbox",
-    () => { const frag = document.createDocumentFragment();
-    const e51 = document.createElement("section");
-    e51.setAttribute("class", "demo");
-    e51.setAttribute("data-example", "headless");
-    const e52 = document.createElement("h2");
-    e52.appendChild(document.createTextNode("Headless ui"));
-    e51.appendChild(e52);
-    const e53 = document.createElement("p");
-    e53.setAttribute("class", "demo-note");
-    e53.appendChild(document.createTextNode("ui.Checkbox emits CheckboxCheckedChanged from native input change events."));
-    e51.appendChild(e53);
-    const e54 = document.createElement("div");
-    e54.setAttribute("class", "ui-demo");
-    const e55 = document.createElement("label");
-    e55.setAttribute("data-part", "checkbox");
-    e55.setAttribute("data-gothic-attr-53", "data-checked");
-    e55.setAttribute("data-gothic-attr-54", "data-disabled");
-    const e56 = document.createElement("input");
-    e56.setAttribute("data-part", "checkbox-input");
-    e56.setAttribute("type", "checkbox");
-    e56.setAttribute("data-gothic-attr-55", "id");
-    e56.setAttribute("data-gothic-attr-56", "name");
-    e56.setAttribute("data-gothic-attr-57", "value");
-    e56.setAttribute("data-gothic-attr-58", "checked");
-    e56.setAttribute("data-gothic-attr-59", "disabled");
-    e56.setAttribute("data-gothic-attr-60", "required");
-    e56.setAttribute("data-gothic-on", "14");
-    e55.appendChild(e56);
-    const e57 = document.createElement("span");
-    e57.setAttribute("data-part", "checkbox-indicator");
-    e57.setAttribute("aria-hidden", "true");
-    e55.appendChild(e57);
-    const e58 = document.createElement("span");
-    e58.setAttribute("data-part", "checkbox-label");
-    e58.appendChild(document.createTextNode("Done"));
-    e55.appendChild(e58);
-    e54.appendChild(e55);
-    e51.appendChild(e54);
-  frag.appendChild(e51);
-  return frag; },
-    () => { const frag = document.createDocumentFragment();
-  return frag; },
-    (region) => {   attr(region, "53", ((model.DoneUI).Checked ? "true" : ""));
-  attr(region, "54", ((null) != null && (null) ? "true" : ""));
-  attr(region, "55", (model.DoneUI).ID);
-  attr(region, "56", (("done-ui") ?? ""));
-  attr(region, "57", ((null) ?? ""));
-  attr(region, "58", (model.DoneUI).Checked);
-  attr(region, "59", (null) != null && (null));
-  attr(region, "60", (null) != null && (null));
-  on(region, "14", "change", (event) => dispatch({tag: "CheckboxCheckedChanged", ID: (model.DoneUI).ID, Checked: event.target.checked}));
- },
-    (region) => {  });
-  ifBlock(root, "16",
-    model.Page == "checkbox",
-    () => { const frag = document.createDocumentFragment();
-    const e59 = document.createElement("section");
-    e59.setAttribute("class", "demo");
-    e59.setAttribute("data-example", "kit");
-    const e60 = document.createElement("h2");
-    e60.appendChild(document.createTextNode("Styled kit"));
-    e59.appendChild(e60);
-    const e61 = document.createElement("p");
-    e61.setAttribute("class", "demo-note");
-    e61.appendChild(document.createTextNode("kit.Checkbox wraps the primitive with the theme checkbox styles."));
-    e59.appendChild(e61);
-    const e62 = document.createElement("label");
-    e62.setAttribute("data-part", "checkbox");
-    e62.setAttribute("data-gothic-attr-61", "data-checked");
-    e62.setAttribute("data-gothic-attr-62", "data-disabled");
-    e62.setAttribute("data-gothic-attr-63", "class");
-    const e63 = document.createElement("input");
-    e63.setAttribute("data-part", "checkbox-input");
-    e63.setAttribute("type", "checkbox");
-    e63.setAttribute("data-gothic-attr-64", "id");
-    e63.setAttribute("data-gothic-attr-65", "name");
-    e63.setAttribute("data-gothic-attr-66", "value");
-    e63.setAttribute("data-gothic-attr-67", "checked");
-    e63.setAttribute("data-gothic-attr-68", "disabled");
-    e63.setAttribute("data-gothic-attr-69", "required");
-    e63.setAttribute("data-gothic-on", "15");
-    e62.appendChild(e63);
-    const e64 = document.createElement("span");
-    e64.setAttribute("data-part", "checkbox-indicator");
-    e64.setAttribute("aria-hidden", "true");
-    e62.appendChild(e64);
-    const e65 = document.createElement("span");
-    e65.setAttribute("data-part", "checkbox-label");
-    e65.appendChild(document.createTextNode("Done"));
-    e62.appendChild(e65);
-    e59.appendChild(e62);
-  frag.appendChild(e59);
-  return frag; },
-    () => { const frag = document.createDocumentFragment();
-  return frag; },
-    (region) => {   attr(region, "61", (((model.DoneKit)).Checked ? "true" : ""));
-  attr(region, "62", (((null)) != null && ((null)) ? "true" : ""));
-  attr(region, "63", "kit-checkbox inline-flex items-center gap-2 text-sm text-[var(--kit-foreground)] " + (""));
-  attr(region, "64", ((model.DoneKit)).ID);
-  attr(region, "65", ((("done-kit")) ?? ""));
-  attr(region, "66", (((null)) ?? ""));
-  attr(region, "67", ((model.DoneKit)).Checked);
-  attr(region, "68", ((null)) != null && ((null)));
-  attr(region, "69", ((null)) != null && ((null)));
-  on(region, "15", "change", (event) => dispatch({tag: "CheckboxCheckedChanged", ID: ((model.DoneKit)).ID, Checked: event.target.checked}));
- },
-    (region) => {  });
-  ifBlock(root, "17",
-    model.Page == "checkbox",
-    () => { const frag = document.createDocumentFragment();
-    const e66 = document.createElement("p");
-    e66.setAttribute("class", "server-count");
-    e66.appendChild(document.createTextNode("ui checked: "));
-    e66.appendChild(document.createComment("g:text:8:open"));
-    e66.appendChild(document.createTextNode(String(model.DoneUI.Checked)));
-    e66.appendChild(document.createComment("g:text:8:close"));
-    e66.appendChild(document.createTextNode(" | kit checked: "));
-    e66.appendChild(document.createComment("g:text:9:open"));
-    e66.appendChild(document.createTextNode(String(model.DoneKit.Checked)));
-    e66.appendChild(document.createComment("g:text:9:close"));
-  frag.appendChild(e66);
-  return frag; },
-    () => { const frag = document.createDocumentFragment();
-  return frag; },
-    (region) => {   text(region, "8", model.DoneUI.Checked);
-  text(region, "9", model.DoneKit.Checked);
- },
-    (region) => {  });
-  ifBlock(root, "18",
-    model.Page == "switch",
-    () => { const frag = document.createDocumentFragment();
-    const e67 = document.createElement("header");
-    e67.setAttribute("class", "page-head");
-    const e68 = document.createElement("p");
-    e68.setAttribute("class", "eyebrow");
-    e68.appendChild(document.createTextNode("primitive"));
-    e67.appendChild(e68);
-    const e69 = document.createElement("h1");
-    e69.appendChild(document.createTextNode("Switch"));
-    e67.appendChild(e69);
-  frag.appendChild(e67);
-  return frag; },
-    () => { const frag = document.createDocumentFragment();
-  return frag; },
-    (region) => {  },
-    (region) => {  });
-  ifBlock(root, "19",
-    model.Page == "switch",
-    () => { const frag = document.createDocumentFragment();
-    const e70 = document.createElement("section");
-    e70.setAttribute("class", "demo");
-    e70.setAttribute("data-example", "headless");
-    const e71 = document.createElement("h2");
-    e71.appendChild(document.createTextNode("Headless ui"));
-    e70.appendChild(e71);
-    const e72 = document.createElement("p");
-    e72.setAttribute("class", "demo-note");
-    e72.appendChild(document.createTextNode("ui.Switch renders a role=switch checkbox and emits SwitchCheckedChanged."));
-    e70.appendChild(e72);
-    const e73 = document.createElement("div");
-    e73.setAttribute("class", "ui-demo");
-    const e74 = document.createElement("label");
-    e74.setAttribute("data-part", "switch");
-    e74.setAttribute("data-gothic-attr-70", "data-checked");
-    e74.setAttribute("data-gothic-attr-71", "data-disabled");
-    const e75 = document.createElement("input");
-    e75.setAttribute("data-part", "switch-input");
-    e75.setAttribute("type", "checkbox");
-    e75.setAttribute("role", "switch");
-    e75.setAttribute("data-gothic-attr-72", "id");
-    e75.setAttribute("data-gothic-attr-73", "name");
-    e75.setAttribute("data-gothic-attr-74", "value");
-    e75.setAttribute("data-gothic-attr-75", "checked");
-    e75.setAttribute("data-gothic-attr-76", "disabled");
-    e75.setAttribute("data-gothic-attr-77", "required");
-    e75.setAttribute("data-gothic-on", "16");
-    e74.appendChild(e75);
-    const e76 = document.createElement("span");
-    e76.setAttribute("data-part", "switch-indicator");
-    e76.setAttribute("aria-hidden", "true");
-    e74.appendChild(e76);
-    const e77 = document.createElement("span");
-    e77.setAttribute("data-part", "switch-label");
-    e77.appendChild(document.createTextNode("Notify me"));
-    e74.appendChild(e77);
-    e73.appendChild(e74);
-    e70.appendChild(e73);
-  frag.appendChild(e70);
-  return frag; },
-    () => { const frag = document.createDocumentFragment();
-  return frag; },
-    (region) => {   attr(region, "70", ((model.NotifyUI).Checked ? "true" : ""));
-  attr(region, "71", ((null) != null && (null) ? "true" : ""));
-  attr(region, "72", (model.NotifyUI).ID);
-  attr(region, "73", (("notify-ui") ?? ""));
-  attr(region, "74", ((null) ?? ""));
-  attr(region, "75", (model.NotifyUI).Checked);
-  attr(region, "76", (null) != null && (null));
-  attr(region, "77", (null) != null && (null));
-  on(region, "16", "change", (event) => dispatch({tag: "SwitchCheckedChanged", ID: (model.NotifyUI).ID, Checked: event.target.checked}));
- },
-    (region) => {  });
-  ifBlock(root, "20",
-    model.Page == "switch",
-    () => { const frag = document.createDocumentFragment();
-    const e78 = document.createElement("section");
-    e78.setAttribute("class", "demo");
-    e78.setAttribute("data-example", "kit");
-    const e79 = document.createElement("h2");
-    e79.appendChild(document.createTextNode("Styled kit"));
-    e78.appendChild(e79);
-    const e80 = document.createElement("p");
-    e80.setAttribute("class", "demo-note");
-    e80.appendChild(document.createTextNode("kit.Switch adds the theme switch track and thumb."));
-    e78.appendChild(e80);
-    const e81 = document.createElement("label");
-    e81.setAttribute("data-part", "switch");
-    e81.setAttribute("data-gothic-attr-78", "data-checked");
-    e81.setAttribute("data-gothic-attr-79", "data-disabled");
-    e81.setAttribute("data-gothic-attr-80", "class");
-    const e82 = document.createElement("input");
-    e82.setAttribute("data-part", "switch-input");
-    e82.setAttribute("type", "checkbox");
-    e82.setAttribute("role", "switch");
-    e82.setAttribute("data-gothic-attr-81", "id");
-    e82.setAttribute("data-gothic-attr-82", "name");
-    e82.setAttribute("data-gothic-attr-83", "value");
-    e82.setAttribute("data-gothic-attr-84", "checked");
-    e82.setAttribute("data-gothic-attr-85", "disabled");
-    e82.setAttribute("data-gothic-attr-86", "required");
-    e82.setAttribute("data-gothic-on", "17");
-    e81.appendChild(e82);
-    const e83 = document.createElement("span");
-    e83.setAttribute("data-part", "switch-indicator");
-    e83.setAttribute("aria-hidden", "true");
-    e81.appendChild(e83);
-    const e84 = document.createElement("span");
-    e84.setAttribute("data-part", "switch-label");
-    e84.appendChild(document.createTextNode("Notify me"));
-    e81.appendChild(e84);
-    e78.appendChild(e81);
-  frag.appendChild(e78);
-  return frag; },
-    () => { const frag = document.createDocumentFragment();
-  return frag; },
-    (region) => {   attr(region, "78", (((model.NotifyKit)).Checked ? "true" : ""));
-  attr(region, "79", (((null)) != null && ((null)) ? "true" : ""));
-  attr(region, "80", "kit-switch inline-flex items-center gap-2 text-sm text-[var(--kit-foreground)] " + (""));
-  attr(region, "81", ((model.NotifyKit)).ID);
-  attr(region, "82", ((("notify-kit")) ?? ""));
-  attr(region, "83", (((null)) ?? ""));
-  attr(region, "84", ((model.NotifyKit)).Checked);
-  attr(region, "85", ((null)) != null && ((null)));
-  attr(region, "86", ((null)) != null && ((null)));
-  on(region, "17", "change", (event) => dispatch({tag: "SwitchCheckedChanged", ID: ((model.NotifyKit)).ID, Checked: event.target.checked}));
- },
-    (region) => {  });
-  ifBlock(root, "21",
-    model.Page == "switch",
-    () => { const frag = document.createDocumentFragment();
-    const e85 = document.createElement("p");
-    e85.setAttribute("class", "server-count");
-    e85.appendChild(document.createTextNode("ui checked: "));
-    e85.appendChild(document.createComment("g:text:10:open"));
-    e85.appendChild(document.createTextNode(String(model.NotifyUI.Checked)));
-    e85.appendChild(document.createComment("g:text:10:close"));
-    e85.appendChild(document.createTextNode(" | kit checked: "));
-    e85.appendChild(document.createComment("g:text:11:open"));
-    e85.appendChild(document.createTextNode(String(model.NotifyKit.Checked)));
-    e85.appendChild(document.createComment("g:text:11:close"));
-  frag.appendChild(e85);
-  return frag; },
-    () => { const frag = document.createDocumentFragment();
-  return frag; },
-    (region) => {   text(region, "10", model.NotifyUI.Checked);
-  text(region, "11", model.NotifyKit.Checked);
- },
-    (region) => {  });
-  ifBlock(root, "22",
-    model.Page == "tabs",
-    () => { const frag = document.createDocumentFragment();
-    const e86 = document.createElement("header");
-    e86.setAttribute("class", "page-head");
-    const e87 = document.createElement("p");
-    e87.setAttribute("class", "eyebrow");
-    e87.appendChild(document.createTextNode("primitive"));
-    e86.appendChild(e87);
-    const e88 = document.createElement("h1");
-    e88.appendChild(document.createTextNode("Tabs"));
-    e86.appendChild(e88);
-  frag.appendChild(e86);
-  return frag; },
-    () => { const frag = document.createDocumentFragment();
-  return frag; },
-    (region) => {  },
-    (region) => {  });
-  ifBlock(root, "23",
-    model.Page == "tabs",
-    () => { const frag = document.createDocumentFragment();
-    const e89 = document.createElement("section");
-    e89.setAttribute("class", "demo");
-    e89.setAttribute("data-example", "headless");
-    const e90 = document.createElement("h2");
-    e90.appendChild(document.createTextNode("Headless ui"));
-    e89.appendChild(e90);
-    const e91 = document.createElement("p");
-    e91.setAttribute("class", "demo-note");
-    e91.appendChild(document.createTextNode("ui.Tabs renders ARIA tabs and uses roving arrow-key navigation."));
-    e89.appendChild(e91);
-    const e92 = document.createElement("div");
-    e92.setAttribute("class", "ui-demo");
-    const e93 = document.createElement("div");
-    e93.setAttribute("data-part", "tabs");
-    e93.setAttribute("data-gothic-attr-87", "data-value");
-    const e94 = document.createElement("div");
-    e94.setAttribute("data-part", "tabs-list");
-    e94.setAttribute("role", "tablist");
-    e94.setAttribute("data-gothic-attr-88", "aria-label");
-    e94.setAttribute("data-gothic-roving", "0");
-    e94.appendChild(document.createComment("g:each:2:open"));
-    e94.appendChild(document.createComment("g:each:2:close"));
-    e93.appendChild(e94);
-    e93.appendChild(document.createComment("g:each:3:open"));
-    e93.appendChild(document.createComment("g:each:3:close"));
-    e92.appendChild(e93);
-    e89.appendChild(e92);
-  frag.appendChild(e89);
-  return frag; },
-    () => { const frag = document.createDocumentFragment();
-  return frag; },
-    (region) => {   attr(region, "87", (model.TabsUI).Value);
-  attr(region, "88", (("Account settings") ?? ""));
+    (region) => {   attr(region, "33", (model.TabsState).Value);
+  attr(region, "34", (("Account settings") ?? ""));
   roving(region, "0", "[role=tab]", true);
   const renderList2 = list(region, "2", (tab, i) => {
   const e0 = document.createElement("button");
@@ -865,25 +501,25 @@ renderList1(model.Pages);
   e0.appendChild(document.createComment("g:text:0:open"));
   e0.appendChild(document.createTextNode(String(tab.Label)));
   e0.appendChild(document.createComment("g:text:0:close"));
-  attr(e0, "0", (model.TabsUI).ID + "-tab-" + (tab.ID));
-  attr(e0, "1", (model.TabsUI).ID + "-panel-" + (tab.ID));
-  attr(e0, "2", ((model.TabsUI).Value == (tab.ID) ? "true" : "false"));
-  attr(e0, "3", ((model.TabsUI).Value == (tab.ID) ? "true" : ""));
+  attr(e0, "0", (model.TabsState).ID + "-tab-" + (tab.ID));
+  attr(e0, "1", (model.TabsState).ID + "-panel-" + (tab.ID));
+  attr(e0, "2", ((model.TabsState).Value == (tab.ID) ? "true" : "false"));
+  attr(e0, "3", ((model.TabsState).Value == (tab.ID) ? "true" : ""));
   attr(e0, "4", ((null) != null && (null) ? "true" : ""));
-  attr(e0, "5", ((model.TabsUI).Value == (tab.ID) ? "0" : "-1"));
+  attr(e0, "5", ((model.TabsState).Value == (tab.ID) ? "0" : "-1"));
   attr(e0, "6", (null) != null && (null));
-  on(e0, "0", "click", (event) => dispatch({tag: "TabsValueChanged", ID: (model.TabsUI).ID, Value: (tab.ID)}));
+  on(e0, "0", "click", (event) => dispatch({tag: "TabsValueChanged", ID: (model.TabsState).ID, Value: (tab.ID)}));
   text(e0, "0", tab.Label);
   return e0;
 }, (node, tab, i) => {
-  attr(node, "0", (model.TabsUI).ID + "-tab-" + (tab.ID));
-  attr(node, "1", (model.TabsUI).ID + "-panel-" + (tab.ID));
-  attr(node, "2", ((model.TabsUI).Value == (tab.ID) ? "true" : "false"));
-  attr(node, "3", ((model.TabsUI).Value == (tab.ID) ? "true" : ""));
+  attr(node, "0", (model.TabsState).ID + "-tab-" + (tab.ID));
+  attr(node, "1", (model.TabsState).ID + "-panel-" + (tab.ID));
+  attr(node, "2", ((model.TabsState).Value == (tab.ID) ? "true" : "false"));
+  attr(node, "3", ((model.TabsState).Value == (tab.ID) ? "true" : ""));
   attr(node, "4", ((null) != null && (null) ? "true" : ""));
-  attr(node, "5", ((model.TabsUI).Value == (tab.ID) ? "0" : "-1"));
+  attr(node, "5", ((model.TabsState).Value == (tab.ID) ? "0" : "-1"));
   attr(node, "6", (null) != null && (null));
-  on(node, "0", "click", (event) => dispatch({tag: "TabsValueChanged", ID: (model.TabsUI).ID, Value: (tab.ID)}));
+  on(node, "0", "click", (event) => dispatch({tag: "TabsValueChanged", ID: (model.TabsState).ID, Value: (tab.ID)}));
   text(node, "0", tab.Label);
 });
 renderList2(model.Tabs);
@@ -898,196 +534,74 @@ renderList2(model.Tabs);
   e0.appendChild(document.createComment("g:text:0:open"));
   e0.appendChild(document.createTextNode(String(tab.Panel)));
   e0.appendChild(document.createComment("g:text:0:close"));
-  attr(e0, "0", (model.TabsUI).ID + "-panel-" + (tab.ID));
-  attr(e0, "1", (model.TabsUI).ID + "-tab-" + (tab.ID));
-  attr(e0, "2", ((model.TabsUI).Value == (tab.ID) ? "true" : ""));
-  attr(e0, "3", (model.TabsUI).Value != (tab.ID));
+  attr(e0, "0", (model.TabsState).ID + "-panel-" + (tab.ID));
+  attr(e0, "1", (model.TabsState).ID + "-tab-" + (tab.ID));
+  attr(e0, "2", ((model.TabsState).Value == (tab.ID) ? "true" : ""));
+  attr(e0, "3", (model.TabsState).Value != (tab.ID));
   text(e0, "0", tab.Panel);
   return e0;
 }, (node, tab, i) => {
-  attr(node, "0", (model.TabsUI).ID + "-panel-" + (tab.ID));
-  attr(node, "1", (model.TabsUI).ID + "-tab-" + (tab.ID));
-  attr(node, "2", ((model.TabsUI).Value == (tab.ID) ? "true" : ""));
-  attr(node, "3", (model.TabsUI).Value != (tab.ID));
+  attr(node, "0", (model.TabsState).ID + "-panel-" + (tab.ID));
+  attr(node, "1", (model.TabsState).ID + "-tab-" + (tab.ID));
+  attr(node, "2", ((model.TabsState).Value == (tab.ID) ? "true" : ""));
+  attr(node, "3", (model.TabsState).Value != (tab.ID));
   text(node, "0", tab.Panel);
 });
 renderList3(model.Tabs);
  },
     (region) => {  });
-  ifBlock(root, "24",
+  ifBlock(root, "18",
     model.Page == "tabs",
     () => { const frag = document.createDocumentFragment();
-    const e95 = document.createElement("section");
-    e95.setAttribute("class", "demo");
-    e95.setAttribute("data-example", "kit");
-    const e96 = document.createElement("h2");
-    e96.appendChild(document.createTextNode("Styled kit"));
-    e95.appendChild(e96);
-    const e97 = document.createElement("p");
-    e97.setAttribute("class", "demo-note");
-    e97.appendChild(document.createTextNode("kit.Tabs adds the theme tab list, trigger, and panel classes."));
-    e95.appendChild(e97);
-    const e98 = document.createElement("div");
-    e98.setAttribute("data-part", "tabs");
-    e98.setAttribute("data-gothic-attr-89", "data-value");
-    e98.setAttribute("data-gothic-attr-90", "class");
-    const e99 = document.createElement("div");
-    e99.setAttribute("data-part", "tabs-list");
-    e99.setAttribute("role", "tablist");
-    e99.setAttribute("data-gothic-attr-91", "aria-label");
-    e99.setAttribute("data-gothic-roving", "1");
-    e99.setAttribute("data-gothic-attr-92", "class");
-    e99.appendChild(document.createComment("g:each:4:open"));
-    e99.appendChild(document.createComment("g:each:4:close"));
-    e98.appendChild(e99);
-    e98.appendChild(document.createComment("g:each:5:open"));
-    e98.appendChild(document.createComment("g:each:5:close"));
-    e95.appendChild(e98);
-  frag.appendChild(e95);
+    const e52 = document.createElement("p");
+    e52.setAttribute("class", "server-count");
+    e52.appendChild(document.createTextNode("Active: "));
+    e52.appendChild(document.createComment("g:text:7:open"));
+    e52.appendChild(document.createTextNode(String(model.TabsState.Value)));
+    e52.appendChild(document.createComment("g:text:7:close"));
+  frag.appendChild(e52);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   attr(region, "89", ((model.TabsKit)).Value);
-  attr(region, "90", "flex flex-col gap-2 " + (""));
-  attr(region, "91", ((("Account settings")) ?? ""));
-  roving(region, "1", "[role=tab]", true);
-  attr(region, "92", "inline-flex items-center gap-1 rounded-lg bg-[var(--kit-muted)] p-1 " + (""));
-  const renderList4 = list(region, "4", (tab, i) => {
-  const e0 = document.createElement("button");
-  e0.setAttribute("data-part", "tabs-trigger");
-  e0.setAttribute("type", "button");
-  e0.setAttribute("role", "tab");
-  e0.setAttribute("data-gothic-attr-0", "id");
-  e0.setAttribute("data-gothic-attr-1", "aria-controls");
-  e0.setAttribute("data-gothic-attr-2", "aria-selected");
-  e0.setAttribute("data-gothic-attr-3", "data-active");
-  e0.setAttribute("data-gothic-attr-4", "data-disabled");
-  e0.setAttribute("data-gothic-attr-5", "tabindex");
-  e0.setAttribute("data-gothic-attr-6", "disabled");
-  e0.setAttribute("data-gothic-attr-7", "class");
-  e0.setAttribute("data-gothic-on", "0");
-  e0.appendChild(document.createComment("g:text:0:open"));
-  e0.appendChild(document.createTextNode(String(tab.Label)));
-  e0.appendChild(document.createComment("g:text:0:close"));
-  attr(e0, "0", ((model.TabsKit)).ID + "-tab-" + ((tab.ID)));
-  attr(e0, "1", ((model.TabsKit)).ID + "-panel-" + ((tab.ID)));
-  attr(e0, "2", (((model.TabsKit)).Value == ((tab.ID)) ? "true" : "false"));
-  attr(e0, "3", (((model.TabsKit)).Value == ((tab.ID)) ? "true" : ""));
-  attr(e0, "4", (((null)) != null && ((null)) ? "true" : ""));
-  attr(e0, "5", (((model.TabsKit)).Value == ((tab.ID)) ? "0" : "-1"));
-  attr(e0, "6", ((null)) != null && ((null)));
-  attr(e0, "7", "inline-flex h-8 items-center justify-center rounded-md px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--kit-ring)] data-[active=true]:bg-[var(--kit-background)] data-[active=true]:text-[var(--kit-foreground)] data-[active=true]:shadow-sm disabled:pointer-events-none disabled:opacity-50 " + (""));
-  on(e0, "0", "click", (event) => dispatch({tag: "TabsValueChanged", ID: ((model.TabsKit)).ID, Value: ((tab.ID))}));
-  text(e0, "0", tab.Label);
-  return e0;
-}, (node, tab, i) => {
-  attr(node, "0", ((model.TabsKit)).ID + "-tab-" + ((tab.ID)));
-  attr(node, "1", ((model.TabsKit)).ID + "-panel-" + ((tab.ID)));
-  attr(node, "2", (((model.TabsKit)).Value == ((tab.ID)) ? "true" : "false"));
-  attr(node, "3", (((model.TabsKit)).Value == ((tab.ID)) ? "true" : ""));
-  attr(node, "4", (((null)) != null && ((null)) ? "true" : ""));
-  attr(node, "5", (((model.TabsKit)).Value == ((tab.ID)) ? "0" : "-1"));
-  attr(node, "6", ((null)) != null && ((null)));
-  attr(node, "7", "inline-flex h-8 items-center justify-center rounded-md px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--kit-ring)] data-[active=true]:bg-[var(--kit-background)] data-[active=true]:text-[var(--kit-foreground)] data-[active=true]:shadow-sm disabled:pointer-events-none disabled:opacity-50 " + (""));
-  on(node, "0", "click", (event) => dispatch({tag: "TabsValueChanged", ID: ((model.TabsKit)).ID, Value: ((tab.ID))}));
-  text(node, "0", tab.Label);
-});
-renderList4(model.Tabs);
-  const renderList5 = list(region, "5", (tab, i) => {
-  const e0 = document.createElement("div");
-  e0.setAttribute("data-part", "tabs-panel");
-  e0.setAttribute("role", "tabpanel");
-  e0.setAttribute("data-gothic-attr-0", "id");
-  e0.setAttribute("data-gothic-attr-1", "aria-labelledby");
-  e0.setAttribute("data-gothic-attr-2", "data-active");
-  e0.setAttribute("data-gothic-attr-3", "hidden");
-  e0.setAttribute("data-gothic-attr-4", "class");
-  e0.appendChild(document.createComment("g:text:0:open"));
-  e0.appendChild(document.createTextNode(String(tab.Panel)));
-  e0.appendChild(document.createComment("g:text:0:close"));
-  attr(e0, "0", ((model.TabsKit)).ID + "-panel-" + ((tab.ID)));
-  attr(e0, "1", ((model.TabsKit)).ID + "-tab-" + ((tab.ID)));
-  attr(e0, "2", (((model.TabsKit)).Value == ((tab.ID)) ? "true" : ""));
-  attr(e0, "3", ((model.TabsKit)).Value != ((tab.ID)));
-  attr(e0, "4", "rounded-lg border border-[var(--kit-border)] bg-[var(--kit-card)] p-4 text-sm " + (""));
-  text(e0, "0", tab.Panel);
-  return e0;
-}, (node, tab, i) => {
-  attr(node, "0", ((model.TabsKit)).ID + "-panel-" + ((tab.ID)));
-  attr(node, "1", ((model.TabsKit)).ID + "-tab-" + ((tab.ID)));
-  attr(node, "2", (((model.TabsKit)).Value == ((tab.ID)) ? "true" : ""));
-  attr(node, "3", ((model.TabsKit)).Value != ((tab.ID)));
-  attr(node, "4", "rounded-lg border border-[var(--kit-border)] bg-[var(--kit-card)] p-4 text-sm " + (""));
-  text(node, "0", tab.Panel);
-});
-renderList5(model.Tabs);
+    (region) => {   text(region, "7", model.TabsState.Value);
  },
     (region) => {  });
-  ifBlock(root, "25",
-    model.Page == "tabs",
-    () => { const frag = document.createDocumentFragment();
-    const e100 = document.createElement("p");
-    e100.setAttribute("class", "server-count");
-    e100.appendChild(document.createTextNode("ui active: "));
-    e100.appendChild(document.createComment("g:text:12:open"));
-    e100.appendChild(document.createTextNode(String(model.TabsUI.Value)));
-    e100.appendChild(document.createComment("g:text:12:close"));
-    e100.appendChild(document.createTextNode(" | kit active: "));
-    e100.appendChild(document.createComment("g:text:13:open"));
-    e100.appendChild(document.createTextNode(String(model.TabsKit.Value)));
-    e100.appendChild(document.createComment("g:text:13:close"));
-  frag.appendChild(e100);
-  return frag; },
-    () => { const frag = document.createDocumentFragment();
-  return frag; },
-    (region) => {   text(region, "12", model.TabsUI.Value);
-  text(region, "13", model.TabsKit.Value);
- },
-    (region) => {  });
-  ifBlock(root, "26",
+  ifBlock(root, "19",
     model.Page == "accordion",
     () => { const frag = document.createDocumentFragment();
-    const e101 = document.createElement("header");
-    e101.setAttribute("class", "page-head");
-    const e102 = document.createElement("p");
-    e102.setAttribute("class", "eyebrow");
-    e102.appendChild(document.createTextNode("primitive"));
-    e101.appendChild(e102);
-    const e103 = document.createElement("h1");
-    e103.appendChild(document.createTextNode("Accordion"));
-    e101.appendChild(e103);
-  frag.appendChild(e101);
+    const e53 = document.createElement("header");
+    e53.setAttribute("class", "page-head");
+    const e54 = document.createElement("p");
+    e54.setAttribute("class", "eyebrow");
+    e54.appendChild(document.createTextNode("primitive"));
+    e53.appendChild(e54);
+    const e55 = document.createElement("h1");
+    e55.appendChild(document.createTextNode("Accordion"));
+    e53.appendChild(e55);
+  frag.appendChild(e53);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {  },
     (region) => {  });
-  ifBlock(root, "27",
+  ifBlock(root, "20",
     model.Page == "accordion",
     () => { const frag = document.createDocumentFragment();
-    const e104 = document.createElement("section");
-    e104.setAttribute("class", "demo");
-    e104.setAttribute("data-example", "headless");
-    const e105 = document.createElement("h2");
-    e105.appendChild(document.createTextNode("Headless ui"));
-    e104.appendChild(e105);
-    const e106 = document.createElement("p");
-    e106.setAttribute("class", "demo-note");
-    e106.appendChild(document.createTextNode("ui.Accordion toggles panels from AccordionState.Value."));
-    e104.appendChild(e106);
-    const e107 = document.createElement("div");
-    e107.setAttribute("class", "ui-demo");
-    const e108 = document.createElement("div");
-    e108.setAttribute("data-part", "accordion");
-    e108.appendChild(document.createComment("g:each:6:open"));
-    e108.appendChild(document.createComment("g:each:6:close"));
-    e107.appendChild(e108);
-    e104.appendChild(e107);
-  frag.appendChild(e104);
+    const e56 = document.createElement("section");
+    e56.setAttribute("class", "demo");
+    const e57 = document.createElement("div");
+    e57.setAttribute("class", "ui-demo");
+    const e58 = document.createElement("div");
+    e58.setAttribute("data-part", "accordion");
+    e58.appendChild(document.createComment("g:each:4:open"));
+    e58.appendChild(document.createComment("g:each:4:close"));
+    e57.appendChild(e58);
+    e56.appendChild(e57);
+  frag.appendChild(e56);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   const renderList6 = list(region, "6", (item, i) => {
+    (region) => {   const renderList4 = list(region, "4", (item, i) => {
   const e0 = document.createElement("div");
   e0.setAttribute("data-part", "accordion-item");
   e0.setAttribute("data-gothic-attr-0", "data-value");
@@ -1118,1008 +632,535 @@ renderList5(model.Tabs);
   e2.appendChild(document.createComment("g:text:1:close"));
   e0.appendChild(e2);
   attr(e0, "0", (item.ID));
-  attr(e0, "1", ((model.AccordionUI).Value == (item.ID) ? "true" : ""));
-  attr(e0, "2", (model.AccordionUI).ID + "-trigger-" + (item.ID));
-  attr(e0, "3", (model.AccordionUI).ID + "-panel-" + (item.ID));
-  attr(e0, "4", ((model.AccordionUI).Value == (item.ID) ? "true" : "false"));
-  attr(e0, "5", ((model.AccordionUI).Value == (item.ID) ? "true" : ""));
+  attr(e0, "1", ((model.AccordionState).Value == (item.ID) ? "true" : ""));
+  attr(e0, "2", (model.AccordionState).ID + "-trigger-" + (item.ID));
+  attr(e0, "3", (model.AccordionState).ID + "-panel-" + (item.ID));
+  attr(e0, "4", ((model.AccordionState).Value == (item.ID) ? "true" : "false"));
+  attr(e0, "5", ((model.AccordionState).Value == (item.ID) ? "true" : ""));
   attr(e0, "6", ((null) != null && (null) ? "true" : ""));
   attr(e0, "7", (null) != null && (null));
-  on(e0, "0", "click", (event) => dispatch({tag: "AccordionValueChanged", ID: (model.AccordionUI).ID, Value: ((model.AccordionUI).Value == (item.ID) ? "" : (item.ID))}));
+  on(e0, "0", "click", (event) => dispatch({tag: "AccordionValueChanged", ID: (model.AccordionState).ID, Value: ((model.AccordionState).Value == (item.ID) ? "" : (item.ID))}));
   text(e0, "0", item.Title);
-  attr(e0, "8", (model.AccordionUI).ID + "-panel-" + (item.ID));
-  attr(e0, "9", (model.AccordionUI).ID + "-trigger-" + (item.ID));
-  attr(e0, "10", ((model.AccordionUI).Value == (item.ID) ? "true" : ""));
-  attr(e0, "11", (model.AccordionUI).Value != (item.ID));
+  attr(e0, "8", (model.AccordionState).ID + "-panel-" + (item.ID));
+  attr(e0, "9", (model.AccordionState).ID + "-trigger-" + (item.ID));
+  attr(e0, "10", ((model.AccordionState).Value == (item.ID) ? "true" : ""));
+  attr(e0, "11", (model.AccordionState).Value != (item.ID));
   text(e0, "1", item.Body);
   return e0;
 }, (node, item, i) => {
   attr(node, "0", (item.ID));
-  attr(node, "1", ((model.AccordionUI).Value == (item.ID) ? "true" : ""));
-  attr(node, "2", (model.AccordionUI).ID + "-trigger-" + (item.ID));
-  attr(node, "3", (model.AccordionUI).ID + "-panel-" + (item.ID));
-  attr(node, "4", ((model.AccordionUI).Value == (item.ID) ? "true" : "false"));
-  attr(node, "5", ((model.AccordionUI).Value == (item.ID) ? "true" : ""));
+  attr(node, "1", ((model.AccordionState).Value == (item.ID) ? "true" : ""));
+  attr(node, "2", (model.AccordionState).ID + "-trigger-" + (item.ID));
+  attr(node, "3", (model.AccordionState).ID + "-panel-" + (item.ID));
+  attr(node, "4", ((model.AccordionState).Value == (item.ID) ? "true" : "false"));
+  attr(node, "5", ((model.AccordionState).Value == (item.ID) ? "true" : ""));
   attr(node, "6", ((null) != null && (null) ? "true" : ""));
   attr(node, "7", (null) != null && (null));
-  on(node, "0", "click", (event) => dispatch({tag: "AccordionValueChanged", ID: (model.AccordionUI).ID, Value: ((model.AccordionUI).Value == (item.ID) ? "" : (item.ID))}));
+  on(node, "0", "click", (event) => dispatch({tag: "AccordionValueChanged", ID: (model.AccordionState).ID, Value: ((model.AccordionState).Value == (item.ID) ? "" : (item.ID))}));
   text(node, "0", item.Title);
-  attr(node, "8", (model.AccordionUI).ID + "-panel-" + (item.ID));
-  attr(node, "9", (model.AccordionUI).ID + "-trigger-" + (item.ID));
-  attr(node, "10", ((model.AccordionUI).Value == (item.ID) ? "true" : ""));
-  attr(node, "11", (model.AccordionUI).Value != (item.ID));
+  attr(node, "8", (model.AccordionState).ID + "-panel-" + (item.ID));
+  attr(node, "9", (model.AccordionState).ID + "-trigger-" + (item.ID));
+  attr(node, "10", ((model.AccordionState).Value == (item.ID) ? "true" : ""));
+  attr(node, "11", (model.AccordionState).Value != (item.ID));
   text(node, "1", item.Body);
 });
-renderList6(model.Accordion);
+renderList4(model.Accordion);
  },
     (region) => {  });
-  ifBlock(root, "28",
+  ifBlock(root, "21",
     model.Page == "accordion",
     () => { const frag = document.createDocumentFragment();
-    const e109 = document.createElement("section");
-    e109.setAttribute("class", "demo");
-    e109.setAttribute("data-example", "kit");
-    const e110 = document.createElement("h2");
-    e110.appendChild(document.createTextNode("Styled kit"));
-    e109.appendChild(e110);
-    const e111 = document.createElement("p");
-    e111.setAttribute("class", "demo-note");
-    e111.appendChild(document.createTextNode("kit.Accordion adds the theme card and divider styles."));
-    e109.appendChild(e111);
-    const e112 = document.createElement("div");
-    e112.setAttribute("data-part", "accordion");
-    e112.setAttribute("data-gothic-attr-93", "class");
-    e112.appendChild(document.createComment("g:each:7:open"));
-    e112.appendChild(document.createComment("g:each:7:close"));
-    e109.appendChild(e112);
-  frag.appendChild(e109);
+    const e59 = document.createElement("p");
+    e59.setAttribute("class", "server-count");
+    e59.appendChild(document.createTextNode("Open: "));
+    e59.appendChild(document.createComment("g:text:8:open"));
+    e59.appendChild(document.createTextNode(String(model.AccordionState.Value)));
+    e59.appendChild(document.createComment("g:text:8:close"));
+  frag.appendChild(e59);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   attr(region, "93", "flex flex-col divide-y divide-[var(--kit-border)] rounded-lg border border-[var(--kit-border)] bg-[var(--kit-card)] " + (""));
-  const renderList7 = list(region, "7", (item, i) => {
-  const e0 = document.createElement("div");
-  e0.setAttribute("data-part", "accordion-item");
-  e0.setAttribute("data-gothic-attr-0", "data-value");
-  e0.setAttribute("data-gothic-attr-1", "data-open");
-  e0.setAttribute("data-gothic-attr-2", "class");
-  const e1 = document.createElement("button");
-  e1.setAttribute("data-part", "accordion-trigger");
-  e1.setAttribute("type", "button");
-  e1.setAttribute("data-gothic-attr-3", "id");
-  e1.setAttribute("data-gothic-attr-4", "aria-controls");
-  e1.setAttribute("data-gothic-attr-5", "aria-expanded");
-  e1.setAttribute("data-gothic-attr-6", "data-expanded");
-  e1.setAttribute("data-gothic-attr-7", "data-disabled");
-  e1.setAttribute("data-gothic-attr-8", "disabled");
-  e1.setAttribute("data-gothic-attr-9", "class");
-  e1.setAttribute("data-gothic-on", "0");
-  e1.appendChild(document.createComment("g:text:0:open"));
-  e1.appendChild(document.createTextNode(String(item.Title)));
-  e1.appendChild(document.createComment("g:text:0:close"));
-  e0.appendChild(e1);
-  const e2 = document.createElement("div");
-  e2.setAttribute("data-part", "accordion-panel");
-  e2.setAttribute("role", "region");
-  e2.setAttribute("data-gothic-attr-10", "id");
-  e2.setAttribute("data-gothic-attr-11", "aria-labelledby");
-  e2.setAttribute("data-gothic-attr-12", "data-open");
-  e2.setAttribute("data-gothic-attr-13", "hidden");
-  e2.setAttribute("data-gothic-attr-14", "class");
-  e2.appendChild(document.createComment("g:text:1:open"));
-  e2.appendChild(document.createTextNode(String(item.Body)));
-  e2.appendChild(document.createComment("g:text:1:close"));
-  e0.appendChild(e2);
-  attr(e0, "0", ((item.ID)));
-  attr(e0, "1", (((model.AccordionKit)).Value == ((item.ID)) ? "true" : ""));
-  attr(e0, "2", "px-4 " + (""));
-  attr(e0, "3", ((model.AccordionKit)).ID + "-trigger-" + ((item.ID)));
-  attr(e0, "4", ((model.AccordionKit)).ID + "-panel-" + ((item.ID)));
-  attr(e0, "5", (((model.AccordionKit)).Value == ((item.ID)) ? "true" : "false"));
-  attr(e0, "6", (((model.AccordionKit)).Value == ((item.ID)) ? "true" : ""));
-  attr(e0, "7", (((null)) != null && ((null)) ? "true" : ""));
-  attr(e0, "8", ((null)) != null && ((null)));
-  attr(e0, "9", "flex w-full items-center justify-between py-3 text-left text-sm font-medium text-[var(--kit-foreground)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--kit-ring)] disabled:pointer-events-none disabled:opacity-50 " + (""));
-  on(e0, "0", "click", (event) => dispatch({tag: "AccordionValueChanged", ID: ((model.AccordionKit)).ID, Value: (((model.AccordionKit)).Value == ((item.ID)) ? "" : ((item.ID)))}));
-  text(e0, "0", item.Title);
-  attr(e0, "10", ((model.AccordionKit)).ID + "-panel-" + ((item.ID)));
-  attr(e0, "11", ((model.AccordionKit)).ID + "-trigger-" + ((item.ID)));
-  attr(e0, "12", (((model.AccordionKit)).Value == ((item.ID)) ? "true" : ""));
-  attr(e0, "13", ((model.AccordionKit)).Value != ((item.ID)));
-  attr(e0, "14", "pb-4 text-sm text-[var(--kit-muted-foreground)] " + (""));
-  text(e0, "1", item.Body);
-  return e0;
-}, (node, item, i) => {
-  attr(node, "0", ((item.ID)));
-  attr(node, "1", (((model.AccordionKit)).Value == ((item.ID)) ? "true" : ""));
-  attr(node, "2", "px-4 " + (""));
-  attr(node, "3", ((model.AccordionKit)).ID + "-trigger-" + ((item.ID)));
-  attr(node, "4", ((model.AccordionKit)).ID + "-panel-" + ((item.ID)));
-  attr(node, "5", (((model.AccordionKit)).Value == ((item.ID)) ? "true" : "false"));
-  attr(node, "6", (((model.AccordionKit)).Value == ((item.ID)) ? "true" : ""));
-  attr(node, "7", (((null)) != null && ((null)) ? "true" : ""));
-  attr(node, "8", ((null)) != null && ((null)));
-  attr(node, "9", "flex w-full items-center justify-between py-3 text-left text-sm font-medium text-[var(--kit-foreground)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--kit-ring)] disabled:pointer-events-none disabled:opacity-50 " + (""));
-  on(node, "0", "click", (event) => dispatch({tag: "AccordionValueChanged", ID: ((model.AccordionKit)).ID, Value: (((model.AccordionKit)).Value == ((item.ID)) ? "" : ((item.ID)))}));
-  text(node, "0", item.Title);
-  attr(node, "10", ((model.AccordionKit)).ID + "-panel-" + ((item.ID)));
-  attr(node, "11", ((model.AccordionKit)).ID + "-trigger-" + ((item.ID)));
-  attr(node, "12", (((model.AccordionKit)).Value == ((item.ID)) ? "true" : ""));
-  attr(node, "13", ((model.AccordionKit)).Value != ((item.ID)));
-  attr(node, "14", "pb-4 text-sm text-[var(--kit-muted-foreground)] " + (""));
-  text(node, "1", item.Body);
-});
-renderList7(model.Accordion);
+    (region) => {   text(region, "8", model.AccordionState.Value);
  },
     (region) => {  });
-  ifBlock(root, "29",
-    model.Page == "accordion",
-    () => { const frag = document.createDocumentFragment();
-    const e113 = document.createElement("p");
-    e113.setAttribute("class", "server-count");
-    e113.appendChild(document.createTextNode("ui open: "));
-    e113.appendChild(document.createComment("g:text:14:open"));
-    e113.appendChild(document.createTextNode(String(model.AccordionUI.Value)));
-    e113.appendChild(document.createComment("g:text:14:close"));
-    e113.appendChild(document.createTextNode(" | kit open: "));
-    e113.appendChild(document.createComment("g:text:15:open"));
-    e113.appendChild(document.createTextNode(String(model.AccordionKit.Value)));
-    e113.appendChild(document.createComment("g:text:15:close"));
-  frag.appendChild(e113);
-  return frag; },
-    () => { const frag = document.createDocumentFragment();
-  return frag; },
-    (region) => {   text(region, "14", model.AccordionUI.Value);
-  text(region, "15", model.AccordionKit.Value);
- },
-    (region) => {  });
-  ifBlock(root, "30",
+  ifBlock(root, "22",
     model.Page == "combobox",
     () => { const frag = document.createDocumentFragment();
-    const e114 = document.createElement("header");
-    e114.setAttribute("class", "page-head");
-    const e115 = document.createElement("p");
-    e115.setAttribute("class", "eyebrow");
-    e115.appendChild(document.createTextNode("primitive"));
-    e114.appendChild(e115);
-    const e116 = document.createElement("h1");
-    e116.appendChild(document.createTextNode("Combobox"));
-    e114.appendChild(e116);
-  frag.appendChild(e114);
+    const e60 = document.createElement("header");
+    e60.setAttribute("class", "page-head");
+    const e61 = document.createElement("p");
+    e61.setAttribute("class", "eyebrow");
+    e61.appendChild(document.createTextNode("primitive"));
+    e60.appendChild(e61);
+    const e62 = document.createElement("h1");
+    e62.appendChild(document.createTextNode("Combobox"));
+    e60.appendChild(e62);
+  frag.appendChild(e60);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {  },
     (region) => {  });
-  ifBlock(root, "31",
+  ifBlock(root, "23",
     model.Page == "combobox",
     () => { const frag = document.createDocumentFragment();
-    const e117 = document.createElement("section");
-    e117.setAttribute("class", "demo");
-    e117.setAttribute("data-example", "headless");
-    const e118 = document.createElement("h2");
-    e118.appendChild(document.createTextNode("Headless ui"));
-    e117.appendChild(e118);
-    const e119 = document.createElement("p");
-    e119.setAttribute("class", "demo-note");
-    e119.appendChild(document.createTextNode("ui.Combobox keeps transient query, open, and highlight state in its component model."));
-    e117.appendChild(e119);
-    const e120 = document.createElement("div");
-    e120.setAttribute("class", "ui-demo");
-    const e121 = createCombobox("c0", {State: model.FruitUI, Items: model.Fruits, FieldLabel: "Fruit", Multiple: null, AriaLabel: null, Placeholder: "Pick a fruit", EmptyText: null, Name: "fruit-ui", Disabled: null, Required: null, Invalid: null, Clearable: true, ClearLabel: "Clear fruit", Class: ""});
-    e120.appendChild(e121);
-    e117.appendChild(e120);
-    const e122 = document.createElement("div");
-    e122.setAttribute("class", "ui-demo");
-    const e123 = createCombobox("c1", {State: model.FruitsMultiUI, Items: model.Fruits, FieldLabel: "Favourite fruits", Multiple: true, AriaLabel: null, Placeholder: "Pick several fruits", EmptyText: null, Name: "fruits-ui", Disabled: null, Required: null, Invalid: null, Clearable: true, ClearLabel: "Clear fruits", Class: ""});
-    e122.appendChild(e123);
-    e117.appendChild(e122);
-  frag.appendChild(e117);
+    const e63 = document.createElement("section");
+    e63.setAttribute("class", "demo");
+    const e64 = document.createElement("div");
+    e64.setAttribute("class", "ui-demo");
+    const e65 = createCombobox("c0", {State: model.Fruit, Items: model.Fruits, FieldLabel: "Fruit", Multiple: null, AriaLabel: null, Placeholder: "Pick a fruit", EmptyText: null, Name: "fruit", Disabled: null, Required: null, Invalid: null, Clearable: true, ClearLabel: "Clear fruit", Class: ""});
+    e64.appendChild(e65);
+    e63.appendChild(e64);
+    const e66 = document.createElement("div");
+    e66.setAttribute("class", "ui-demo");
+    const e67 = createCombobox("c1", {State: model.FruitsMulti, Items: model.Fruits, FieldLabel: "Favourite fruits", Multiple: true, AriaLabel: null, Placeholder: "Pick several fruits", EmptyText: null, Name: "fruits", Disabled: null, Required: null, Invalid: null, Clearable: true, ClearLabel: "Clear fruits", Class: ""});
+    e66.appendChild(e67);
+    e63.appendChild(e66);
+  frag.appendChild(e63);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {   const gc1Node = region.querySelector('[data-gothic-component-id="c0"]');
 let gc1Inst = gc1Node && gc1Node.__gothicInstances && gc1Node.__gothicInstances["c0"];
 if (!gc1Inst) {
-  gc1Inst = mountCombobox(gc1Node, {State: model.FruitUI, Items: model.Fruits, FieldLabel: "Fruit", Multiple: null, AriaLabel: null, Placeholder: "Pick a fruit", EmptyText: null, Name: "fruit-ui", Disabled: null, Required: null, Invalid: null, Clearable: true, ClearLabel: "Clear fruit", Class: ""}, dispatch);
+  gc1Inst = mountCombobox(gc1Node, {State: model.Fruit, Items: model.Fruits, FieldLabel: "Fruit", Multiple: null, AriaLabel: null, Placeholder: "Pick a fruit", EmptyText: null, Name: "fruit", Disabled: null, Required: null, Invalid: null, Clearable: true, ClearLabel: "Clear fruit", Class: ""}, dispatch);
   gc1Node.__gothicInstances = { "c0": gc1Inst };
 } else {
-  gc1Inst.updateProps({State: model.FruitUI, Items: model.Fruits, FieldLabel: "Fruit", Multiple: null, AriaLabel: null, Placeholder: "Pick a fruit", EmptyText: null, Name: "fruit-ui", Disabled: null, Required: null, Invalid: null, Clearable: true, ClearLabel: "Clear fruit", Class: ""});
+  gc1Inst.updateProps({State: model.Fruit, Items: model.Fruits, FieldLabel: "Fruit", Multiple: null, AriaLabel: null, Placeholder: "Pick a fruit", EmptyText: null, Name: "fruit", Disabled: null, Required: null, Invalid: null, Clearable: true, ClearLabel: "Clear fruit", Class: ""});
 }
   const gc2Node = region.querySelector('[data-gothic-component-id="c1"]');
 let gc2Inst = gc2Node && gc2Node.__gothicInstances && gc2Node.__gothicInstances["c1"];
 if (!gc2Inst) {
-  gc2Inst = mountCombobox(gc2Node, {State: model.FruitsMultiUI, Items: model.Fruits, FieldLabel: "Favourite fruits", Multiple: true, AriaLabel: null, Placeholder: "Pick several fruits", EmptyText: null, Name: "fruits-ui", Disabled: null, Required: null, Invalid: null, Clearable: true, ClearLabel: "Clear fruits", Class: ""}, dispatch);
+  gc2Inst = mountCombobox(gc2Node, {State: model.FruitsMulti, Items: model.Fruits, FieldLabel: "Favourite fruits", Multiple: true, AriaLabel: null, Placeholder: "Pick several fruits", EmptyText: null, Name: "fruits", Disabled: null, Required: null, Invalid: null, Clearable: true, ClearLabel: "Clear fruits", Class: ""}, dispatch);
   gc2Node.__gothicInstances = { "c1": gc2Inst };
 } else {
-  gc2Inst.updateProps({State: model.FruitsMultiUI, Items: model.Fruits, FieldLabel: "Favourite fruits", Multiple: true, AriaLabel: null, Placeholder: "Pick several fruits", EmptyText: null, Name: "fruits-ui", Disabled: null, Required: null, Invalid: null, Clearable: true, ClearLabel: "Clear fruits", Class: ""});
+  gc2Inst.updateProps({State: model.FruitsMulti, Items: model.Fruits, FieldLabel: "Favourite fruits", Multiple: true, AriaLabel: null, Placeholder: "Pick several fruits", EmptyText: null, Name: "fruits", Disabled: null, Required: null, Invalid: null, Clearable: true, ClearLabel: "Clear fruits", Class: ""});
 }
  },
     (region) => {  });
-  ifBlock(root, "32",
+  ifBlock(root, "24",
     model.Page == "combobox",
     () => { const frag = document.createDocumentFragment();
-    const e124 = document.createElement("section");
-    e124.setAttribute("class", "demo");
-    e124.setAttribute("data-example", "kit");
-    const e125 = document.createElement("h2");
-    e125.appendChild(document.createTextNode("Styled kit"));
-    e124.appendChild(e125);
-    const e126 = document.createElement("p");
-    e126.setAttribute("class", "demo-note");
-    e126.appendChild(document.createTextNode("kit.Combobox applies the theme spacing, borders, and text colors."));
-    e124.appendChild(e126);
-    const e127 = createCombobox("c2", {State: (model.FruitKit), Items: (model.Fruits), FieldLabel: ("Fruit"), Multiple: (null), AriaLabel: (null), Placeholder: ("Pick a fruit"), EmptyText: (null), Name: ("fruit-kit"), Disabled: (null), Required: (null), Invalid: (null), Clearable: (true), ClearLabel: ("Clear fruit"), Class: "flex flex-col gap-1.5 text-sm text-[var(--kit-foreground)] " + ("")});
-    e124.appendChild(e127);
-    const e128 = createCombobox("c3", {State: (model.FruitsMultiKit), Items: (model.Fruits), FieldLabel: ("Favourite fruits"), Multiple: (true), AriaLabel: (null), Placeholder: ("Pick several fruits"), EmptyText: (null), Name: ("fruits-kit"), Disabled: (null), Required: (null), Invalid: (null), Clearable: (true), ClearLabel: ("Clear fruits"), Class: "flex flex-col gap-1.5 text-sm text-[var(--kit-foreground)] " + ("")});
-    e124.appendChild(e128);
-  frag.appendChild(e124);
+    const e68 = document.createElement("p");
+    e68.setAttribute("class", "server-count");
+    e68.appendChild(document.createTextNode("Selected: "));
+    e68.appendChild(document.createComment("g:text:9:open"));
+    e68.appendChild(document.createTextNode(String(model.Fruit.Value)));
+    e68.appendChild(document.createComment("g:text:9:close"));
+  frag.appendChild(e68);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   const gc3Node = region.querySelector('[data-gothic-component-id="c2"]');
-let gc3Inst = gc3Node && gc3Node.__gothicInstances && gc3Node.__gothicInstances["c2"];
-if (!gc3Inst) {
-  gc3Inst = mountCombobox(gc3Node, {State: (model.FruitKit), Items: (model.Fruits), FieldLabel: ("Fruit"), Multiple: (null), AriaLabel: (null), Placeholder: ("Pick a fruit"), EmptyText: (null), Name: ("fruit-kit"), Disabled: (null), Required: (null), Invalid: (null), Clearable: (true), ClearLabel: ("Clear fruit"), Class: "flex flex-col gap-1.5 text-sm text-[var(--kit-foreground)] " + ("")}, dispatch);
-  gc3Node.__gothicInstances = { "c2": gc3Inst };
-} else {
-  gc3Inst.updateProps({State: (model.FruitKit), Items: (model.Fruits), FieldLabel: ("Fruit"), Multiple: (null), AriaLabel: (null), Placeholder: ("Pick a fruit"), EmptyText: (null), Name: ("fruit-kit"), Disabled: (null), Required: (null), Invalid: (null), Clearable: (true), ClearLabel: ("Clear fruit"), Class: "flex flex-col gap-1.5 text-sm text-[var(--kit-foreground)] " + ("")});
-}
-  const gc4Node = region.querySelector('[data-gothic-component-id="c3"]');
-let gc4Inst = gc4Node && gc4Node.__gothicInstances && gc4Node.__gothicInstances["c3"];
-if (!gc4Inst) {
-  gc4Inst = mountCombobox(gc4Node, {State: (model.FruitsMultiKit), Items: (model.Fruits), FieldLabel: ("Favourite fruits"), Multiple: (true), AriaLabel: (null), Placeholder: ("Pick several fruits"), EmptyText: (null), Name: ("fruits-kit"), Disabled: (null), Required: (null), Invalid: (null), Clearable: (true), ClearLabel: ("Clear fruits"), Class: "flex flex-col gap-1.5 text-sm text-[var(--kit-foreground)] " + ("")}, dispatch);
-  gc4Node.__gothicInstances = { "c3": gc4Inst };
-} else {
-  gc4Inst.updateProps({State: (model.FruitsMultiKit), Items: (model.Fruits), FieldLabel: ("Favourite fruits"), Multiple: (true), AriaLabel: (null), Placeholder: ("Pick several fruits"), EmptyText: (null), Name: ("fruits-kit"), Disabled: (null), Required: (null), Invalid: (null), Clearable: (true), ClearLabel: ("Clear fruits"), Class: "flex flex-col gap-1.5 text-sm text-[var(--kit-foreground)] " + ("")});
-}
+    (region) => {   text(region, "9", model.Fruit.Value);
+ },
+    (region) => {  });
+  ifBlock(root, "25",
+    model.Page == "popover",
+    () => { const frag = document.createDocumentFragment();
+    const e69 = document.createElement("header");
+    e69.setAttribute("class", "page-head");
+    const e70 = document.createElement("p");
+    e70.setAttribute("class", "eyebrow");
+    e70.appendChild(document.createTextNode("primitive"));
+    e69.appendChild(e70);
+    const e71 = document.createElement("h1");
+    e71.appendChild(document.createTextNode("Popover"));
+    e69.appendChild(e71);
+  frag.appendChild(e69);
+  return frag; },
+    () => { const frag = document.createDocumentFragment();
+  return frag; },
+    (region) => {  },
+    (region) => {  });
+  ifBlock(root, "26",
+    model.Page == "popover",
+    () => { const frag = document.createDocumentFragment();
+    const e72 = document.createElement("section");
+    e72.setAttribute("class", "demo");
+    const e73 = document.createElement("div");
+    e73.setAttribute("class", "ui-demo");
+    const e74 = document.createElement("div");
+    e74.setAttribute("data-part", "popover");
+    e74.setAttribute("data-gothic-attr-35", "data-open");
+    const e75 = document.createElement("button");
+    e75.setAttribute("data-part", "popover-trigger");
+    e75.setAttribute("type", "button");
+    e75.setAttribute("data-gothic-attr-36", "id");
+    e75.setAttribute("data-gothic-attr-37", "popovertarget");
+    e75.setAttribute("data-gothic-attr-38", "aria-expanded");
+    e75.setAttribute("data-gothic-attr-39", "data-open");
+    e75.setAttribute("data-gothic-attr-40", "style");
+    e75.appendChild(document.createTextNode("Show popover"));
+    e74.appendChild(e75);
+    const e76 = document.createElement("div");
+    e76.setAttribute("data-part", "popover-content");
+    e76.setAttribute("data-gothic-attr-41", "id");
+    e76.setAttribute("popover", "auto");
+    e76.setAttribute("data-gothic-popover", "0");
+    e76.setAttribute("data-gothic-attr-42", "data-open");
+    e76.setAttribute("data-gothic-attr-43", "style");
+    e76.setAttribute("data-gothic-on", "8");
+    const e77 = document.createElement("strong");
+    e77.appendChild(document.createTextNode("Popover"));
+    e76.appendChild(e77);
+    const e78 = document.createElement("p");
+    e78.appendChild(document.createTextNode("Anchored content with light dismiss."));
+    e76.appendChild(e78);
+    e74.appendChild(e76);
+    e73.appendChild(e74);
+    e72.appendChild(e73);
+  frag.appendChild(e72);
+  return frag; },
+    () => { const frag = document.createDocumentFragment();
+  return frag; },
+    (region) => {   attr(region, "35", ((model.Popover).Open ? "true" : ""));
+  attr(region, "36", (model.Popover).ID + "-trigger");
+  attr(region, "37", (model.Popover).ID + "-content");
+  attr(region, "38", ((model.Popover).Open ? "true" : "false"));
+  attr(region, "39", ((model.Popover).Open ? "true" : ""));
+  attr(region, "40", "anchor-name: --" + (model.Popover).ID + "-anchor");
+  attr(region, "41", (model.Popover).ID + "-content");
+  popover(region, "0", (model.Popover).Open);
+  attr(region, "42", ((model.Popover).Open ? "true" : ""));
+  attr(region, "43", "position-anchor: --" + (model.Popover).ID + "-anchor; position-area: bottom span-right; inset: auto");
+  on(region, "8", "toggle", (event) => dispatch({tag: "PopoverOpenChanged", ID: (model.Popover).ID, Open: event.newState == "open"}));
+ },
+    (region) => {  });
+  ifBlock(root, "27",
+    model.Page == "popover",
+    () => { const frag = document.createDocumentFragment();
+    const e79 = document.createElement("p");
+    e79.setAttribute("class", "server-count");
+    e79.appendChild(document.createTextNode("Open: "));
+    e79.appendChild(document.createComment("g:text:10:open"));
+    e79.appendChild(document.createTextNode(String(model.Popover.Open)));
+    e79.appendChild(document.createComment("g:text:10:close"));
+  frag.appendChild(e79);
+  return frag; },
+    () => { const frag = document.createDocumentFragment();
+  return frag; },
+    (region) => {   text(region, "10", model.Popover.Open);
+ },
+    (region) => {  });
+  ifBlock(root, "28",
+    model.Page == "dialog",
+    () => { const frag = document.createDocumentFragment();
+    const e80 = document.createElement("header");
+    e80.setAttribute("class", "page-head");
+    const e81 = document.createElement("p");
+    e81.setAttribute("class", "eyebrow");
+    e81.appendChild(document.createTextNode("primitive"));
+    e80.appendChild(e81);
+    const e82 = document.createElement("h1");
+    e82.appendChild(document.createTextNode("Dialog"));
+    e80.appendChild(e82);
+  frag.appendChild(e80);
+  return frag; },
+    () => { const frag = document.createDocumentFragment();
+  return frag; },
+    (region) => {  },
+    (region) => {  });
+  ifBlock(root, "29",
+    model.Page == "dialog",
+    () => { const frag = document.createDocumentFragment();
+    const e83 = document.createElement("section");
+    e83.setAttribute("class", "demo");
+    const e84 = document.createElement("div");
+    e84.setAttribute("class", "ui-demo");
+    const e85 = document.createElement("div");
+    e85.setAttribute("data-part", "dialog");
+    e85.setAttribute("data-gothic-attr-44", "data-open");
+    const e86 = document.createElement("button");
+    e86.setAttribute("data-part", "dialog-trigger");
+    e86.setAttribute("type", "button");
+    e86.setAttribute("data-gothic-attr-45", "id");
+    e86.setAttribute("data-gothic-attr-46", "aria-haspopup");
+    e86.setAttribute("data-gothic-attr-47", "aria-expanded");
+    e86.setAttribute("data-gothic-attr-48", "data-open");
+    e86.setAttribute("data-gothic-on", "9");
+    e86.appendChild(document.createTextNode("Open dialog"));
+    e85.appendChild(e86);
+    const e87 = document.createElement("dialog");
+    e87.setAttribute("data-part", "dialog-panel");
+    e87.setAttribute("data-gothic-attr-49", "id");
+    e87.setAttribute("data-gothic-attr-50", "aria-labelledby");
+    e87.setAttribute("data-gothic-dialog", "0");
+    e87.setAttribute("data-gothic-attr-51", "data-open");
+    e87.setAttribute("data-gothic-on", "10 11");
+    const e88 = document.createElement("h2");
+    e88.setAttribute("data-part", "dialog-title");
+    e88.setAttribute("data-gothic-attr-52", "id");
+    e88.appendChild(document.createTextNode("Dialog"));
+    e87.appendChild(e88);
+    const e89 = document.createElement("p");
+    e89.setAttribute("data-part", "dialog-description");
+    e89.setAttribute("data-gothic-attr-53", "id");
+    e89.appendChild(document.createTextNode("Native dialog element controlled by DialogState."));
+    e87.appendChild(e89);
+    const e90 = document.createElement("button");
+    e90.setAttribute("data-part", "dialog-close");
+    e90.setAttribute("type", "button");
+    e90.setAttribute("data-gothic-on", "12");
+    e90.appendChild(document.createTextNode("Close"));
+    e87.appendChild(e90);
+    e85.appendChild(e87);
+    e84.appendChild(e85);
+    e83.appendChild(e84);
+  frag.appendChild(e83);
+  return frag; },
+    () => { const frag = document.createDocumentFragment();
+  return frag; },
+    (region) => {   attr(region, "44", ((model.Dialog).Open ? "true" : ""));
+  attr(region, "45", (model.Dialog).ID + "-trigger");
+  attr(region, "46", "dialog");
+  attr(region, "47", ((model.Dialog).Open ? "true" : "false"));
+  attr(region, "48", ((model.Dialog).Open ? "true" : ""));
+  on(region, "9", "click", (event) => dispatch({tag: "DialogOpenChanged", ID: (model.Dialog).ID, Open: true}));
+  attr(region, "49", (model.Dialog).ID + "-panel");
+  attr(region, "50", (model.Dialog).ID + "-title");
+  dialog(region, "0", (model.Dialog).Open);
+  attr(region, "51", ((model.Dialog).Open ? "true" : ""));
+  on(region, "10", "cancel", (event) => dispatch({tag: "DialogOpenChanged", ID: (model.Dialog).ID, Open: false}));
+  on(region, "11", "close", (event) => dispatch({tag: "DialogOpenChanged", ID: (model.Dialog).ID, Open: false}));
+  attr(region, "52", (model.Dialog).ID + "-title");
+  attr(region, "53", (model.Dialog).ID + "-description");
+  on(region, "12", "click", (event) => dispatch({tag: "DialogOpenChanged", ID: (model.Dialog).ID, Open: false}));
+ },
+    (region) => {  });
+  ifBlock(root, "30",
+    model.Page == "dialog",
+    () => { const frag = document.createDocumentFragment();
+    const e91 = document.createElement("p");
+    e91.setAttribute("class", "server-count");
+    e91.appendChild(document.createTextNode("Open: "));
+    e91.appendChild(document.createComment("g:text:11:open"));
+    e91.appendChild(document.createTextNode(String(model.Dialog.Open)));
+    e91.appendChild(document.createComment("g:text:11:close"));
+  frag.appendChild(e91);
+  return frag; },
+    () => { const frag = document.createDocumentFragment();
+  return frag; },
+    (region) => {   text(region, "11", model.Dialog.Open);
+ },
+    (region) => {  });
+  ifBlock(root, "31",
+    model.Page == "menu",
+    () => { const frag = document.createDocumentFragment();
+    const e92 = document.createElement("header");
+    e92.setAttribute("class", "page-head");
+    const e93 = document.createElement("p");
+    e93.setAttribute("class", "eyebrow");
+    e93.appendChild(document.createTextNode("primitive"));
+    e92.appendChild(e93);
+    const e94 = document.createElement("h1");
+    e94.appendChild(document.createTextNode("Menu"));
+    e92.appendChild(e94);
+  frag.appendChild(e92);
+  return frag; },
+    () => { const frag = document.createDocumentFragment();
+  return frag; },
+    (region) => {  },
+    (region) => {  });
+  ifBlock(root, "32",
+    model.Page == "menu",
+    () => { const frag = document.createDocumentFragment();
+    const e95 = document.createElement("section");
+    e95.setAttribute("class", "demo");
+    const e96 = document.createElement("div");
+    e96.setAttribute("class", "ui-demo");
+    const e97 = document.createElement("div");
+    e97.setAttribute("data-part", "menu");
+    e97.setAttribute("data-gothic-attr-54", "data-open");
+    const e98 = document.createElement("button");
+    e98.setAttribute("data-part", "menu-trigger");
+    e98.setAttribute("type", "button");
+    e98.setAttribute("data-gothic-attr-55", "id");
+    e98.setAttribute("aria-haspopup", "menu");
+    e98.setAttribute("data-gothic-attr-56", "aria-controls");
+    e98.setAttribute("data-gothic-attr-57", "aria-expanded");
+    e98.setAttribute("data-gothic-attr-58", "data-open");
+    e98.setAttribute("data-gothic-attr-59", "style");
+    e98.setAttribute("data-gothic-on", "13");
+    e98.appendChild(document.createTextNode("Actions"));
+    e97.appendChild(e98);
+    const e99 = document.createElement("div");
+    e99.setAttribute("data-part", "menu-popup");
+    e99.setAttribute("data-gothic-attr-60", "id");
+    e99.setAttribute("role", "menu");
+    e99.setAttribute("data-gothic-roving", "1");
+    e99.setAttribute("data-gothic-attr-61", "aria-labelledby");
+    e99.setAttribute("popover", "auto");
+    e99.setAttribute("data-gothic-popover", "1");
+    e99.setAttribute("data-gothic-attr-62", "data-open");
+    e99.setAttribute("data-gothic-attr-63", "style");
+    e99.setAttribute("data-gothic-on", "14");
+    const e100 = document.createElement("button");
+    e100.setAttribute("data-part", "menu-item");
+    e100.setAttribute("type", "button");
+    e100.setAttribute("role", "menuitem");
+    e100.setAttribute("data-gothic-attr-64", "data-value");
+    e100.setAttribute("data-gothic-attr-65", "data-selected");
+    e100.setAttribute("data-gothic-attr-66", "data-disabled");
+    e100.setAttribute("data-gothic-attr-67", "disabled");
+    e100.setAttribute("data-gothic-on", "15");
+    e100.appendChild(document.createTextNode("Copy"));
+    e99.appendChild(e100);
+    const e101 = document.createElement("button");
+    e101.setAttribute("data-part", "menu-item");
+    e101.setAttribute("type", "button");
+    e101.setAttribute("role", "menuitem");
+    e101.setAttribute("data-gothic-attr-68", "data-value");
+    e101.setAttribute("data-gothic-attr-69", "data-selected");
+    e101.setAttribute("data-gothic-attr-70", "data-disabled");
+    e101.setAttribute("data-gothic-attr-71", "disabled");
+    e101.setAttribute("data-gothic-on", "16");
+    e101.appendChild(document.createTextNode("Paste"));
+    e99.appendChild(e101);
+    const e102 = document.createElement("button");
+    e102.setAttribute("data-part", "menu-item");
+    e102.setAttribute("type", "button");
+    e102.setAttribute("role", "menuitem");
+    e102.setAttribute("data-gothic-attr-72", "data-value");
+    e102.setAttribute("data-gothic-attr-73", "data-selected");
+    e102.setAttribute("data-gothic-attr-74", "data-disabled");
+    e102.setAttribute("data-gothic-attr-75", "disabled");
+    e102.setAttribute("data-gothic-on", "17");
+    e102.appendChild(document.createTextNode("Delete"));
+    e99.appendChild(e102);
+    e97.appendChild(e99);
+    e96.appendChild(e97);
+    e95.appendChild(e96);
+  frag.appendChild(e95);
+  return frag; },
+    () => { const frag = document.createDocumentFragment();
+  return frag; },
+    (region) => {   attr(region, "54", ((model.Menu).Open ? "true" : ""));
+  attr(region, "55", (model.Menu).ID + "-trigger");
+  attr(region, "56", (model.Menu).ID + "-popup");
+  attr(region, "57", ((model.Menu).Open ? "true" : "false"));
+  attr(region, "58", ((model.Menu).Open ? "true" : ""));
+  attr(region, "59", "anchor-name: --" + (model.Menu).ID + "-anchor");
+  on(region, "13", "click", (event) => dispatch({tag: "MenuOpenChanged", ID: (model.Menu).ID, Open: !(model.Menu).Open}));
+  attr(region, "60", (model.Menu).ID + "-popup");
+  roving(region, "1", "[role=menuitem]", false);
+  attr(region, "61", (model.Menu).ID + "-trigger");
+  popover(region, "1", (model.Menu).Open);
+  attr(region, "62", ((model.Menu).Open ? "true" : ""));
+  attr(region, "63", "position-anchor: --" + (model.Menu).ID + "-anchor; position-area: bottom span-right; inset: auto");
+  on(region, "14", "toggle", (event) => dispatch({tag: "MenuOpenChanged", ID: (model.Menu).ID, Open: event.newState == "open"}));
+  attr(region, "64", ("copy"));
+  attr(region, "65", ((model.Menu).Value == ("copy") ? "true" : ""));
+  attr(region, "66", ((null) != null && (null) ? "true" : ""));
+  attr(region, "67", (null) != null && (null));
+  on(region, "15", "click", (event) => dispatch({tag: "MenuValueChanged", ID: (model.Menu).ID, Value: ("copy")}));
+  attr(region, "68", ("paste"));
+  attr(region, "69", ((model.Menu).Value == ("paste") ? "true" : ""));
+  attr(region, "70", ((null) != null && (null) ? "true" : ""));
+  attr(region, "71", (null) != null && (null));
+  on(region, "16", "click", (event) => dispatch({tag: "MenuValueChanged", ID: (model.Menu).ID, Value: ("paste")}));
+  attr(region, "72", ("delete"));
+  attr(region, "73", ((model.Menu).Value == ("delete") ? "true" : ""));
+  attr(region, "74", ((null) != null && (null) ? "true" : ""));
+  attr(region, "75", (null) != null && (null));
+  on(region, "17", "click", (event) => dispatch({tag: "MenuValueChanged", ID: (model.Menu).ID, Value: ("delete")}));
  },
     (region) => {  });
   ifBlock(root, "33",
-    model.Page == "combobox",
+    model.Page == "menu",
     () => { const frag = document.createDocumentFragment();
-    const e129 = document.createElement("p");
-    e129.setAttribute("class", "server-count");
-    e129.appendChild(document.createTextNode("ui fruit: "));
-    e129.appendChild(document.createComment("g:text:16:open"));
-    e129.appendChild(document.createTextNode(String(model.FruitUI.Value)));
-    e129.appendChild(document.createComment("g:text:16:close"));
-    e129.appendChild(document.createTextNode(" | kit fruit: "));
-    e129.appendChild(document.createComment("g:text:17:open"));
-    e129.appendChild(document.createTextNode(String(model.FruitKit.Value)));
-    e129.appendChild(document.createComment("g:text:17:close"));
-  frag.appendChild(e129);
+    const e103 = document.createElement("p");
+    e103.setAttribute("class", "server-count");
+    e103.appendChild(document.createTextNode("Value: "));
+    e103.appendChild(document.createComment("g:text:12:open"));
+    e103.appendChild(document.createTextNode(String(model.Menu.Value)));
+    e103.appendChild(document.createComment("g:text:12:close"));
+  frag.appendChild(e103);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "16", model.FruitUI.Value);
-  text(region, "17", model.FruitKit.Value);
+    (region) => {   text(region, "12", model.Menu.Value);
  },
     (region) => {  });
   ifBlock(root, "34",
-    model.Page == "popover",
+    model.Page == "select",
     () => { const frag = document.createDocumentFragment();
-    const e130 = document.createElement("header");
-    e130.setAttribute("class", "page-head");
-    const e131 = document.createElement("p");
-    e131.setAttribute("class", "eyebrow");
-    e131.appendChild(document.createTextNode("primitive"));
-    e130.appendChild(e131);
-    const e132 = document.createElement("h1");
-    e132.appendChild(document.createTextNode("Popover"));
-    e130.appendChild(e132);
-  frag.appendChild(e130);
+    const e104 = document.createElement("header");
+    e104.setAttribute("class", "page-head");
+    const e105 = document.createElement("p");
+    e105.setAttribute("class", "eyebrow");
+    e105.appendChild(document.createTextNode("primitive"));
+    e104.appendChild(e105);
+    const e106 = document.createElement("h1");
+    e106.appendChild(document.createTextNode("Select"));
+    e104.appendChild(e106);
+  frag.appendChild(e104);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {  },
     (region) => {  });
   ifBlock(root, "35",
-    model.Page == "popover",
-    () => { const frag = document.createDocumentFragment();
-    const e133 = document.createElement("section");
-    e133.setAttribute("class", "demo");
-    e133.setAttribute("data-example", "headless");
-    const e134 = document.createElement("h2");
-    e134.appendChild(document.createTextNode("Headless ui"));
-    e133.appendChild(e134);
-    const e135 = document.createElement("p");
-    e135.setAttribute("class", "demo-note");
-    e135.appendChild(document.createTextNode("ui.Popover uses the native Popover API with CSS anchor positioning."));
-    e133.appendChild(e135);
-    const e136 = document.createElement("div");
-    e136.setAttribute("class", "ui-demo");
-    const e137 = document.createElement("div");
-    e137.setAttribute("data-part", "popover");
-    e137.setAttribute("data-gothic-attr-94", "data-open");
-    const e138 = document.createElement("button");
-    e138.setAttribute("data-part", "popover-trigger");
-    e138.setAttribute("type", "button");
-    e138.setAttribute("data-gothic-attr-95", "id");
-    e138.setAttribute("data-gothic-attr-96", "popovertarget");
-    e138.setAttribute("data-gothic-attr-97", "aria-expanded");
-    e138.setAttribute("data-gothic-attr-98", "data-open");
-    e138.setAttribute("data-gothic-attr-99", "style");
-    e138.appendChild(document.createTextNode("Show popover"));
-    e137.appendChild(e138);
-    const e139 = document.createElement("div");
-    e139.setAttribute("data-part", "popover-content");
-    e139.setAttribute("data-gothic-attr-100", "id");
-    e139.setAttribute("popover", "auto");
-    e139.setAttribute("data-gothic-popover", "0");
-    e139.setAttribute("data-gothic-attr-101", "data-open");
-    e139.setAttribute("data-gothic-attr-102", "style");
-    e139.setAttribute("data-gothic-on", "18");
-    const e140 = document.createElement("strong");
-    e140.appendChild(document.createTextNode("Headless popover"));
-    e139.appendChild(e140);
-    const e141 = document.createElement("p");
-    e141.appendChild(document.createTextNode("Anchored content with light dismiss."));
-    e139.appendChild(e141);
-    e137.appendChild(e139);
-    e136.appendChild(e137);
-    e133.appendChild(e136);
-  frag.appendChild(e133);
-  return frag; },
-    () => { const frag = document.createDocumentFragment();
-  return frag; },
-    (region) => {   attr(region, "94", ((model.PopoverUI).Open ? "true" : ""));
-  attr(region, "95", (model.PopoverUI).ID + "-trigger");
-  attr(region, "96", (model.PopoverUI).ID + "-content");
-  attr(region, "97", ((model.PopoverUI).Open ? "true" : "false"));
-  attr(region, "98", ((model.PopoverUI).Open ? "true" : ""));
-  attr(region, "99", "anchor-name: --" + (model.PopoverUI).ID + "-anchor");
-  attr(region, "100", (model.PopoverUI).ID + "-content");
-  popover(region, "0", (model.PopoverUI).Open);
-  attr(region, "101", ((model.PopoverUI).Open ? "true" : ""));
-  attr(region, "102", "position-anchor: --" + (model.PopoverUI).ID + "-anchor; position-area: bottom span-right; inset: auto");
-  on(region, "18", "toggle", (event) => dispatch({tag: "PopoverOpenChanged", ID: (model.PopoverUI).ID, Open: event.newState == "open"}));
- },
-    (region) => {  });
-  ifBlock(root, "36",
-    model.Page == "popover",
-    () => { const frag = document.createDocumentFragment();
-    const e142 = document.createElement("section");
-    e142.setAttribute("class", "demo");
-    e142.setAttribute("data-example", "kit");
-    const e143 = document.createElement("h2");
-    e143.appendChild(document.createTextNode("Styled kit"));
-    e142.appendChild(e143);
-    const e144 = document.createElement("p");
-    e144.setAttribute("class", "demo-note");
-    e144.appendChild(document.createTextNode("kit.Popover adds theme surfaces, borders, and shadows."));
-    e142.appendChild(e144);
-    const e145 = document.createElement("div");
-    e145.setAttribute("data-part", "popover");
-    e145.setAttribute("data-gothic-attr-103", "data-open");
-    e145.setAttribute("data-gothic-attr-104", "class");
-    const e146 = document.createElement("button");
-    e146.setAttribute("data-part", "popover-trigger");
-    e146.setAttribute("type", "button");
-    e146.setAttribute("data-gothic-attr-105", "id");
-    e146.setAttribute("data-gothic-attr-106", "popovertarget");
-    e146.setAttribute("data-gothic-attr-107", "aria-expanded");
-    e146.setAttribute("data-gothic-attr-108", "data-open");
-    e146.setAttribute("data-gothic-attr-109", "style");
-    e146.setAttribute("data-gothic-attr-110", "class");
-    e146.appendChild(document.createTextNode("Show popover"));
-    e145.appendChild(e146);
-    const e147 = document.createElement("div");
-    e147.setAttribute("data-part", "popover-content");
-    e147.setAttribute("data-gothic-attr-111", "id");
-    e147.setAttribute("popover", "auto");
-    e147.setAttribute("data-gothic-popover", "1");
-    e147.setAttribute("data-gothic-attr-112", "data-open");
-    e147.setAttribute("data-gothic-attr-113", "style");
-    e147.setAttribute("data-gothic-attr-114", "class");
-    e147.setAttribute("data-gothic-on", "19");
-    const e148 = document.createElement("strong");
-    e148.appendChild(document.createTextNode("Styled popover"));
-    e147.appendChild(e148);
-    const e149 = document.createElement("p");
-    e149.appendChild(document.createTextNode("Anchored content with theme styles."));
-    e147.appendChild(e149);
-    e145.appendChild(e147);
-    e142.appendChild(e145);
-  frag.appendChild(e142);
-  return frag; },
-    () => { const frag = document.createDocumentFragment();
-  return frag; },
-    (region) => {   attr(region, "103", (((model.PopoverKit)).Open ? "true" : ""));
-  attr(region, "104", "kit-popover relative inline-block " + (""));
-  attr(region, "105", ((model.PopoverKit)).ID + "-trigger");
-  attr(region, "106", ((model.PopoverKit)).ID + "-content");
-  attr(region, "107", (((model.PopoverKit)).Open ? "true" : "false"));
-  attr(region, "108", (((model.PopoverKit)).Open ? "true" : ""));
-  attr(region, "109", "anchor-name: --" + ((model.PopoverKit)).ID + "-anchor");
-  attr(region, "110", "inline-flex h-9 items-center justify-center rounded-md border border-[var(--kit-border)] bg-[var(--kit-card)] px-3 text-sm font-medium text-[var(--kit-foreground)] hover:bg-[var(--kit-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--kit-ring)] " + (""));
-  attr(region, "111", ((model.PopoverKit)).ID + "-content");
-  popover(region, "1", ((model.PopoverKit)).Open);
-  attr(region, "112", (((model.PopoverKit)).Open ? "true" : ""));
-  attr(region, "113", "position-anchor: --" + ((model.PopoverKit)).ID + "-anchor; position-area: bottom span-right; inset: auto");
-  attr(region, "114", "kit-popup w-72 rounded-lg border border-[var(--kit-border)] bg-[var(--kit-card)] p-4 text-sm text-[var(--kit-card-foreground)] shadow-lg outline-none " + (""));
-  on(region, "19", "toggle", (event) => dispatch({tag: "PopoverOpenChanged", ID: ((model.PopoverKit)).ID, Open: event.newState == "open"}));
- },
-    (region) => {  });
-  ifBlock(root, "37",
-    model.Page == "popover",
-    () => { const frag = document.createDocumentFragment();
-    const e150 = document.createElement("p");
-    e150.setAttribute("class", "server-count");
-    e150.appendChild(document.createTextNode("ui open: "));
-    e150.appendChild(document.createComment("g:text:18:open"));
-    e150.appendChild(document.createTextNode(String(model.PopoverUI.Open)));
-    e150.appendChild(document.createComment("g:text:18:close"));
-    e150.appendChild(document.createTextNode(" | kit open: "));
-    e150.appendChild(document.createComment("g:text:19:open"));
-    e150.appendChild(document.createTextNode(String(model.PopoverKit.Open)));
-    e150.appendChild(document.createComment("g:text:19:close"));
-  frag.appendChild(e150);
-  return frag; },
-    () => { const frag = document.createDocumentFragment();
-  return frag; },
-    (region) => {   text(region, "18", model.PopoverUI.Open);
-  text(region, "19", model.PopoverKit.Open);
- },
-    (region) => {  });
-  ifBlock(root, "38",
-    model.Page == "dialog",
-    () => { const frag = document.createDocumentFragment();
-    const e151 = document.createElement("header");
-    e151.setAttribute("class", "page-head");
-    const e152 = document.createElement("p");
-    e152.setAttribute("class", "eyebrow");
-    e152.appendChild(document.createTextNode("primitive"));
-    e151.appendChild(e152);
-    const e153 = document.createElement("h1");
-    e153.appendChild(document.createTextNode("Dialog"));
-    e151.appendChild(e153);
-  frag.appendChild(e151);
-  return frag; },
-    () => { const frag = document.createDocumentFragment();
-  return frag; },
-    (region) => {  },
-    (region) => {  });
-  ifBlock(root, "39",
-    model.Page == "dialog",
-    () => { const frag = document.createDocumentFragment();
-    const e154 = document.createElement("section");
-    e154.setAttribute("class", "demo");
-    e154.setAttribute("data-example", "headless");
-    const e155 = document.createElement("h2");
-    e155.appendChild(document.createTextNode("Headless ui"));
-    e154.appendChild(e155);
-    const e156 = document.createElement("p");
-    e156.setAttribute("class", "demo-note");
-    e156.appendChild(document.createTextNode("ui.Dialog opens a native modal dialog and closes on cancel or light dismiss."));
-    e154.appendChild(e156);
-    const e157 = document.createElement("div");
-    e157.setAttribute("class", "ui-demo");
-    const e158 = document.createElement("div");
-    e158.setAttribute("data-part", "dialog");
-    e158.setAttribute("data-gothic-attr-115", "data-open");
-    const e159 = document.createElement("button");
-    e159.setAttribute("data-part", "dialog-trigger");
-    e159.setAttribute("type", "button");
-    e159.setAttribute("data-gothic-attr-116", "id");
-    e159.setAttribute("data-gothic-attr-117", "aria-haspopup");
-    e159.setAttribute("data-gothic-attr-118", "aria-expanded");
-    e159.setAttribute("data-gothic-attr-119", "data-open");
-    e159.setAttribute("data-gothic-on", "20");
-    e159.appendChild(document.createTextNode("Open dialog"));
-    e158.appendChild(e159);
-    const e160 = document.createElement("dialog");
-    e160.setAttribute("data-part", "dialog-panel");
-    e160.setAttribute("data-gothic-attr-120", "id");
-    e160.setAttribute("data-gothic-attr-121", "aria-labelledby");
-    e160.setAttribute("data-gothic-dialog", "0");
-    e160.setAttribute("data-gothic-attr-122", "data-open");
-    e160.setAttribute("data-gothic-on", "21 22");
-    const e161 = document.createElement("h2");
-    e161.setAttribute("data-part", "dialog-title");
-    e161.setAttribute("data-gothic-attr-123", "id");
-    e161.appendChild(document.createTextNode("Headless dialog"));
-    e160.appendChild(e161);
-    const e162 = document.createElement("p");
-    e162.setAttribute("data-part", "dialog-description");
-    e162.setAttribute("data-gothic-attr-124", "id");
-    e162.appendChild(document.createTextNode("Native dialog element controlled by DialogState."));
-    e160.appendChild(e162);
-    const e163 = document.createElement("button");
-    e163.setAttribute("data-part", "dialog-close");
-    e163.setAttribute("type", "button");
-    e163.setAttribute("data-gothic-on", "23");
-    e163.appendChild(document.createTextNode("Close"));
-    e160.appendChild(e163);
-    e158.appendChild(e160);
-    e157.appendChild(e158);
-    e154.appendChild(e157);
-  frag.appendChild(e154);
-  return frag; },
-    () => { const frag = document.createDocumentFragment();
-  return frag; },
-    (region) => {   attr(region, "115", ((model.DialogUI).Open ? "true" : ""));
-  attr(region, "116", (model.DialogUI).ID + "-trigger");
-  attr(region, "117", "dialog");
-  attr(region, "118", ((model.DialogUI).Open ? "true" : "false"));
-  attr(region, "119", ((model.DialogUI).Open ? "true" : ""));
-  on(region, "20", "click", (event) => dispatch({tag: "DialogOpenChanged", ID: (model.DialogUI).ID, Open: true}));
-  attr(region, "120", (model.DialogUI).ID + "-panel");
-  attr(region, "121", (model.DialogUI).ID + "-title");
-  dialog(region, "0", (model.DialogUI).Open);
-  attr(region, "122", ((model.DialogUI).Open ? "true" : ""));
-  on(region, "21", "cancel", (event) => dispatch({tag: "DialogOpenChanged", ID: (model.DialogUI).ID, Open: false}));
-  on(region, "22", "close", (event) => dispatch({tag: "DialogOpenChanged", ID: (model.DialogUI).ID, Open: false}));
-  attr(region, "123", (model.DialogUI).ID + "-title");
-  attr(region, "124", (model.DialogUI).ID + "-description");
-  on(region, "23", "click", (event) => dispatch({tag: "DialogOpenChanged", ID: (model.DialogUI).ID, Open: false}));
- },
-    (region) => {  });
-  ifBlock(root, "40",
-    model.Page == "dialog",
-    () => { const frag = document.createDocumentFragment();
-    const e164 = document.createElement("section");
-    e164.setAttribute("class", "demo");
-    e164.setAttribute("data-example", "kit");
-    const e165 = document.createElement("h2");
-    e165.appendChild(document.createTextNode("Styled kit"));
-    e164.appendChild(e165);
-    const e166 = document.createElement("p");
-    e166.setAttribute("class", "demo-note");
-    e166.appendChild(document.createTextNode("kit.Dialog styles the panel, backdrop, title, and close button."));
-    e164.appendChild(e166);
-    const e167 = document.createElement("div");
-    e167.setAttribute("data-part", "dialog");
-    e167.setAttribute("data-gothic-attr-125", "data-open");
-    e167.setAttribute("data-gothic-attr-126", "class");
-    const e168 = document.createElement("button");
-    e168.setAttribute("data-part", "dialog-trigger");
-    e168.setAttribute("type", "button");
-    e168.setAttribute("data-gothic-attr-127", "id");
-    e168.setAttribute("data-gothic-attr-128", "aria-haspopup");
-    e168.setAttribute("data-gothic-attr-129", "aria-expanded");
-    e168.setAttribute("data-gothic-attr-130", "data-open");
-    e168.setAttribute("data-gothic-attr-131", "class");
-    e168.setAttribute("data-gothic-on", "24");
-    e168.appendChild(document.createTextNode("Open dialog"));
-    e167.appendChild(e168);
-    const e169 = document.createElement("dialog");
-    e169.setAttribute("data-part", "dialog-panel");
-    e169.setAttribute("data-gothic-attr-132", "id");
-    e169.setAttribute("data-gothic-attr-133", "aria-labelledby");
-    e169.setAttribute("data-gothic-dialog", "1");
-    e169.setAttribute("data-gothic-attr-134", "data-open");
-    e169.setAttribute("data-gothic-attr-135", "class");
-    e169.setAttribute("data-gothic-on", "25 26");
-    const e170 = document.createElement("h2");
-    e170.setAttribute("data-part", "dialog-title");
-    e170.setAttribute("data-gothic-attr-136", "id");
-    e170.setAttribute("data-gothic-attr-137", "class");
-    e170.appendChild(document.createTextNode("Styled dialog"));
-    e169.appendChild(e170);
-    const e171 = document.createElement("p");
-    e171.setAttribute("data-part", "dialog-description");
-    e171.setAttribute("data-gothic-attr-138", "id");
-    e171.setAttribute("data-gothic-attr-139", "class");
-    e171.appendChild(document.createTextNode("Native dialog element with theme styles."));
-    e169.appendChild(e171);
-    const e172 = document.createElement("button");
-    e172.setAttribute("data-part", "dialog-close");
-    e172.setAttribute("type", "button");
-    e172.setAttribute("data-gothic-attr-140", "class");
-    e172.setAttribute("data-gothic-on", "27");
-    e172.appendChild(document.createTextNode("Close"));
-    e169.appendChild(e172);
-    e167.appendChild(e169);
-    e164.appendChild(e167);
-  frag.appendChild(e164);
-  return frag; },
-    () => { const frag = document.createDocumentFragment();
-  return frag; },
-    (region) => {   attr(region, "125", (((model.DialogKit)).Open ? "true" : ""));
-  attr(region, "126", "kit-dialog " + (""));
-  attr(region, "127", ((model.DialogKit)).ID + "-trigger");
-  attr(region, "128", "dialog");
-  attr(region, "129", (((model.DialogKit)).Open ? "true" : "false"));
-  attr(region, "130", (((model.DialogKit)).Open ? "true" : ""));
-  attr(region, "131", "inline-flex h-9 items-center justify-center rounded-md border border-[var(--kit-border)] bg-[var(--kit-card)] px-3 text-sm font-medium text-[var(--kit-foreground)] hover:bg-[var(--kit-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--kit-ring)] " + (""));
-  on(region, "24", "click", (event) => dispatch({tag: "DialogOpenChanged", ID: ((model.DialogKit)).ID, Open: true}));
-  attr(region, "132", ((model.DialogKit)).ID + "-panel");
-  attr(region, "133", ((model.DialogKit)).ID + "-title");
-  dialog(region, "1", ((model.DialogKit)).Open);
-  attr(region, "134", (((model.DialogKit)).Open ? "true" : ""));
-  attr(region, "135", "kit-dialog-panel m-auto w-full max-w-md rounded-xl border border-[var(--kit-border)] bg-[var(--kit-card)] p-6 text-[var(--kit-card-foreground)] shadow-xl backdrop:bg-black/40 " + (""));
-  on(region, "25", "cancel", (event) => dispatch({tag: "DialogOpenChanged", ID: ((model.DialogKit)).ID, Open: false}));
-  on(region, "26", "close", (event) => dispatch({tag: "DialogOpenChanged", ID: ((model.DialogKit)).ID, Open: false}));
-  attr(region, "136", ((model.DialogKit)).ID + "-title");
-  attr(region, "137", "text-lg font-semibold " + (""));
-  attr(region, "138", ((model.DialogKit)).ID + "-description");
-  attr(region, "139", "mt-2 text-sm text-[var(--kit-muted-foreground)] " + (""));
-  attr(region, "140", "kit-icon-x inline-flex h-9 items-center justify-center rounded-md border border-[var(--kit-border)] bg-[var(--kit-card)] px-3 text-sm font-medium text-[var(--kit-foreground)] hover:bg-[var(--kit-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--kit-ring)] " + (""));
-  on(region, "27", "click", (event) => dispatch({tag: "DialogOpenChanged", ID: ((model.DialogKit)).ID, Open: false}));
- },
-    (region) => {  });
-  ifBlock(root, "41",
-    model.Page == "dialog",
-    () => { const frag = document.createDocumentFragment();
-    const e173 = document.createElement("p");
-    e173.setAttribute("class", "server-count");
-    e173.appendChild(document.createTextNode("ui open: "));
-    e173.appendChild(document.createComment("g:text:20:open"));
-    e173.appendChild(document.createTextNode(String(model.DialogUI.Open)));
-    e173.appendChild(document.createComment("g:text:20:close"));
-    e173.appendChild(document.createTextNode(" | kit open: "));
-    e173.appendChild(document.createComment("g:text:21:open"));
-    e173.appendChild(document.createTextNode(String(model.DialogKit.Open)));
-    e173.appendChild(document.createComment("g:text:21:close"));
-  frag.appendChild(e173);
-  return frag; },
-    () => { const frag = document.createDocumentFragment();
-  return frag; },
-    (region) => {   text(region, "20", model.DialogUI.Open);
-  text(region, "21", model.DialogKit.Open);
- },
-    (region) => {  });
-  ifBlock(root, "42",
-    model.Page == "menu",
-    () => { const frag = document.createDocumentFragment();
-    const e174 = document.createElement("header");
-    e174.setAttribute("class", "page-head");
-    const e175 = document.createElement("p");
-    e175.setAttribute("class", "eyebrow");
-    e175.appendChild(document.createTextNode("primitive"));
-    e174.appendChild(e175);
-    const e176 = document.createElement("h1");
-    e176.appendChild(document.createTextNode("Menu"));
-    e174.appendChild(e176);
-  frag.appendChild(e174);
-  return frag; },
-    () => { const frag = document.createDocumentFragment();
-  return frag; },
-    (region) => {  },
-    (region) => {  });
-  ifBlock(root, "43",
-    model.Page == "menu",
-    () => { const frag = document.createDocumentFragment();
-    const e177 = document.createElement("section");
-    e177.setAttribute("class", "demo");
-    e177.setAttribute("data-example", "headless");
-    const e178 = document.createElement("h2");
-    e178.appendChild(document.createTextNode("Headless ui"));
-    e177.appendChild(e178);
-    const e179 = document.createElement("p");
-    e179.setAttribute("class", "demo-note");
-    e179.appendChild(document.createTextNode("ui.Menu renders a popup menu with roving menuitem focus."));
-    e177.appendChild(e179);
-    const e180 = document.createElement("div");
-    e180.setAttribute("class", "ui-demo");
-    const e181 = document.createElement("div");
-    e181.setAttribute("data-part", "menu");
-    e181.setAttribute("data-gothic-attr-141", "data-open");
-    const e182 = document.createElement("button");
-    e182.setAttribute("data-part", "menu-trigger");
-    e182.setAttribute("type", "button");
-    e182.setAttribute("data-gothic-attr-142", "id");
-    e182.setAttribute("aria-haspopup", "menu");
-    e182.setAttribute("data-gothic-attr-143", "aria-controls");
-    e182.setAttribute("data-gothic-attr-144", "aria-expanded");
-    e182.setAttribute("data-gothic-attr-145", "data-open");
-    e182.setAttribute("data-gothic-attr-146", "style");
-    e182.setAttribute("data-gothic-on", "28");
-    e182.appendChild(document.createTextNode("Actions"));
-    e181.appendChild(e182);
-    const e183 = document.createElement("div");
-    e183.setAttribute("data-part", "menu-popup");
-    e183.setAttribute("data-gothic-attr-147", "id");
-    e183.setAttribute("role", "menu");
-    e183.setAttribute("data-gothic-roving", "2");
-    e183.setAttribute("data-gothic-attr-148", "aria-labelledby");
-    e183.setAttribute("popover", "auto");
-    e183.setAttribute("data-gothic-popover", "2");
-    e183.setAttribute("data-gothic-attr-149", "data-open");
-    e183.setAttribute("data-gothic-attr-150", "style");
-    e183.setAttribute("data-gothic-on", "29");
-    const e184 = document.createElement("button");
-    e184.setAttribute("data-part", "menu-item");
-    e184.setAttribute("type", "button");
-    e184.setAttribute("role", "menuitem");
-    e184.setAttribute("data-gothic-attr-151", "data-value");
-    e184.setAttribute("data-gothic-attr-152", "data-selected");
-    e184.setAttribute("data-gothic-attr-153", "data-disabled");
-    e184.setAttribute("data-gothic-attr-154", "disabled");
-    e184.setAttribute("data-gothic-on", "30");
-    e184.appendChild(document.createTextNode("Copy"));
-    e183.appendChild(e184);
-    const e185 = document.createElement("button");
-    e185.setAttribute("data-part", "menu-item");
-    e185.setAttribute("type", "button");
-    e185.setAttribute("role", "menuitem");
-    e185.setAttribute("data-gothic-attr-155", "data-value");
-    e185.setAttribute("data-gothic-attr-156", "data-selected");
-    e185.setAttribute("data-gothic-attr-157", "data-disabled");
-    e185.setAttribute("data-gothic-attr-158", "disabled");
-    e185.setAttribute("data-gothic-on", "31");
-    e185.appendChild(document.createTextNode("Paste"));
-    e183.appendChild(e185);
-    const e186 = document.createElement("button");
-    e186.setAttribute("data-part", "menu-item");
-    e186.setAttribute("type", "button");
-    e186.setAttribute("role", "menuitem");
-    e186.setAttribute("data-gothic-attr-159", "data-value");
-    e186.setAttribute("data-gothic-attr-160", "data-selected");
-    e186.setAttribute("data-gothic-attr-161", "data-disabled");
-    e186.setAttribute("data-gothic-attr-162", "disabled");
-    e186.setAttribute("data-gothic-on", "32");
-    e186.appendChild(document.createTextNode("Delete"));
-    e183.appendChild(e186);
-    e181.appendChild(e183);
-    e180.appendChild(e181);
-    e177.appendChild(e180);
-  frag.appendChild(e177);
-  return frag; },
-    () => { const frag = document.createDocumentFragment();
-  return frag; },
-    (region) => {   attr(region, "141", ((model.MenuUI).Open ? "true" : ""));
-  attr(region, "142", (model.MenuUI).ID + "-trigger");
-  attr(region, "143", (model.MenuUI).ID + "-popup");
-  attr(region, "144", ((model.MenuUI).Open ? "true" : "false"));
-  attr(region, "145", ((model.MenuUI).Open ? "true" : ""));
-  attr(region, "146", "anchor-name: --" + (model.MenuUI).ID + "-anchor");
-  on(region, "28", "click", (event) => dispatch({tag: "MenuOpenChanged", ID: (model.MenuUI).ID, Open: !(model.MenuUI).Open}));
-  attr(region, "147", (model.MenuUI).ID + "-popup");
-  roving(region, "2", "[role=menuitem]", false);
-  attr(region, "148", (model.MenuUI).ID + "-trigger");
-  popover(region, "2", (model.MenuUI).Open);
-  attr(region, "149", ((model.MenuUI).Open ? "true" : ""));
-  attr(region, "150", "position-anchor: --" + (model.MenuUI).ID + "-anchor; position-area: bottom span-right; inset: auto");
-  on(region, "29", "toggle", (event) => dispatch({tag: "MenuOpenChanged", ID: (model.MenuUI).ID, Open: event.newState == "open"}));
-  attr(region, "151", ("copy"));
-  attr(region, "152", ((model.MenuUI).Value == ("copy") ? "true" : ""));
-  attr(region, "153", ((null) != null && (null) ? "true" : ""));
-  attr(region, "154", (null) != null && (null));
-  on(region, "30", "click", (event) => dispatch({tag: "MenuValueChanged", ID: (model.MenuUI).ID, Value: ("copy")}));
-  attr(region, "155", ("paste"));
-  attr(region, "156", ((model.MenuUI).Value == ("paste") ? "true" : ""));
-  attr(region, "157", ((null) != null && (null) ? "true" : ""));
-  attr(region, "158", (null) != null && (null));
-  on(region, "31", "click", (event) => dispatch({tag: "MenuValueChanged", ID: (model.MenuUI).ID, Value: ("paste")}));
-  attr(region, "159", ("delete"));
-  attr(region, "160", ((model.MenuUI).Value == ("delete") ? "true" : ""));
-  attr(region, "161", ((null) != null && (null) ? "true" : ""));
-  attr(region, "162", (null) != null && (null));
-  on(region, "32", "click", (event) => dispatch({tag: "MenuValueChanged", ID: (model.MenuUI).ID, Value: ("delete")}));
- },
-    (region) => {  });
-  ifBlock(root, "44",
-    model.Page == "menu",
-    () => { const frag = document.createDocumentFragment();
-    const e187 = document.createElement("section");
-    e187.setAttribute("class", "demo");
-    e187.setAttribute("data-example", "kit");
-    const e188 = document.createElement("h2");
-    e188.appendChild(document.createTextNode("Styled kit"));
-    e187.appendChild(e188);
-    const e189 = document.createElement("p");
-    e189.setAttribute("class", "demo-note");
-    e189.appendChild(document.createTextNode("kit.Menu adds theme spacing, hover states, and surface colors."));
-    e187.appendChild(e189);
-    const e190 = document.createElement("div");
-    e190.setAttribute("data-part", "menu");
-    e190.setAttribute("data-gothic-attr-163", "data-open");
-    e190.setAttribute("data-gothic-attr-164", "class");
-    const e191 = document.createElement("button");
-    e191.setAttribute("data-part", "menu-trigger");
-    e191.setAttribute("type", "button");
-    e191.setAttribute("data-gothic-attr-165", "id");
-    e191.setAttribute("aria-haspopup", "menu");
-    e191.setAttribute("data-gothic-attr-166", "aria-controls");
-    e191.setAttribute("data-gothic-attr-167", "aria-expanded");
-    e191.setAttribute("data-gothic-attr-168", "data-open");
-    e191.setAttribute("data-gothic-attr-169", "style");
-    e191.setAttribute("data-gothic-attr-170", "class");
-    e191.setAttribute("data-gothic-on", "33");
-    e191.appendChild(document.createTextNode("Actions"));
-    e190.appendChild(e191);
-    const e192 = document.createElement("div");
-    e192.setAttribute("data-part", "menu-popup");
-    e192.setAttribute("data-gothic-attr-171", "id");
-    e192.setAttribute("role", "menu");
-    e192.setAttribute("data-gothic-roving", "3");
-    e192.setAttribute("data-gothic-attr-172", "aria-labelledby");
-    e192.setAttribute("popover", "auto");
-    e192.setAttribute("data-gothic-popover", "3");
-    e192.setAttribute("data-gothic-attr-173", "data-open");
-    e192.setAttribute("data-gothic-attr-174", "style");
-    e192.setAttribute("data-gothic-attr-175", "class");
-    e192.setAttribute("data-gothic-on", "34");
-    const e193 = document.createElement("button");
-    e193.setAttribute("data-part", "menu-item");
-    e193.setAttribute("type", "button");
-    e193.setAttribute("role", "menuitem");
-    e193.setAttribute("data-gothic-attr-176", "data-value");
-    e193.setAttribute("data-gothic-attr-177", "data-selected");
-    e193.setAttribute("data-gothic-attr-178", "data-disabled");
-    e193.setAttribute("data-gothic-attr-179", "disabled");
-    e193.setAttribute("data-gothic-attr-180", "class");
-    e193.setAttribute("data-gothic-on", "35");
-    e193.appendChild(document.createTextNode("Copy"));
-    e192.appendChild(e193);
-    const e194 = document.createElement("button");
-    e194.setAttribute("data-part", "menu-item");
-    e194.setAttribute("type", "button");
-    e194.setAttribute("role", "menuitem");
-    e194.setAttribute("data-gothic-attr-181", "data-value");
-    e194.setAttribute("data-gothic-attr-182", "data-selected");
-    e194.setAttribute("data-gothic-attr-183", "data-disabled");
-    e194.setAttribute("data-gothic-attr-184", "disabled");
-    e194.setAttribute("data-gothic-attr-185", "class");
-    e194.setAttribute("data-gothic-on", "36");
-    e194.appendChild(document.createTextNode("Paste"));
-    e192.appendChild(e194);
-    const e195 = document.createElement("button");
-    e195.setAttribute("data-part", "menu-item");
-    e195.setAttribute("type", "button");
-    e195.setAttribute("role", "menuitem");
-    e195.setAttribute("data-gothic-attr-186", "data-value");
-    e195.setAttribute("data-gothic-attr-187", "data-selected");
-    e195.setAttribute("data-gothic-attr-188", "data-disabled");
-    e195.setAttribute("data-gothic-attr-189", "disabled");
-    e195.setAttribute("data-gothic-attr-190", "class");
-    e195.setAttribute("data-gothic-on", "37");
-    e195.appendChild(document.createTextNode("Delete"));
-    e192.appendChild(e195);
-    e190.appendChild(e192);
-    e187.appendChild(e190);
-  frag.appendChild(e187);
-  return frag; },
-    () => { const frag = document.createDocumentFragment();
-  return frag; },
-    (region) => {   attr(region, "163", (((model.MenuKit)).Open ? "true" : ""));
-  attr(region, "164", "kit-popover relative inline-block " + (""));
-  attr(region, "165", ((model.MenuKit)).ID + "-trigger");
-  attr(region, "166", ((model.MenuKit)).ID + "-popup");
-  attr(region, "167", (((model.MenuKit)).Open ? "true" : "false"));
-  attr(region, "168", (((model.MenuKit)).Open ? "true" : ""));
-  attr(region, "169", "anchor-name: --" + ((model.MenuKit)).ID + "-anchor");
-  attr(region, "170", "inline-flex h-9 items-center justify-center rounded-md border border-[var(--kit-border)] bg-[var(--kit-card)] px-3 text-sm font-medium text-[var(--kit-foreground)] hover:bg-[var(--kit-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--kit-ring)] " + (""));
-  on(region, "33", "click", (event) => dispatch({tag: "MenuOpenChanged", ID: ((model.MenuKit)).ID, Open: !((model.MenuKit)).Open}));
-  attr(region, "171", ((model.MenuKit)).ID + "-popup");
-  roving(region, "3", "[role=menuitem]", false);
-  attr(region, "172", ((model.MenuKit)).ID + "-trigger");
-  popover(region, "3", ((model.MenuKit)).Open);
-  attr(region, "173", (((model.MenuKit)).Open ? "true" : ""));
-  attr(region, "174", "position-anchor: --" + ((model.MenuKit)).ID + "-anchor; position-area: bottom span-right; inset: auto");
-  attr(region, "175", "kit-popup min-w-44 rounded-lg border border-[var(--kit-border)] bg-[var(--kit-card)] p-1 text-sm text-[var(--kit-card-foreground)] shadow-lg outline-none " + (""));
-  on(region, "34", "toggle", (event) => dispatch({tag: "MenuOpenChanged", ID: ((model.MenuKit)).ID, Open: event.newState == "open"}));
-  attr(region, "176", (("copy")));
-  attr(region, "177", (((model.MenuKit)).Value == (("copy")) ? "true" : ""));
-  attr(region, "178", (((null)) != null && ((null)) ? "true" : ""));
-  attr(region, "179", ((null)) != null && ((null)));
-  attr(region, "180", "flex w-full items-center rounded-md px-2 py-1.5 text-left outline-none hover:bg-[var(--kit-muted)] focus:bg-[var(--kit-muted)] disabled:pointer-events-none disabled:opacity-50 " + (""));
-  on(region, "35", "click", (event) => dispatch({tag: "MenuValueChanged", ID: ((model.MenuKit)).ID, Value: (("copy"))}));
-  attr(region, "181", (("paste")));
-  attr(region, "182", (((model.MenuKit)).Value == (("paste")) ? "true" : ""));
-  attr(region, "183", (((null)) != null && ((null)) ? "true" : ""));
-  attr(region, "184", ((null)) != null && ((null)));
-  attr(region, "185", "flex w-full items-center rounded-md px-2 py-1.5 text-left outline-none hover:bg-[var(--kit-muted)] focus:bg-[var(--kit-muted)] disabled:pointer-events-none disabled:opacity-50 " + (""));
-  on(region, "36", "click", (event) => dispatch({tag: "MenuValueChanged", ID: ((model.MenuKit)).ID, Value: (("paste"))}));
-  attr(region, "186", (("delete")));
-  attr(region, "187", (((model.MenuKit)).Value == (("delete")) ? "true" : ""));
-  attr(region, "188", (((null)) != null && ((null)) ? "true" : ""));
-  attr(region, "189", ((null)) != null && ((null)));
-  attr(region, "190", "flex w-full items-center rounded-md px-2 py-1.5 text-left outline-none hover:bg-[var(--kit-muted)] focus:bg-[var(--kit-muted)] disabled:pointer-events-none disabled:opacity-50 " + (""));
-  on(region, "37", "click", (event) => dispatch({tag: "MenuValueChanged", ID: ((model.MenuKit)).ID, Value: (("delete"))}));
- },
-    (region) => {  });
-  ifBlock(root, "45",
-    model.Page == "menu",
-    () => { const frag = document.createDocumentFragment();
-    const e196 = document.createElement("p");
-    e196.setAttribute("class", "server-count");
-    e196.appendChild(document.createTextNode("ui value: "));
-    e196.appendChild(document.createComment("g:text:22:open"));
-    e196.appendChild(document.createTextNode(String(model.MenuUI.Value)));
-    e196.appendChild(document.createComment("g:text:22:close"));
-    e196.appendChild(document.createTextNode(" | kit value: "));
-    e196.appendChild(document.createComment("g:text:23:open"));
-    e196.appendChild(document.createTextNode(String(model.MenuKit.Value)));
-    e196.appendChild(document.createComment("g:text:23:close"));
-  frag.appendChild(e196);
-  return frag; },
-    () => { const frag = document.createDocumentFragment();
-  return frag; },
-    (region) => {   text(region, "22", model.MenuUI.Value);
-  text(region, "23", model.MenuKit.Value);
- },
-    (region) => {  });
-  ifBlock(root, "46",
     model.Page == "select",
     () => { const frag = document.createDocumentFragment();
-    const e197 = document.createElement("header");
-    e197.setAttribute("class", "page-head");
-    const e198 = document.createElement("p");
-    e198.setAttribute("class", "eyebrow");
-    e198.appendChild(document.createTextNode("primitive"));
-    e197.appendChild(e198);
-    const e199 = document.createElement("h1");
-    e199.appendChild(document.createTextNode("Select"));
-    e197.appendChild(e199);
-  frag.appendChild(e197);
+    const e107 = document.createElement("section");
+    e107.setAttribute("class", "demo");
+    const e108 = document.createElement("div");
+    e108.setAttribute("class", "ui-demo");
+    const e109 = document.createElement("div");
+    e109.setAttribute("data-part", "select");
+    e109.setAttribute("data-gothic-attr-76", "data-open");
+    const e110 = document.createElement("button");
+    e110.setAttribute("data-part", "select-trigger");
+    e110.setAttribute("type", "button");
+    e110.setAttribute("data-gothic-attr-77", "id");
+    e110.setAttribute("role", "combobox");
+    e110.setAttribute("data-gothic-attr-78", "aria-controls");
+    e110.setAttribute("data-gothic-attr-79", "aria-expanded");
+    e110.setAttribute("data-gothic-attr-80", "data-open");
+    e110.setAttribute("data-gothic-attr-81", "style");
+    e110.setAttribute("data-gothic-on", "18");
+    const e111 = document.createElement("span");
+    e111.setAttribute("data-part", "select-value");
+    e111.setAttribute("data-gothic-attr-82", "data-value");
+    e111.appendChild(document.createTextNode("Choose fruit"));
+    e110.appendChild(e111);
+    e109.appendChild(e110);
+    const e112 = document.createElement("div");
+    e112.setAttribute("data-part", "select-popup");
+    e112.setAttribute("data-gothic-attr-83", "id");
+    e112.setAttribute("role", "listbox");
+    e112.setAttribute("data-gothic-roving", "2");
+    e112.setAttribute("data-gothic-attr-84", "aria-labelledby");
+    e112.setAttribute("popover", "auto");
+    e112.setAttribute("data-gothic-popover", "2");
+    e112.setAttribute("data-gothic-attr-85", "data-open");
+    e112.setAttribute("data-gothic-attr-86", "style");
+    e112.setAttribute("data-gothic-on", "19");
+    e112.appendChild(document.createComment("g:each:5:open"));
+    e112.appendChild(document.createComment("g:each:5:close"));
+    e109.appendChild(e112);
+    e108.appendChild(e109);
+    e107.appendChild(e108);
+  frag.appendChild(e107);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {  },
-    (region) => {  });
-  ifBlock(root, "47",
-    model.Page == "select",
-    () => { const frag = document.createDocumentFragment();
-    const e200 = document.createElement("section");
-    e200.setAttribute("class", "demo");
-    e200.setAttribute("data-example", "headless");
-    const e201 = document.createElement("h2");
-    e201.appendChild(document.createTextNode("Headless ui"));
-    e200.appendChild(e201);
-    const e202 = document.createElement("p");
-    e202.setAttribute("class", "demo-note");
-    e202.appendChild(document.createTextNode("ui.Select renders a popup listbox with roving option focus."));
-    e200.appendChild(e202);
-    const e203 = document.createElement("div");
-    e203.setAttribute("class", "ui-demo");
-    const e204 = document.createElement("div");
-    e204.setAttribute("data-part", "select");
-    e204.setAttribute("data-gothic-attr-191", "data-open");
-    const e205 = document.createElement("button");
-    e205.setAttribute("data-part", "select-trigger");
-    e205.setAttribute("type", "button");
-    e205.setAttribute("data-gothic-attr-192", "id");
-    e205.setAttribute("role", "combobox");
-    e205.setAttribute("data-gothic-attr-193", "aria-controls");
-    e205.setAttribute("data-gothic-attr-194", "aria-expanded");
-    e205.setAttribute("data-gothic-attr-195", "data-open");
-    e205.setAttribute("data-gothic-attr-196", "style");
-    e205.setAttribute("data-gothic-on", "38");
-    const e206 = document.createElement("span");
-    e206.setAttribute("data-part", "select-value");
-    e206.setAttribute("data-gothic-attr-197", "data-value");
-    e206.appendChild(document.createTextNode("Choose fruit"));
-    e205.appendChild(e206);
-    e204.appendChild(e205);
-    const e207 = document.createElement("div");
-    e207.setAttribute("data-part", "select-popup");
-    e207.setAttribute("data-gothic-attr-198", "id");
-    e207.setAttribute("role", "listbox");
-    e207.setAttribute("data-gothic-roving", "4");
-    e207.setAttribute("data-gothic-attr-199", "aria-labelledby");
-    e207.setAttribute("popover", "auto");
-    e207.setAttribute("data-gothic-popover", "4");
-    e207.setAttribute("data-gothic-attr-200", "data-open");
-    e207.setAttribute("data-gothic-attr-201", "style");
-    e207.setAttribute("data-gothic-on", "39");
-    e207.appendChild(document.createComment("g:each:8:open"));
-    e207.appendChild(document.createComment("g:each:8:close"));
-    e204.appendChild(e207);
-    e203.appendChild(e204);
-    e200.appendChild(e203);
-  frag.appendChild(e200);
-  return frag; },
-    () => { const frag = document.createDocumentFragment();
-  return frag; },
-    (region) => {   attr(region, "191", ((model.SelectUI).Open ? "true" : ""));
-  attr(region, "192", (model.SelectUI).ID + "-trigger");
-  attr(region, "193", (model.SelectUI).ID + "-popup");
-  attr(region, "194", ((model.SelectUI).Open ? "true" : "false"));
-  attr(region, "195", ((model.SelectUI).Open ? "true" : ""));
-  attr(region, "196", "anchor-name: --" + (model.SelectUI).ID + "-anchor");
-  on(region, "38", "click", (event) => dispatch({tag: "SelectOpenChanged", ID: (model.SelectUI).ID, Open: !(model.SelectUI).Open}));
-  attr(region, "197", (model.SelectUI).Value);
-  attr(region, "198", (model.SelectUI).ID + "-popup");
-  roving(region, "4", "[role=option]", false);
-  attr(region, "199", (model.SelectUI).ID + "-trigger");
-  popover(region, "4", (model.SelectUI).Open);
-  attr(region, "200", ((model.SelectUI).Open ? "true" : ""));
-  attr(region, "201", "position-anchor: --" + (model.SelectUI).ID + "-anchor; position-area: bottom span-right; inset: auto");
-  on(region, "39", "toggle", (event) => dispatch({tag: "SelectOpenChanged", ID: (model.SelectUI).ID, Open: event.newState == "open"}));
-  const renderList8 = list(region, "8", (item, i) => {
+    (region) => {   attr(region, "76", ((model.Select).Open ? "true" : ""));
+  attr(region, "77", (model.Select).ID + "-trigger");
+  attr(region, "78", (model.Select).ID + "-popup");
+  attr(region, "79", ((model.Select).Open ? "true" : "false"));
+  attr(region, "80", ((model.Select).Open ? "true" : ""));
+  attr(region, "81", "anchor-name: --" + (model.Select).ID + "-anchor");
+  on(region, "18", "click", (event) => dispatch({tag: "SelectOpenChanged", ID: (model.Select).ID, Open: !(model.Select).Open}));
+  attr(region, "82", (model.Select).Value);
+  attr(region, "83", (model.Select).ID + "-popup");
+  roving(region, "2", "[role=option]", false);
+  attr(region, "84", (model.Select).ID + "-trigger");
+  popover(region, "2", (model.Select).Open);
+  attr(region, "85", ((model.Select).Open ? "true" : ""));
+  attr(region, "86", "position-anchor: --" + (model.Select).ID + "-anchor; position-area: bottom span-right; inset: auto");
+  on(region, "19", "toggle", (event) => dispatch({tag: "SelectOpenChanged", ID: (model.Select).ID, Open: event.newState == "open"}));
+  const renderList5 = list(region, "5", (item, i) => {
   const e0 = document.createElement("div");
   e0.setAttribute("data-part", "select-option");
   e0.setAttribute("role", "option");
@@ -2132,345 +1173,157 @@ if (!gc4Inst) {
   e0.appendChild(document.createTextNode(String(item.Label)));
   e0.appendChild(document.createComment("g:text:0:close"));
   attr(e0, "0", (item.Value));
-  attr(e0, "1", ((model.SelectUI).Value == (item.Value) ? "true" : "false"));
-  attr(e0, "2", ((model.SelectUI).Value == (item.Value) ? "true" : ""));
+  attr(e0, "1", ((model.Select).Value == (item.Value) ? "true" : "false"));
+  attr(e0, "2", ((model.Select).Value == (item.Value) ? "true" : ""));
   attr(e0, "3", ((null) != null && (null) ? "true" : ""));
-  on(e0, "0", "click", (event) => dispatch({tag: "SelectValueChanged", ID: (model.SelectUI).ID, Value: (item.Value)}));
+  on(e0, "0", "click", (event) => dispatch({tag: "SelectValueChanged", ID: (model.Select).ID, Value: (item.Value)}));
   text(e0, "0", item.Label);
   return e0;
 }, (node, item, i) => {
   attr(node, "0", (item.Value));
-  attr(node, "1", ((model.SelectUI).Value == (item.Value) ? "true" : "false"));
-  attr(node, "2", ((model.SelectUI).Value == (item.Value) ? "true" : ""));
+  attr(node, "1", ((model.Select).Value == (item.Value) ? "true" : "false"));
+  attr(node, "2", ((model.Select).Value == (item.Value) ? "true" : ""));
   attr(node, "3", ((null) != null && (null) ? "true" : ""));
-  on(node, "0", "click", (event) => dispatch({tag: "SelectValueChanged", ID: (model.SelectUI).ID, Value: (item.Value)}));
+  on(node, "0", "click", (event) => dispatch({tag: "SelectValueChanged", ID: (model.Select).ID, Value: (item.Value)}));
   text(node, "0", item.Label);
 });
-renderList8(model.Fruits);
+renderList5(model.Fruits);
  },
     (region) => {  });
-  ifBlock(root, "48",
+  ifBlock(root, "36",
     model.Page == "select",
     () => { const frag = document.createDocumentFragment();
-    const e208 = document.createElement("section");
-    e208.setAttribute("class", "demo");
-    e208.setAttribute("data-example", "kit");
-    const e209 = document.createElement("h2");
-    e209.appendChild(document.createTextNode("Styled kit"));
-    e208.appendChild(e209);
-    const e210 = document.createElement("p");
-    e210.setAttribute("class", "demo-note");
-    e210.appendChild(document.createTextNode("kit.Select adds the theme chevron icon and option states."));
-    e208.appendChild(e210);
-    const e211 = document.createElement("div");
-    e211.setAttribute("data-part", "select");
-    e211.setAttribute("data-gothic-attr-202", "data-open");
-    e211.setAttribute("data-gothic-attr-203", "class");
-    const e212 = document.createElement("button");
-    e212.setAttribute("data-part", "select-trigger");
-    e212.setAttribute("type", "button");
-    e212.setAttribute("data-gothic-attr-204", "id");
-    e212.setAttribute("role", "combobox");
-    e212.setAttribute("data-gothic-attr-205", "aria-controls");
-    e212.setAttribute("data-gothic-attr-206", "aria-expanded");
-    e212.setAttribute("data-gothic-attr-207", "data-open");
-    e212.setAttribute("data-gothic-attr-208", "style");
-    e212.setAttribute("data-gothic-attr-209", "class");
-    e212.setAttribute("data-gothic-on", "40");
-    const e213 = document.createElement("span");
-    e213.setAttribute("data-part", "select-value");
-    e213.setAttribute("data-gothic-attr-210", "data-value");
-    e213.setAttribute("data-gothic-attr-211", "class");
-    e213.appendChild(document.createTextNode("Choose fruit"));
-    e212.appendChild(e213);
-    e211.appendChild(e212);
-    const e214 = document.createElement("div");
-    e214.setAttribute("data-part", "select-popup");
-    e214.setAttribute("data-gothic-attr-212", "id");
-    e214.setAttribute("role", "listbox");
-    e214.setAttribute("data-gothic-roving", "5");
-    e214.setAttribute("data-gothic-attr-213", "aria-labelledby");
-    e214.setAttribute("popover", "auto");
-    e214.setAttribute("data-gothic-popover", "5");
-    e214.setAttribute("data-gothic-attr-214", "data-open");
-    e214.setAttribute("data-gothic-attr-215", "style");
-    e214.setAttribute("data-gothic-attr-216", "class");
-    e214.setAttribute("data-gothic-on", "41");
-    e214.appendChild(document.createComment("g:each:9:open"));
-    e214.appendChild(document.createComment("g:each:9:close"));
-    e211.appendChild(e214);
-    e208.appendChild(e211);
-  frag.appendChild(e208);
+    const e113 = document.createElement("p");
+    e113.setAttribute("class", "server-count");
+    e113.appendChild(document.createTextNode("Value: "));
+    e113.appendChild(document.createComment("g:text:13:open"));
+    e113.appendChild(document.createTextNode(String(model.Select.Value)));
+    e113.appendChild(document.createComment("g:text:13:close"));
+  frag.appendChild(e113);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   attr(region, "202", (((model.SelectKit)).Open ? "true" : ""));
-  attr(region, "203", "kit-popover relative inline-block " + (""));
-  attr(region, "204", ((model.SelectKit)).ID + "-trigger");
-  attr(region, "205", ((model.SelectKit)).ID + "-popup");
-  attr(region, "206", (((model.SelectKit)).Open ? "true" : "false"));
-  attr(region, "207", (((model.SelectKit)).Open ? "true" : ""));
-  attr(region, "208", "anchor-name: --" + ((model.SelectKit)).ID + "-anchor");
-  attr(region, "209", "kit-icon-chevron inline-flex h-9 min-w-44 items-center justify-between gap-2 rounded-md border border-[var(--kit-border)] bg-[var(--kit-card)] px-3 text-sm font-medium text-[var(--kit-foreground)] hover:bg-[var(--kit-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--kit-ring)] " + (""));
-  on(region, "40", "click", (event) => dispatch({tag: "SelectOpenChanged", ID: ((model.SelectKit)).ID, Open: !((model.SelectKit)).Open}));
-  attr(region, "210", ((model.SelectKit)).Value);
-  attr(region, "211", (""));
-  attr(region, "212", ((model.SelectKit)).ID + "-popup");
-  roving(region, "5", "[role=option]", false);
-  attr(region, "213", ((model.SelectKit)).ID + "-trigger");
-  popover(region, "5", ((model.SelectKit)).Open);
-  attr(region, "214", (((model.SelectKit)).Open ? "true" : ""));
-  attr(region, "215", "position-anchor: --" + ((model.SelectKit)).ID + "-anchor; position-area: bottom span-right; inset: auto");
-  attr(region, "216", "kit-popup min-w-44 rounded-lg border border-[var(--kit-border)] bg-[var(--kit-card)] p-1 text-sm text-[var(--kit-card-foreground)] shadow-lg outline-none " + (""));
-  on(region, "41", "toggle", (event) => dispatch({tag: "SelectOpenChanged", ID: ((model.SelectKit)).ID, Open: event.newState == "open"}));
-  const renderList9 = list(region, "9", (item, i) => {
-  const e0 = document.createElement("div");
-  e0.setAttribute("data-part", "select-option");
-  e0.setAttribute("role", "option");
-  e0.setAttribute("data-gothic-attr-0", "data-value");
-  e0.setAttribute("data-gothic-attr-1", "aria-selected");
-  e0.setAttribute("data-gothic-attr-2", "data-selected");
-  e0.setAttribute("data-gothic-attr-3", "data-disabled");
-  e0.setAttribute("data-gothic-attr-4", "class");
-  e0.setAttribute("data-gothic-on", "0");
-  e0.appendChild(document.createComment("g:text:0:open"));
-  e0.appendChild(document.createTextNode(String(item.Label)));
-  e0.appendChild(document.createComment("g:text:0:close"));
-  attr(e0, "0", ((item.Value)));
-  attr(e0, "1", (((model.SelectKit)).Value == ((item.Value)) ? "true" : "false"));
-  attr(e0, "2", (((model.SelectKit)).Value == ((item.Value)) ? "true" : ""));
-  attr(e0, "3", (((null)) != null && ((null)) ? "true" : ""));
-  attr(e0, "4", "flex w-full cursor-pointer items-center rounded-md px-2 py-1.5 text-left outline-none hover:bg-[var(--kit-muted)] focus:bg-[var(--kit-muted)] data-[selected=true]:bg-[var(--kit-muted)] data-[selected=true]:font-medium " + (""));
-  on(e0, "0", "click", (event) => dispatch({tag: "SelectValueChanged", ID: ((model.SelectKit)).ID, Value: ((item.Value))}));
-  text(e0, "0", item.Label);
-  return e0;
-}, (node, item, i) => {
-  attr(node, "0", ((item.Value)));
-  attr(node, "1", (((model.SelectKit)).Value == ((item.Value)) ? "true" : "false"));
-  attr(node, "2", (((model.SelectKit)).Value == ((item.Value)) ? "true" : ""));
-  attr(node, "3", (((null)) != null && ((null)) ? "true" : ""));
-  attr(node, "4", "flex w-full cursor-pointer items-center rounded-md px-2 py-1.5 text-left outline-none hover:bg-[var(--kit-muted)] focus:bg-[var(--kit-muted)] data-[selected=true]:bg-[var(--kit-muted)] data-[selected=true]:font-medium " + (""));
-  on(node, "0", "click", (event) => dispatch({tag: "SelectValueChanged", ID: ((model.SelectKit)).ID, Value: ((item.Value))}));
-  text(node, "0", item.Label);
-});
-renderList9(model.Fruits);
+    (region) => {   text(region, "13", model.Select.Value);
  },
     (region) => {  });
-  ifBlock(root, "49",
-    model.Page == "select",
-    () => { const frag = document.createDocumentFragment();
-    const e215 = document.createElement("p");
-    e215.setAttribute("class", "server-count");
-    e215.appendChild(document.createTextNode("ui value: "));
-    e215.appendChild(document.createComment("g:text:24:open"));
-    e215.appendChild(document.createTextNode(String(model.SelectUI.Value)));
-    e215.appendChild(document.createComment("g:text:24:close"));
-    e215.appendChild(document.createTextNode(" | kit value: "));
-    e215.appendChild(document.createComment("g:text:25:open"));
-    e215.appendChild(document.createTextNode(String(model.SelectKit.Value)));
-    e215.appendChild(document.createComment("g:text:25:close"));
-  frag.appendChild(e215);
-  return frag; },
-    () => { const frag = document.createDocumentFragment();
-  return frag; },
-    (region) => {   text(region, "24", model.SelectUI.Value);
-  text(region, "25", model.SelectKit.Value);
- },
-    (region) => {  });
-  ifBlock(root, "50",
+  ifBlock(root, "37",
     model.Page == "tooltip",
     () => { const frag = document.createDocumentFragment();
-    const e216 = document.createElement("header");
-    e216.setAttribute("class", "page-head");
-    const e217 = document.createElement("p");
-    e217.setAttribute("class", "eyebrow");
-    e217.appendChild(document.createTextNode("primitive"));
-    e216.appendChild(e217);
-    const e218 = document.createElement("h1");
-    e218.appendChild(document.createTextNode("Tooltip"));
-    e216.appendChild(e218);
-  frag.appendChild(e216);
+    const e114 = document.createElement("header");
+    e114.setAttribute("class", "page-head");
+    const e115 = document.createElement("p");
+    e115.setAttribute("class", "eyebrow");
+    e115.appendChild(document.createTextNode("primitive"));
+    e114.appendChild(e115);
+    const e116 = document.createElement("h1");
+    e116.appendChild(document.createTextNode("Tooltip"));
+    e114.appendChild(e116);
+  frag.appendChild(e114);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {  },
     (region) => {  });
-  ifBlock(root, "51",
+  ifBlock(root, "38",
     model.Page == "tooltip",
     () => { const frag = document.createDocumentFragment();
-    const e219 = document.createElement("section");
-    e219.setAttribute("class", "demo");
-    e219.setAttribute("data-example", "headless");
-    const e220 = document.createElement("h2");
-    e220.appendChild(document.createTextNode("Headless ui"));
-    e219.appendChild(e220);
-    const e221 = document.createElement("p");
-    e221.setAttribute("class", "demo-note");
-    e221.appendChild(document.createTextNode("ui.Tooltip opens on hover and focus and closes on blur or escape."));
-    e219.appendChild(e221);
-    const e222 = document.createElement("div");
-    e222.setAttribute("class", "ui-demo");
-    const e223 = document.createElement("div");
-    e223.setAttribute("data-part", "tooltip");
-    e223.setAttribute("data-gothic-attr-217", "data-open");
-    const e224 = document.createElement("button");
-    e224.setAttribute("data-part", "tooltip-trigger");
-    e224.setAttribute("type", "button");
-    e224.setAttribute("data-gothic-attr-218", "id");
-    e224.setAttribute("data-gothic-attr-219", "aria-describedby");
-    e224.setAttribute("data-gothic-attr-220", "data-open");
-    e224.setAttribute("data-gothic-attr-221", "style");
-    e224.setAttribute("data-gothic-on", "42 43 44 45 46");
-    e224.appendChild(document.createTextNode("Hover or focus me"));
-    e223.appendChild(e224);
-    const e225 = document.createElement("div");
-    e225.setAttribute("data-part", "tooltip-content");
-    e225.setAttribute("data-gothic-attr-222", "id");
-    e225.setAttribute("role", "tooltip");
-    e225.setAttribute("popover", "manual");
-    e225.setAttribute("data-gothic-popover", "6");
-    e225.setAttribute("data-gothic-attr-223", "data-open");
-    e225.setAttribute("data-gothic-attr-224", "style");
-    e225.appendChild(document.createTextNode("Headless tooltip content"));
-    e223.appendChild(e225);
-    e222.appendChild(e223);
-    e219.appendChild(e222);
-  frag.appendChild(e219);
+    const e117 = document.createElement("section");
+    e117.setAttribute("class", "demo");
+    const e118 = document.createElement("div");
+    e118.setAttribute("class", "ui-demo");
+    const e119 = document.createElement("div");
+    e119.setAttribute("data-part", "tooltip");
+    e119.setAttribute("data-gothic-attr-87", "data-open");
+    const e120 = document.createElement("button");
+    e120.setAttribute("data-part", "tooltip-trigger");
+    e120.setAttribute("type", "button");
+    e120.setAttribute("data-gothic-attr-88", "id");
+    e120.setAttribute("data-gothic-attr-89", "aria-describedby");
+    e120.setAttribute("data-gothic-attr-90", "data-open");
+    e120.setAttribute("data-gothic-attr-91", "style");
+    e120.setAttribute("data-gothic-on", "20 21 22 23 24");
+    e120.appendChild(document.createTextNode("Hover or focus me"));
+    e119.appendChild(e120);
+    const e121 = document.createElement("div");
+    e121.setAttribute("data-part", "tooltip-content");
+    e121.setAttribute("data-gothic-attr-92", "id");
+    e121.setAttribute("role", "tooltip");
+    e121.setAttribute("popover", "manual");
+    e121.setAttribute("data-gothic-popover", "3");
+    e121.setAttribute("data-gothic-attr-93", "data-open");
+    e121.setAttribute("data-gothic-attr-94", "style");
+    e121.appendChild(document.createTextNode("Tooltip content"));
+    e119.appendChild(e121);
+    e118.appendChild(e119);
+    e117.appendChild(e118);
+  frag.appendChild(e117);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   attr(region, "217", ((model.TooltipUI).Open ? "true" : ""));
-  attr(region, "218", (model.TooltipUI).ID + "-trigger");
-  attr(region, "219", (model.TooltipUI).ID + "-content");
-  attr(region, "220", ((model.TooltipUI).Open ? "true" : ""));
-  attr(region, "221", "anchor-name: --" + (model.TooltipUI).ID + "-anchor");
-  on(region, "42", "mouseenter", (event) => dispatch({tag: "TooltipOpenChanged", ID: (model.TooltipUI).ID, Open: true}));
-  on(region, "43", "mouseleave", (event) => dispatch({tag: "TooltipOpenChanged", ID: (model.TooltipUI).ID, Open: false}));
-  on(region, "44", "focus", (event) => dispatch({tag: "TooltipOpenChanged", ID: (model.TooltipUI).ID, Open: true}));
-  on(region, "45", "blur", (event) => dispatch({tag: "TooltipOpenChanged", ID: (model.TooltipUI).ID, Open: false}));
-  on(region, "46", "keydown", (event) => { if (event.key === "Escape") dispatch({tag: "TooltipOpenChanged", ID: (model.TooltipUI).ID, Open: false}); });
-  attr(region, "222", (model.TooltipUI).ID + "-content");
-  popover(region, "6", (model.TooltipUI).Open);
-  attr(region, "223", ((model.TooltipUI).Open ? "true" : ""));
-  attr(region, "224", "position-anchor: --" + (model.TooltipUI).ID + "-anchor; position-area: top span-right; inset: auto");
+    (region) => {   attr(region, "87", ((model.Tooltip).Open ? "true" : ""));
+  attr(region, "88", (model.Tooltip).ID + "-trigger");
+  attr(region, "89", (model.Tooltip).ID + "-content");
+  attr(region, "90", ((model.Tooltip).Open ? "true" : ""));
+  attr(region, "91", "anchor-name: --" + (model.Tooltip).ID + "-anchor");
+  on(region, "20", "mouseenter", (event) => dispatch({tag: "TooltipOpenChanged", ID: (model.Tooltip).ID, Open: true}));
+  on(region, "21", "mouseleave", (event) => dispatch({tag: "TooltipOpenChanged", ID: (model.Tooltip).ID, Open: false}));
+  on(region, "22", "focus", (event) => dispatch({tag: "TooltipOpenChanged", ID: (model.Tooltip).ID, Open: true}));
+  on(region, "23", "blur", (event) => dispatch({tag: "TooltipOpenChanged", ID: (model.Tooltip).ID, Open: false}));
+  on(region, "24", "keydown", (event) => { if (event.key === "Escape") dispatch({tag: "TooltipOpenChanged", ID: (model.Tooltip).ID, Open: false}); });
+  attr(region, "92", (model.Tooltip).ID + "-content");
+  popover(region, "3", (model.Tooltip).Open);
+  attr(region, "93", ((model.Tooltip).Open ? "true" : ""));
+  attr(region, "94", "position-anchor: --" + (model.Tooltip).ID + "-anchor; position-area: top span-right; inset: auto");
  },
     (region) => {  });
-  ifBlock(root, "52",
+  ifBlock(root, "39",
     model.Page == "tooltip",
     () => { const frag = document.createDocumentFragment();
-    const e226 = document.createElement("section");
-    e226.setAttribute("class", "demo");
-    e226.setAttribute("data-example", "kit");
-    const e227 = document.createElement("h2");
-    e227.appendChild(document.createTextNode("Styled kit"));
-    e226.appendChild(e227);
-    const e228 = document.createElement("p");
-    e228.setAttribute("class", "demo-note");
-    e228.appendChild(document.createTextNode("kit.Tooltip adds the theme tooltip surface and typography."));
-    e226.appendChild(e228);
-    const e229 = document.createElement("div");
-    e229.setAttribute("data-part", "tooltip");
-    e229.setAttribute("data-gothic-attr-225", "data-open");
-    e229.setAttribute("data-gothic-attr-226", "class");
-    const e230 = document.createElement("button");
-    e230.setAttribute("data-part", "tooltip-trigger");
-    e230.setAttribute("type", "button");
-    e230.setAttribute("data-gothic-attr-227", "id");
-    e230.setAttribute("data-gothic-attr-228", "aria-describedby");
-    e230.setAttribute("data-gothic-attr-229", "data-open");
-    e230.setAttribute("data-gothic-attr-230", "style");
-    e230.setAttribute("data-gothic-attr-231", "class");
-    e230.setAttribute("data-gothic-on", "47 48 49 50 51");
-    e230.appendChild(document.createTextNode("Hover or focus me"));
-    e229.appendChild(e230);
-    const e231 = document.createElement("div");
-    e231.setAttribute("data-part", "tooltip-content");
-    e231.setAttribute("data-gothic-attr-232", "id");
-    e231.setAttribute("role", "tooltip");
-    e231.setAttribute("popover", "manual");
-    e231.setAttribute("data-gothic-popover", "7");
-    e231.setAttribute("data-gothic-attr-233", "data-open");
-    e231.setAttribute("data-gothic-attr-234", "style");
-    e231.setAttribute("data-gothic-attr-235", "class");
-    e231.appendChild(document.createTextNode("Styled tooltip content"));
-    e229.appendChild(e231);
-    e226.appendChild(e229);
-  frag.appendChild(e226);
+    const e122 = document.createElement("p");
+    e122.setAttribute("class", "server-count");
+    e122.appendChild(document.createTextNode("Open: "));
+    e122.appendChild(document.createComment("g:text:14:open"));
+    e122.appendChild(document.createTextNode(String(model.Tooltip.Open)));
+    e122.appendChild(document.createComment("g:text:14:close"));
+  frag.appendChild(e122);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   attr(region, "225", (((model.TooltipKit)).Open ? "true" : ""));
-  attr(region, "226", "kit-popover relative inline-block " + (""));
-  attr(region, "227", ((model.TooltipKit)).ID + "-trigger");
-  attr(region, "228", ((model.TooltipKit)).ID + "-content");
-  attr(region, "229", (((model.TooltipKit)).Open ? "true" : ""));
-  attr(region, "230", "anchor-name: --" + ((model.TooltipKit)).ID + "-anchor");
-  attr(region, "231", "inline-flex items-center rounded-md px-1 py-0.5 text-sm text-[var(--kit-foreground)] underline decoration-dotted underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--kit-ring)] " + (""));
-  on(region, "47", "mouseenter", (event) => dispatch({tag: "TooltipOpenChanged", ID: ((model.TooltipKit)).ID, Open: true}));
-  on(region, "48", "mouseleave", (event) => dispatch({tag: "TooltipOpenChanged", ID: ((model.TooltipKit)).ID, Open: false}));
-  on(region, "49", "focus", (event) => dispatch({tag: "TooltipOpenChanged", ID: ((model.TooltipKit)).ID, Open: true}));
-  on(region, "50", "blur", (event) => dispatch({tag: "TooltipOpenChanged", ID: ((model.TooltipKit)).ID, Open: false}));
-  on(region, "51", "keydown", (event) => { if (event.key === "Escape") dispatch({tag: "TooltipOpenChanged", ID: ((model.TooltipKit)).ID, Open: false}); });
-  attr(region, "232", ((model.TooltipKit)).ID + "-content");
-  popover(region, "7", ((model.TooltipKit)).Open);
-  attr(region, "233", (((model.TooltipKit)).Open ? "true" : ""));
-  attr(region, "234", "position-anchor: --" + ((model.TooltipKit)).ID + "-anchor; position-area: top span-right; inset: auto");
-  attr(region, "235", "kit-tooltip w-auto max-w-xs rounded-md bg-[var(--kit-foreground)] px-2 py-1 text-xs text-[var(--kit-background)] shadow-md " + (""));
+    (region) => {   text(region, "14", model.Tooltip.Open);
  },
     (region) => {  });
-  ifBlock(root, "53",
-    model.Page == "tooltip",
-    () => { const frag = document.createDocumentFragment();
-    const e232 = document.createElement("p");
-    e232.setAttribute("class", "server-count");
-    e232.appendChild(document.createTextNode("ui open: "));
-    e232.appendChild(document.createComment("g:text:26:open"));
-    e232.appendChild(document.createTextNode(String(model.TooltipUI.Open)));
-    e232.appendChild(document.createComment("g:text:26:close"));
-    e232.appendChild(document.createTextNode(" | kit open: "));
-    e232.appendChild(document.createComment("g:text:27:open"));
-    e232.appendChild(document.createTextNode(String(model.TooltipKit.Open)));
-    e232.appendChild(document.createComment("g:text:27:close"));
-  frag.appendChild(e232);
-  return frag; },
-    () => { const frag = document.createDocumentFragment();
-  return frag; },
-    (region) => {   text(region, "26", model.TooltipUI.Open);
-  text(region, "27", model.TooltipKit.Open);
- },
-    (region) => {  });
-  ifBlock(root, "54",
+  ifBlock(root, "40",
     model.Page == "notfound",
     () => { const frag = document.createDocumentFragment();
-    const e233 = document.createElement("header");
-    e233.setAttribute("class", "page-head");
-    const e234 = document.createElement("p");
-    e234.setAttribute("class", "eyebrow");
-    e234.appendChild(document.createTextNode("404"));
-    e233.appendChild(e234);
-    const e235 = document.createElement("h1");
-    e235.appendChild(document.createTextNode("Not found"));
-    e233.appendChild(e235);
-  frag.appendChild(e233);
+    const e123 = document.createElement("header");
+    e123.setAttribute("class", "page-head");
+    const e124 = document.createElement("p");
+    e124.setAttribute("class", "eyebrow");
+    e124.appendChild(document.createTextNode("404"));
+    e123.appendChild(e124);
+    const e125 = document.createElement("h1");
+    e125.appendChild(document.createTextNode("Not found"));
+    e123.appendChild(e125);
+  frag.appendChild(e123);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
     (region) => {  },
     (region) => {  });
-  ifBlock(root, "55",
+  ifBlock(root, "41",
     model.Page == "notfound",
     () => { const frag = document.createDocumentFragment();
-    const e236 = document.createElement("p");
-    e236.appendChild(document.createTextNode("No page matches "));
-    e236.appendChild(document.createComment("g:text:28:open"));
-    e236.appendChild(document.createTextNode(String(model.Path)));
-    e236.appendChild(document.createComment("g:text:28:close"));
-    e236.appendChild(document.createTextNode("."));
-  frag.appendChild(e236);
+    const e126 = document.createElement("p");
+    e126.appendChild(document.createTextNode("No page matches "));
+    e126.appendChild(document.createComment("g:text:15:open"));
+    e126.appendChild(document.createTextNode(String(model.Path)));
+    e126.appendChild(document.createComment("g:text:15:close"));
+    e126.appendChild(document.createTextNode("."));
+  frag.appendChild(e126);
   return frag; },
     () => { const frag = document.createDocumentFragment();
   return frag; },
-    (region) => {   text(region, "28", model.Path);
+    (region) => {   text(region, "15", model.Path);
  },
     (region) => {  });
   const renderList0 = list(root, "0", (page, i) => {
@@ -2615,106 +1468,80 @@ function update(m, msg) {
   }
   case "CheckboxCheckedChanged":
   {
-    const __gothicErr2 = ext_ui_CheckboxState_Update(m.DoneUI, msg);
-    m.DoneUI = __gothicErr2[0];
-    const __gothicErr3 = ext_ui_CheckboxState_Update(m.DoneKit, msg);
-    m.DoneKit = __gothicErr3[0];
+    const __gothicErr2 = ext_ui_CheckboxState_Update(m.Done, msg);
+    m.Done = __gothicErr2[0];
     break;
   }
   case "SwitchCheckedChanged":
   {
-    const __gothicErr4 = ext_ui_SwitchState_Update(m.NotifyUI, msg);
-    m.NotifyUI = __gothicErr4[0];
-    const __gothicErr5 = ext_ui_SwitchState_Update(m.NotifyKit, msg);
-    m.NotifyKit = __gothicErr5[0];
+    const __gothicErr3 = ext_ui_SwitchState_Update(m.Notify, msg);
+    m.Notify = __gothicErr3[0];
     break;
   }
   case "TabsValueChanged":
   {
-    const __gothicErr6 = ext_ui_TabsState_Update(m.TabsUI, msg);
-    m.TabsUI = __gothicErr6[0];
-    const __gothicErr7 = ext_ui_TabsState_Update(m.TabsKit, msg);
-    m.TabsKit = __gothicErr7[0];
+    const __gothicErr4 = ext_ui_TabsState_Update(m.TabsState, msg);
+    m.TabsState = __gothicErr4[0];
     break;
   }
   case "AccordionValueChanged":
   {
-    const __gothicErr8 = ext_ui_AccordionState_Update(m.AccordionUI, msg);
-    m.AccordionUI = __gothicErr8[0];
-    const __gothicErr9 = ext_ui_AccordionState_Update(m.AccordionKit, msg);
-    m.AccordionKit = __gothicErr9[0];
+    const __gothicErr5 = ext_ui_AccordionState_Update(m.AccordionState, msg);
+    m.AccordionState = __gothicErr5[0];
     break;
   }
   case "ComboboxValueChanged":
   {
-    const __gothicErr10 = ext_ui_ComboboxState_Update(m.FruitUI, msg);
-    m.FruitUI = __gothicErr10[0];
-    const __gothicErr11 = ext_ui_ComboboxState_Update(m.FruitKit, msg);
-    m.FruitKit = __gothicErr11[0];
+    const __gothicErr6 = ext_ui_ComboboxState_Update(m.Fruit, msg);
+    m.Fruit = __gothicErr6[0];
     break;
   }
   case "ComboboxValuesChanged":
   {
-    const __gothicErr12 = ext_ui_ComboboxState_Update(m.FruitsMultiUI, msg);
-    m.FruitsMultiUI = __gothicErr12[0];
-    const __gothicErr13 = ext_ui_ComboboxState_Update(m.FruitsMultiKit, msg);
-    m.FruitsMultiKit = __gothicErr13[0];
+    const __gothicErr7 = ext_ui_ComboboxState_Update(m.FruitsMulti, msg);
+    m.FruitsMulti = __gothicErr7[0];
     break;
   }
   case "PopoverOpenChanged":
   {
-    const __gothicErr14 = ext_ui_PopoverState_Update(m.PopoverUI, msg);
-    m.PopoverUI = __gothicErr14[0];
-    const __gothicErr15 = ext_ui_PopoverState_Update(m.PopoverKit, msg);
-    m.PopoverKit = __gothicErr15[0];
+    const __gothicErr8 = ext_ui_PopoverState_Update(m.Popover, msg);
+    m.Popover = __gothicErr8[0];
     break;
   }
   case "DialogOpenChanged":
   {
-    const __gothicErr16 = ext_ui_DialogState_Update(m.DialogUI, msg);
-    m.DialogUI = __gothicErr16[0];
-    const __gothicErr17 = ext_ui_DialogState_Update(m.DialogKit, msg);
-    m.DialogKit = __gothicErr17[0];
+    const __gothicErr9 = ext_ui_DialogState_Update(m.Dialog, msg);
+    m.Dialog = __gothicErr9[0];
     break;
   }
   case "MenuOpenChanged":
   {
-    const __gothicErr18 = ext_ui_MenuState_Update(m.MenuUI, msg);
-    m.MenuUI = __gothicErr18[0];
-    const __gothicErr19 = ext_ui_MenuState_Update(m.MenuKit, msg);
-    m.MenuKit = __gothicErr19[0];
+    const __gothicErr10 = ext_ui_MenuState_Update(m.Menu, msg);
+    m.Menu = __gothicErr10[0];
     break;
   }
   case "MenuValueChanged":
   {
-    const __gothicErr20 = ext_ui_MenuState_Update(m.MenuUI, msg);
-    m.MenuUI = __gothicErr20[0];
-    const __gothicErr21 = ext_ui_MenuState_Update(m.MenuKit, msg);
-    m.MenuKit = __gothicErr21[0];
+    const __gothicErr11 = ext_ui_MenuState_Update(m.Menu, msg);
+    m.Menu = __gothicErr11[0];
     break;
   }
   case "SelectOpenChanged":
   {
-    const __gothicErr22 = ext_ui_SelectState_Update(m.SelectUI, msg);
-    m.SelectUI = __gothicErr22[0];
-    const __gothicErr23 = ext_ui_SelectState_Update(m.SelectKit, msg);
-    m.SelectKit = __gothicErr23[0];
+    const __gothicErr12 = ext_ui_SelectState_Update(m.Select, msg);
+    m.Select = __gothicErr12[0];
     break;
   }
   case "SelectValueChanged":
   {
-    const __gothicErr24 = ext_ui_SelectState_Update(m.SelectUI, msg);
-    m.SelectUI = __gothicErr24[0];
-    const __gothicErr25 = ext_ui_SelectState_Update(m.SelectKit, msg);
-    m.SelectKit = __gothicErr25[0];
+    const __gothicErr13 = ext_ui_SelectState_Update(m.Select, msg);
+    m.Select = __gothicErr13[0];
     break;
   }
   case "TooltipOpenChanged":
   {
-    const __gothicErr26 = ext_ui_TooltipState_Update(m.TooltipUI, msg);
-    m.TooltipUI = __gothicErr26[0];
-    const __gothicErr27 = ext_ui_TooltipState_Update(m.TooltipKit, msg);
-    m.TooltipKit = __gothicErr27[0];
+    const __gothicErr14 = ext_ui_TooltipState_Update(m.Tooltip, msg);
+    m.Tooltip = __gothicErr14[0];
     break;
   }
   }

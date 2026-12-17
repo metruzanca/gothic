@@ -1,7 +1,6 @@
 package main
 
 //gothic:components github.com/metruzanca/gothic/ui
-//gothic:components github.com/metruzanca/gothic/kit
 
 import (
 	"context"
@@ -12,7 +11,6 @@ import (
 	"github.com/metruzanca/gothic/html"
 	"github.com/metruzanca/gothic/html/attr"
 	"github.com/metruzanca/gothic/html/event"
-	"github.com/metruzanca/gothic/kit"
 	"github.com/metruzanca/gothic/ui"
 )
 
@@ -44,31 +42,20 @@ type Model struct {
 	Name           string
 	NameError      string
 	Pages          []PageEntry
-	DoneUI         ui.CheckboxState
-	DoneKit        ui.CheckboxState
-	NotifyUI       ui.SwitchState
-	NotifyKit      ui.SwitchState
+	Done           ui.CheckboxState
+	Notify         ui.SwitchState
 	Tabs           []TabEntry
-	TabsUI         ui.TabsState
-	TabsKit        ui.TabsState
+	TabsState      ui.TabsState
 	Accordion      []AccordionEntry
-	AccordionUI    ui.AccordionState
-	AccordionKit   ui.AccordionState
+	AccordionState ui.AccordionState
 	Fruits         []ui.ComboboxItem
-	FruitUI        ui.ComboboxState
-	FruitsMultiUI  ui.ComboboxState
-	FruitKit       ui.ComboboxState
-	FruitsMultiKit ui.ComboboxState
-	PopoverUI      ui.PopoverState
-	PopoverKit     ui.PopoverState
-	DialogUI       ui.DialogState
-	DialogKit      ui.DialogState
-	MenuUI         ui.MenuState
-	MenuKit        ui.MenuState
-	SelectUI       ui.SelectState
-	SelectKit      ui.SelectState
-	TooltipUI      ui.TooltipState
-	TooltipKit     ui.TooltipState
+	Fruit          ui.ComboboxState
+	FruitsMulti    ui.ComboboxState
+	Popover        ui.PopoverState
+	Dialog         ui.DialogState
+	Menu           ui.MenuState
+	Select         ui.SelectState
+	Tooltip        ui.TooltipState
 }
 
 type LocationChanged struct {
@@ -112,28 +99,17 @@ func NewModelAt(path string, count int) Model {
 		Count:          count,
 		Name:           "Ada",
 		Pages:          pages(),
-		DoneUI:         ui.NewCheckboxState("done-ui"),
-		DoneKit:        ui.NewCheckboxState("done-kit"),
-		NotifyUI:       ui.NewSwitchState("notify-ui"),
-		NotifyKit:      ui.NewSwitchState("notify-kit"),
-		TabsUI:         ui.TabsState{ID: "tabs-ui", Value: "profile"},
-		TabsKit:        ui.TabsState{ID: "tabs-kit", Value: "profile"},
-		AccordionUI:    ui.AccordionState{ID: "accordion-ui", Value: "one"},
-		AccordionKit:   ui.AccordionState{ID: "accordion-kit", Value: "one"},
-		FruitUI:        ui.ComboboxState{ID: "fruit-ui", Value: "banana"},
-		FruitsMultiUI:  ui.ComboboxState{ID: "fruits-multi-ui", Values: []string{"apple", "fig"}},
-		FruitKit:       ui.ComboboxState{ID: "fruit-kit", Value: "banana"},
-		FruitsMultiKit: ui.ComboboxState{ID: "fruits-multi-kit", Values: []string{"apple", "fig"}},
-		PopoverUI:      ui.NewPopoverState("popover-ui"),
-		PopoverKit:     ui.NewPopoverState("popover-kit"),
-		DialogUI:       ui.NewDialogState("dialog-ui"),
-		DialogKit:      ui.NewDialogState("dialog-kit"),
-		MenuUI:         ui.NewMenuState("menu-ui"),
-		MenuKit:        ui.NewMenuState("menu-kit"),
-		SelectUI:       ui.SelectState{ID: "select-ui", Value: "banana"},
-		SelectKit:      ui.SelectState{ID: "select-kit", Value: "banana"},
-		TooltipUI:      ui.NewTooltipState("tooltip-ui"),
-		TooltipKit:     ui.NewTooltipState("tooltip-kit"),
+		Done:           ui.NewCheckboxState("done"),
+		Notify:         ui.NewSwitchState("notify"),
+		TabsState:      ui.TabsState{ID: "settings", Value: "profile"},
+		AccordionState: ui.AccordionState{ID: "faq", Value: "one"},
+		Fruit:          ui.ComboboxState{ID: "fruit", Value: "banana"},
+		FruitsMulti:    ui.ComboboxState{ID: "fruits-multi", Values: []string{"apple", "fig"}},
+		Popover:        ui.NewPopoverState("popover"),
+		Dialog:         ui.NewDialogState("dialog"),
+		Menu:           ui.NewMenuState("menu"),
+		Select:         ui.SelectState{ID: "select", Value: "banana"},
+		Tooltip:        ui.NewTooltipState("tooltip"),
 		Tabs: []TabEntry{
 			{ID: "profile", Label: "Profile", Panel: "Profile settings. The App owns the active tab."},
 			{ID: "notifications", Label: "Notifications", Panel: "Notification settings. Keyboard navigation uses roving focus."},
@@ -142,7 +118,7 @@ func NewModelAt(path string, count int) Model {
 		Accordion: []AccordionEntry{
 			{ID: "one", Title: "What is gothic?", Body: "A UI layer with server rendering and a compiled client runtime."},
 			{ID: "two", Title: "How does state work?", Body: "The App owns the model. Components send typed messages back to Update."},
-			{ID: "three", Title: "What is kit?", Body: "Styled components, a theme, and icons built on the headless ui primitives."},
+			{ID: "three", Title: "How are primitives styled?", Body: "The headless ui package ships markup and behavior. The app styles data-part and data attributes."},
 		},
 		Fruits: []ui.ComboboxItem{
 			{Value: "apple", Label: "Apple"},
@@ -248,44 +224,31 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 			m.NameError = ""
 		}
 	case ui.CheckboxCheckedChanged:
-		m.DoneUI, _ = m.DoneUI.Update(msg)
-		m.DoneKit, _ = m.DoneKit.Update(msg)
+		m.Done, _ = m.Done.Update(msg)
 	case ui.SwitchCheckedChanged:
-		m.NotifyUI, _ = m.NotifyUI.Update(msg)
-		m.NotifyKit, _ = m.NotifyKit.Update(msg)
+		m.Notify, _ = m.Notify.Update(msg)
 	case ui.TabsValueChanged:
-		m.TabsUI, _ = m.TabsUI.Update(msg)
-		m.TabsKit, _ = m.TabsKit.Update(msg)
+		m.TabsState, _ = m.TabsState.Update(msg)
 	case ui.AccordionValueChanged:
-		m.AccordionUI, _ = m.AccordionUI.Update(msg)
-		m.AccordionKit, _ = m.AccordionKit.Update(msg)
+		m.AccordionState, _ = m.AccordionState.Update(msg)
 	case ui.ComboboxValueChanged:
-		m.FruitUI, _ = m.FruitUI.Update(msg)
-		m.FruitKit, _ = m.FruitKit.Update(msg)
+		m.Fruit, _ = m.Fruit.Update(msg)
 	case ui.ComboboxValuesChanged:
-		m.FruitsMultiUI, _ = m.FruitsMultiUI.Update(msg)
-		m.FruitsMultiKit, _ = m.FruitsMultiKit.Update(msg)
+		m.FruitsMulti, _ = m.FruitsMulti.Update(msg)
 	case ui.PopoverOpenChanged:
-		m.PopoverUI, _ = m.PopoverUI.Update(msg)
-		m.PopoverKit, _ = m.PopoverKit.Update(msg)
+		m.Popover, _ = m.Popover.Update(msg)
 	case ui.DialogOpenChanged:
-		m.DialogUI, _ = m.DialogUI.Update(msg)
-		m.DialogKit, _ = m.DialogKit.Update(msg)
+		m.Dialog, _ = m.Dialog.Update(msg)
 	case ui.MenuOpenChanged:
-		m.MenuUI, _ = m.MenuUI.Update(msg)
-		m.MenuKit, _ = m.MenuKit.Update(msg)
+		m.Menu, _ = m.Menu.Update(msg)
 	case ui.MenuValueChanged:
-		m.MenuUI, _ = m.MenuUI.Update(msg)
-		m.MenuKit, _ = m.MenuKit.Update(msg)
+		m.Menu, _ = m.Menu.Update(msg)
 	case ui.SelectOpenChanged:
-		m.SelectUI, _ = m.SelectUI.Update(msg)
-		m.SelectKit, _ = m.SelectKit.Update(msg)
+		m.Select, _ = m.Select.Update(msg)
 	case ui.SelectValueChanged:
-		m.SelectUI, _ = m.SelectUI.Update(msg)
-		m.SelectKit, _ = m.SelectKit.Update(msg)
+		m.Select, _ = m.Select.Update(msg)
 	case ui.TooltipOpenChanged:
-		m.TooltipUI, _ = m.TooltipUI.Update(msg)
-		m.TooltipKit, _ = m.TooltipKit.Update(msg)
+		m.Tooltip, _ = m.Tooltip.Update(msg)
 	}
 	return m, nil
 }
@@ -332,9 +295,9 @@ func (model Model) View() gothic.Component {
 				html.If(model.Page == "overview",
 					html.Header(
 						html.Attr{attr.Class("hero")},
-						html.P(html.Attr{attr.Class("eyebrow")}, html.Static("ui + kit")),
+						html.P(html.Attr{attr.Class("eyebrow")}, html.Static("headless ui")),
 						html.H1(nil, html.Static("A headless design system for gothic")),
-						html.P(nil, html.Static("Every primitive is shown twice: the headless ui component styled by the demo, and the styled kit component with its built-in theme.")),
+						html.P(nil, html.Static("Primitives ship markup and behavior. The demo stylesheet styles them through data-part and data attributes.")),
 					),
 				),
 				html.If(model.Page == "overview",
@@ -354,31 +317,12 @@ func (model Model) View() gothic.Component {
 				),
 				html.If(model.Page == "button",
 					html.Section(
-						html.Attr{attr.Class("demo"), attr.Attr("data-example", "headless")},
-						html.H2(nil, html.Static("Headless ui")),
-						html.P(html.Attr{attr.Class("demo-note")}, html.Static("ui.Button renders a native button and leaves styling to your CSS.")),
+						html.Attr{attr.Class("demo")},
 						html.Div(
 							html.Attr{attr.Class("row ui-demo")},
 							ui.Button(ui.ButtonProps{Attrs: html.Attr{attr.Attr("data-variant", "primary")}, Onclick: IncrementClicked{}}, html.Static("Increment on the server")),
 							ui.Button(ui.ButtonProps{Attrs: html.Attr{attr.Attr("data-variant", "secondary")}}, html.Static("Secondary")),
 							ui.Button(ui.ButtonProps{Disabled: dom.BoolPtr(true)}, html.Static("Disabled")),
-						),
-					),
-				),
-				html.If(model.Page == "button",
-					html.Section(
-						html.Attr{attr.Class("demo"), attr.Attr("data-example", "kit")},
-						html.H2(nil, html.Static("Styled kit")),
-						html.P(html.Attr{attr.Class("demo-note")}, html.Static("kit.Button adds variants, sizes, and focus ring classes from the theme.")),
-						html.Div(
-							html.Attr{attr.Class("row")},
-							kit.Button(kit.ButtonProps{Variant: "primary", Onclick: IncrementClicked{}}, html.Static("Increment on the server")),
-							kit.Button(kit.ButtonProps{Variant: "secondary"}, html.Static("Secondary")),
-							kit.Button(kit.ButtonProps{Variant: "ghost"}, html.Static("Ghost")),
-							kit.Button(kit.ButtonProps{Variant: "danger"}, html.Static("Danger")),
-							kit.Button(kit.ButtonProps{Disabled: dom.BoolPtr(true)}, html.Static("Disabled")),
-							kit.Button(kit.ButtonProps{Size: "sm"}, html.Static("Small")),
-							kit.Button(kit.ButtonProps{Size: "lg"}, html.Static("Large")),
 						),
 					),
 				),
@@ -393,14 +337,12 @@ func (model Model) View() gothic.Component {
 				),
 				html.If(model.Page == "field",
 					html.Section(
-						html.Attr{attr.Class("demo"), attr.Attr("data-example", "headless")},
-						html.H2(nil, html.Static("Headless ui")),
-						html.P(html.Attr{attr.Class("demo-note")}, html.Static("ui.Field connects the label, description, error, and input ids.")),
+						html.Attr{attr.Class("demo")},
 						html.Div(
 							html.Attr{attr.Class("ui-demo")},
 							ui.Field(
 								ui.FieldProps{
-									ID:          "name-ui",
+									ID:          "name",
 									Label:       "Your name",
 									Description: dom.Ptr("The label and description are linked by id."),
 									Error:       dom.Ptr(model.NameError),
@@ -409,34 +351,11 @@ func (model Model) View() gothic.Component {
 								},
 								html.Input(html.Attr{
 									attr.Class("field-input"),
-									attr.Attr("id", "name-ui"),
+									attr.Attr("id", "name"),
 									attr.Value(model.Name),
 									event.OnInput(func(e gothic.Event) gothic.Msg { return NameChanged{Text: e.TargetValue()} }),
 								}),
 							),
-						),
-					),
-				),
-				html.If(model.Page == "field",
-					html.Section(
-						html.Attr{attr.Class("demo"), attr.Attr("data-example", "kit")},
-						html.H2(nil, html.Static("Styled kit")),
-						html.P(html.Attr{attr.Class("demo-note")}, html.Static("kit.Field applies the theme layout and typography classes.")),
-						kit.Field(
-							kit.FieldProps{
-								ID:          "name-kit",
-								Label:       "Your name",
-								Description: dom.Ptr("The label and description are linked by id."),
-								Error:       dom.Ptr(model.NameError),
-								Invalid:     dom.BoolPtr(model.NameError != ""),
-								Required:    dom.BoolPtr(true),
-							},
-							html.Input(html.Attr{
-								attr.Class("field-input"),
-								attr.Attr("id", "name-kit"),
-								attr.Value(model.Name),
-								event.OnInput(func(e gothic.Event) gothic.Msg { return NameChanged{Text: e.TargetValue()} }),
-							}),
 						),
 					),
 				),
@@ -445,70 +364,48 @@ func (model Model) View() gothic.Component {
 				),
 				html.If(model.Page == "checkbox",
 					html.Section(
-						html.Attr{attr.Class("demo"), attr.Attr("data-example", "headless")},
-						html.H2(nil, html.Static("Headless ui")),
-						html.P(html.Attr{attr.Class("demo-note")}, html.Static("ui.Checkbox emits CheckboxCheckedChanged from native input change events.")),
+						html.Attr{attr.Class("demo")},
 						html.Div(
 							html.Attr{attr.Class("ui-demo")},
-							ui.Checkbox(model.DoneUI, ui.CheckboxProps{Name: dom.Ptr("done-ui")}, html.Static("Done")),
+							ui.Checkbox(model.Done, ui.CheckboxProps{Name: dom.Ptr("done")}, html.Static("Done")),
 						),
 					),
 				),
 				html.If(model.Page == "checkbox",
-					html.Section(
-						html.Attr{attr.Class("demo"), attr.Attr("data-example", "kit")},
-						html.H2(nil, html.Static("Styled kit")),
-						html.P(html.Attr{attr.Class("demo-note")}, html.Static("kit.Checkbox wraps the primitive with the theme checkbox styles.")),
-						kit.Checkbox(model.DoneKit, kit.CheckboxProps{Name: dom.Ptr("done-kit")}, html.Static("Done")),
-					),
-				),
-				html.If(model.Page == "checkbox",
-					html.P(html.Attr{attr.Class("server-count")}, html.Static("ui checked: "), html.Text(model.DoneUI.Checked), html.Static(" | kit checked: "), html.Text(model.DoneKit.Checked)),
+					html.P(html.Attr{attr.Class("server-count")}, html.Static("Checked: "), html.Text(model.Done.Checked)),
 				),
 				html.If(model.Page == "switch",
 					html.Header(html.Attr{attr.Class("page-head")}, html.P(html.Attr{attr.Class("eyebrow")}, html.Static("primitive")), html.H1(nil, html.Static("Switch"))),
 				),
 				html.If(model.Page == "switch",
 					html.Section(
-						html.Attr{attr.Class("demo"), attr.Attr("data-example", "headless")},
-						html.H2(nil, html.Static("Headless ui")),
-						html.P(html.Attr{attr.Class("demo-note")}, html.Static("ui.Switch renders a role=switch checkbox and emits SwitchCheckedChanged.")),
+						html.Attr{attr.Class("demo")},
 						html.Div(
 							html.Attr{attr.Class("ui-demo")},
-							ui.Switch(model.NotifyUI, ui.SwitchProps{Name: dom.Ptr("notify-ui")}, html.Static("Notify me")),
+							ui.Switch(model.Notify, ui.SwitchProps{Name: dom.Ptr("notify")}, html.Static("Notify me")),
 						),
 					),
 				),
 				html.If(model.Page == "switch",
-					html.Section(
-						html.Attr{attr.Class("demo"), attr.Attr("data-example", "kit")},
-						html.H2(nil, html.Static("Styled kit")),
-						html.P(html.Attr{attr.Class("demo-note")}, html.Static("kit.Switch adds the theme switch track and thumb.")),
-						kit.Switch(model.NotifyKit, kit.SwitchProps{Name: dom.Ptr("notify-kit")}, html.Static("Notify me")),
-					),
-				),
-				html.If(model.Page == "switch",
-					html.P(html.Attr{attr.Class("server-count")}, html.Static("ui checked: "), html.Text(model.NotifyUI.Checked), html.Static(" | kit checked: "), html.Text(model.NotifyKit.Checked)),
+					html.P(html.Attr{attr.Class("server-count")}, html.Static("Checked: "), html.Text(model.Notify.Checked)),
 				),
 				html.If(model.Page == "tabs",
 					html.Header(html.Attr{attr.Class("page-head")}, html.P(html.Attr{attr.Class("eyebrow")}, html.Static("primitive")), html.H1(nil, html.Static("Tabs"))),
 				),
 				html.If(model.Page == "tabs",
 					html.Section(
-						html.Attr{attr.Class("demo"), attr.Attr("data-example", "headless")},
-						html.H2(nil, html.Static("Headless ui")),
-						html.P(html.Attr{attr.Class("demo-note")}, html.Static("ui.Tabs renders ARIA tabs and uses roving arrow-key navigation.")),
+						html.Attr{attr.Class("demo")},
 						html.Div(
 							html.Attr{attr.Class("ui-demo")},
 							ui.Tabs(
-								model.TabsUI,
+								model.TabsState,
 								ui.TabsProps{},
 								ui.TabsList(
-									model.TabsUI,
+									model.TabsState,
 									ui.TabsListProps{Label: dom.Ptr("Account settings")},
 									html.For(model.Tabs, func(tab TabEntry, i int) gothic.Component {
 										return ui.TabsTrigger(
-											model.TabsUI,
+											model.TabsState,
 											ui.TabsTriggerProps{Value: tab.ID},
 											html.Text(tab.Label),
 										)
@@ -516,7 +413,7 @@ func (model Model) View() gothic.Component {
 								),
 								html.For(model.Tabs, func(tab TabEntry, i int) gothic.Component {
 									return ui.TabsPanel(
-										model.TabsUI,
+										model.TabsState,
 										ui.TabsPanelProps{Value: tab.ID},
 										html.Text(tab.Panel),
 									)
@@ -526,61 +423,30 @@ func (model Model) View() gothic.Component {
 					),
 				),
 				html.If(model.Page == "tabs",
-					html.Section(
-						html.Attr{attr.Class("demo"), attr.Attr("data-example", "kit")},
-						html.H2(nil, html.Static("Styled kit")),
-						html.P(html.Attr{attr.Class("demo-note")}, html.Static("kit.Tabs adds the theme tab list, trigger, and panel classes.")),
-						kit.Tabs(
-							model.TabsKit,
-							kit.TabsProps{},
-							kit.TabsList(
-								model.TabsKit,
-								kit.TabsListProps{Label: dom.Ptr("Account settings")},
-								html.For(model.Tabs, func(tab TabEntry, i int) gothic.Component {
-									return kit.TabsTrigger(
-										model.TabsKit,
-										kit.TabsTriggerProps{Value: tab.ID},
-										html.Text(tab.Label),
-									)
-								}),
-							),
-							html.For(model.Tabs, func(tab TabEntry, i int) gothic.Component {
-								return kit.TabsPanel(
-									model.TabsKit,
-									kit.TabsPanelProps{Value: tab.ID},
-									html.Text(tab.Panel),
-								)
-							}),
-						),
-					),
-				),
-				html.If(model.Page == "tabs",
-					html.P(html.Attr{attr.Class("server-count")}, html.Static("ui active: "), html.Text(model.TabsUI.Value), html.Static(" | kit active: "), html.Text(model.TabsKit.Value)),
+					html.P(html.Attr{attr.Class("server-count")}, html.Static("Active: "), html.Text(model.TabsState.Value)),
 				),
 				html.If(model.Page == "accordion",
 					html.Header(html.Attr{attr.Class("page-head")}, html.P(html.Attr{attr.Class("eyebrow")}, html.Static("primitive")), html.H1(nil, html.Static("Accordion"))),
 				),
 				html.If(model.Page == "accordion",
 					html.Section(
-						html.Attr{attr.Class("demo"), attr.Attr("data-example", "headless")},
-						html.H2(nil, html.Static("Headless ui")),
-						html.P(html.Attr{attr.Class("demo-note")}, html.Static("ui.Accordion toggles panels from AccordionState.Value.")),
+						html.Attr{attr.Class("demo")},
 						html.Div(
 							html.Attr{attr.Class("ui-demo")},
 							ui.Accordion(
-								model.AccordionUI,
+								model.AccordionState,
 								ui.AccordionProps{},
 								html.For(model.Accordion, func(item AccordionEntry, i int) gothic.Component {
 									return ui.AccordionItem(
-										model.AccordionUI,
+										model.AccordionState,
 										ui.AccordionItemProps{Value: item.ID},
 										ui.AccordionTrigger(
-											model.AccordionUI,
+											model.AccordionState,
 											ui.AccordionTriggerProps{Value: item.ID},
 											html.Text(item.Title),
 										),
 										ui.AccordionPanel(
-											model.AccordionUI,
+											model.AccordionState,
 											ui.AccordionPanelProps{Value: item.ID},
 											html.Text(item.Body),
 										),
@@ -591,62 +457,33 @@ func (model Model) View() gothic.Component {
 					),
 				),
 				html.If(model.Page == "accordion",
-					html.Section(
-						html.Attr{attr.Class("demo"), attr.Attr("data-example", "kit")},
-						html.H2(nil, html.Static("Styled kit")),
-						html.P(html.Attr{attr.Class("demo-note")}, html.Static("kit.Accordion adds the theme card and divider styles.")),
-						kit.Accordion(
-							model.AccordionKit,
-							kit.AccordionProps{},
-							html.For(model.Accordion, func(item AccordionEntry, i int) gothic.Component {
-								return kit.AccordionItem(
-									model.AccordionKit,
-									kit.AccordionItemProps{Value: item.ID},
-									kit.AccordionTrigger(
-										model.AccordionKit,
-										kit.AccordionTriggerProps{Value: item.ID},
-										html.Text(item.Title),
-									),
-									kit.AccordionPanel(
-										model.AccordionKit,
-										kit.AccordionPanelProps{Value: item.ID},
-										html.Text(item.Body),
-									),
-								)
-							}),
-						),
-					),
-				),
-				html.If(model.Page == "accordion",
-					html.P(html.Attr{attr.Class("server-count")}, html.Static("ui open: "), html.Text(model.AccordionUI.Value), html.Static(" | kit open: "), html.Text(model.AccordionKit.Value)),
+					html.P(html.Attr{attr.Class("server-count")}, html.Static("Open: "), html.Text(model.AccordionState.Value)),
 				),
 				html.If(model.Page == "combobox",
 					html.Header(html.Attr{attr.Class("page-head")}, html.P(html.Attr{attr.Class("eyebrow")}, html.Static("primitive")), html.H1(nil, html.Static("Combobox"))),
 				),
 				html.If(model.Page == "combobox",
 					html.Section(
-						html.Attr{attr.Class("demo"), attr.Attr("data-example", "headless")},
-						html.H2(nil, html.Static("Headless ui")),
-						html.P(html.Attr{attr.Class("demo-note")}, html.Static("ui.Combobox keeps transient query, open, and highlight state in its component model.")),
+						html.Attr{attr.Class("demo")},
 						html.Div(
 							html.Attr{attr.Class("ui-demo")},
-							ui.Combobox(model.FruitUI, ui.ComboboxProps{
+							ui.Combobox(model.Fruit, ui.ComboboxProps{
 								Items:       model.Fruits,
 								FieldLabel:  dom.Ptr("Fruit"),
 								Placeholder: dom.Ptr("Pick a fruit"),
-								Name:        dom.Ptr("fruit-ui"),
+								Name:        dom.Ptr("fruit"),
 								Clearable:   dom.BoolPtr(true),
 								ClearLabel:  dom.Ptr("Clear fruit"),
 							}),
 						),
 						html.Div(
 							html.Attr{attr.Class("ui-demo")},
-							ui.Combobox(model.FruitsMultiUI, ui.ComboboxProps{
+							ui.Combobox(model.FruitsMulti, ui.ComboboxProps{
 								Items:       model.Fruits,
 								FieldLabel:  dom.Ptr("Favourite fruits"),
 								Multiple:    dom.BoolPtr(true),
 								Placeholder: dom.Ptr("Pick several fruits"),
-								Name:        dom.Ptr("fruits-ui"),
+								Name:        dom.Ptr("fruits"),
 								Clearable:   dom.BoolPtr(true),
 								ClearLabel:  dom.Ptr("Clear fruits"),
 							}),
@@ -654,50 +491,24 @@ func (model Model) View() gothic.Component {
 					),
 				),
 				html.If(model.Page == "combobox",
-					html.Section(
-						html.Attr{attr.Class("demo"), attr.Attr("data-example", "kit")},
-						html.H2(nil, html.Static("Styled kit")),
-						html.P(html.Attr{attr.Class("demo-note")}, html.Static("kit.Combobox applies the theme spacing, borders, and text colors.")),
-						kit.Combobox(model.FruitKit, kit.ComboboxProps{
-							Items:       model.Fruits,
-							FieldLabel:  dom.Ptr("Fruit"),
-							Placeholder: dom.Ptr("Pick a fruit"),
-							Name:        dom.Ptr("fruit-kit"),
-							Clearable:   dom.BoolPtr(true),
-							ClearLabel:  dom.Ptr("Clear fruit"),
-						}),
-						kit.Combobox(model.FruitsMultiKit, kit.ComboboxProps{
-							Items:       model.Fruits,
-							FieldLabel:  dom.Ptr("Favourite fruits"),
-							Multiple:    dom.BoolPtr(true),
-							Placeholder: dom.Ptr("Pick several fruits"),
-							Name:        dom.Ptr("fruits-kit"),
-							Clearable:   dom.BoolPtr(true),
-							ClearLabel:  dom.Ptr("Clear fruits"),
-						}),
-					),
-				),
-				html.If(model.Page == "combobox",
-					html.P(html.Attr{attr.Class("server-count")}, html.Static("ui fruit: "), html.Text(model.FruitUI.Value), html.Static(" | kit fruit: "), html.Text(model.FruitKit.Value)),
+					html.P(html.Attr{attr.Class("server-count")}, html.Static("Selected: "), html.Text(model.Fruit.Value)),
 				),
 				html.If(model.Page == "popover",
 					html.Header(html.Attr{attr.Class("page-head")}, html.P(html.Attr{attr.Class("eyebrow")}, html.Static("primitive")), html.H1(nil, html.Static("Popover"))),
 				),
 				html.If(model.Page == "popover",
 					html.Section(
-						html.Attr{attr.Class("demo"), attr.Attr("data-example", "headless")},
-						html.H2(nil, html.Static("Headless ui")),
-						html.P(html.Attr{attr.Class("demo-note")}, html.Static("ui.Popover uses the native Popover API with CSS anchor positioning.")),
+						html.Attr{attr.Class("demo")},
 						html.Div(
 							html.Attr{attr.Class("ui-demo")},
 							ui.Popover(
-								model.PopoverUI,
+								model.Popover,
 								ui.PopoverProps{},
-								ui.PopoverTrigger(model.PopoverUI, ui.PopoverTriggerProps{}, html.Static("Show popover")),
+								ui.PopoverTrigger(model.Popover, ui.PopoverTriggerProps{}, html.Static("Show popover")),
 								ui.PopoverContent(
-									model.PopoverUI,
+									model.Popover,
 									ui.PopoverContentProps{},
-									html.Strong(nil, html.Static("Headless popover")),
+									html.Strong(nil, html.Static("Popover")),
 									html.P(nil, html.Static("Anchored content with light dismiss.")),
 								),
 							),
@@ -705,139 +516,77 @@ func (model Model) View() gothic.Component {
 					),
 				),
 				html.If(model.Page == "popover",
-					html.Section(
-						html.Attr{attr.Class("demo"), attr.Attr("data-example", "kit")},
-						html.H2(nil, html.Static("Styled kit")),
-						html.P(html.Attr{attr.Class("demo-note")}, html.Static("kit.Popover adds theme surfaces, borders, and shadows.")),
-						kit.Popover(
-							model.PopoverKit,
-							kit.PopoverProps{},
-							kit.PopoverTrigger(model.PopoverKit, kit.PopoverTriggerProps{}, html.Static("Show popover")),
-							kit.PopoverContent(
-								model.PopoverKit,
-								kit.PopoverContentProps{},
-								html.Strong(nil, html.Static("Styled popover")),
-								html.P(nil, html.Static("Anchored content with theme styles.")),
-							),
-						),
-					),
-				),
-				html.If(model.Page == "popover",
-					html.P(html.Attr{attr.Class("server-count")}, html.Static("ui open: "), html.Text(model.PopoverUI.Open), html.Static(" | kit open: "), html.Text(model.PopoverKit.Open)),
+					html.P(html.Attr{attr.Class("server-count")}, html.Static("Open: "), html.Text(model.Popover.Open)),
 				),
 				html.If(model.Page == "dialog",
 					html.Header(html.Attr{attr.Class("page-head")}, html.P(html.Attr{attr.Class("eyebrow")}, html.Static("primitive")), html.H1(nil, html.Static("Dialog"))),
 				),
 				html.If(model.Page == "dialog",
 					html.Section(
-						html.Attr{attr.Class("demo"), attr.Attr("data-example", "headless")},
-						html.H2(nil, html.Static("Headless ui")),
-						html.P(html.Attr{attr.Class("demo-note")}, html.Static("ui.Dialog opens a native modal dialog and closes on cancel or light dismiss.")),
+						html.Attr{attr.Class("demo")},
 						html.Div(
 							html.Attr{attr.Class("ui-demo")},
 							ui.Dialog(
-								model.DialogUI,
+								model.Dialog,
 								ui.DialogProps{},
-								ui.DialogTrigger(model.DialogUI, ui.DialogTriggerProps{}, html.Static("Open dialog")),
+								ui.DialogTrigger(model.Dialog, ui.DialogTriggerProps{}, html.Static("Open dialog")),
 								ui.DialogPanel(
-									model.DialogUI,
+									model.Dialog,
 									ui.DialogPanelProps{},
-									ui.DialogTitle(model.DialogUI, ui.DialogTitleProps{}, html.Static("Headless dialog")),
-									ui.DialogDescription(model.DialogUI, ui.DialogDescriptionProps{}, html.Static("Native dialog element controlled by DialogState.")),
-									ui.DialogClose(model.DialogUI, ui.DialogCloseProps{}, html.Static("Close")),
+									ui.DialogTitle(model.Dialog, ui.DialogTitleProps{}, html.Static("Dialog")),
+									ui.DialogDescription(model.Dialog, ui.DialogDescriptionProps{}, html.Static("Native dialog element controlled by DialogState.")),
+									ui.DialogClose(model.Dialog, ui.DialogCloseProps{}, html.Static("Close")),
 								),
 							),
 						),
 					),
 				),
 				html.If(model.Page == "dialog",
-					html.Section(
-						html.Attr{attr.Class("demo"), attr.Attr("data-example", "kit")},
-						html.H2(nil, html.Static("Styled kit")),
-						html.P(html.Attr{attr.Class("demo-note")}, html.Static("kit.Dialog styles the panel, backdrop, title, and close button.")),
-						kit.Dialog(
-							model.DialogKit,
-							kit.DialogProps{},
-							kit.DialogTrigger(model.DialogKit, kit.DialogTriggerProps{}, html.Static("Open dialog")),
-							kit.DialogPanel(
-								model.DialogKit,
-								kit.DialogPanelProps{},
-								kit.DialogTitle(model.DialogKit, kit.DialogTitleProps{}, html.Static("Styled dialog")),
-								kit.DialogDescription(model.DialogKit, kit.DialogDescriptionProps{}, html.Static("Native dialog element with theme styles.")),
-								kit.DialogClose(model.DialogKit, kit.DialogCloseProps{}, html.Static("Close")),
-							),
-						),
-					),
-				),
-				html.If(model.Page == "dialog",
-					html.P(html.Attr{attr.Class("server-count")}, html.Static("ui open: "), html.Text(model.DialogUI.Open), html.Static(" | kit open: "), html.Text(model.DialogKit.Open)),
+					html.P(html.Attr{attr.Class("server-count")}, html.Static("Open: "), html.Text(model.Dialog.Open)),
 				),
 				html.If(model.Page == "menu",
 					html.Header(html.Attr{attr.Class("page-head")}, html.P(html.Attr{attr.Class("eyebrow")}, html.Static("primitive")), html.H1(nil, html.Static("Menu"))),
 				),
 				html.If(model.Page == "menu",
 					html.Section(
-						html.Attr{attr.Class("demo"), attr.Attr("data-example", "headless")},
-						html.H2(nil, html.Static("Headless ui")),
-						html.P(html.Attr{attr.Class("demo-note")}, html.Static("ui.Menu renders a popup menu with roving menuitem focus.")),
+						html.Attr{attr.Class("demo")},
 						html.Div(
 							html.Attr{attr.Class("ui-demo")},
 							ui.Menu(
-								model.MenuUI,
+								model.Menu,
 								ui.MenuProps{},
-								ui.MenuTrigger(model.MenuUI, ui.MenuTriggerProps{}, html.Static("Actions")),
+								ui.MenuTrigger(model.Menu, ui.MenuTriggerProps{}, html.Static("Actions")),
 								ui.MenuPopup(
-									model.MenuUI,
+									model.Menu,
 									ui.MenuPopupProps{},
-									ui.MenuItem(model.MenuUI, ui.MenuItemProps{Value: "copy"}, html.Static("Copy")),
-									ui.MenuItem(model.MenuUI, ui.MenuItemProps{Value: "paste"}, html.Static("Paste")),
-									ui.MenuItem(model.MenuUI, ui.MenuItemProps{Value: "delete"}, html.Static("Delete")),
+									ui.MenuItem(model.Menu, ui.MenuItemProps{Value: "copy"}, html.Static("Copy")),
+									ui.MenuItem(model.Menu, ui.MenuItemProps{Value: "paste"}, html.Static("Paste")),
+									ui.MenuItem(model.Menu, ui.MenuItemProps{Value: "delete"}, html.Static("Delete")),
 								),
 							),
 						),
 					),
 				),
 				html.If(model.Page == "menu",
-					html.Section(
-						html.Attr{attr.Class("demo"), attr.Attr("data-example", "kit")},
-						html.H2(nil, html.Static("Styled kit")),
-						html.P(html.Attr{attr.Class("demo-note")}, html.Static("kit.Menu adds theme spacing, hover states, and surface colors.")),
-						kit.Menu(
-							model.MenuKit,
-							kit.MenuProps{},
-							kit.MenuTrigger(model.MenuKit, kit.MenuTriggerProps{}, html.Static("Actions")),
-							kit.MenuPopup(
-								model.MenuKit,
-								kit.MenuPopupProps{},
-								kit.MenuItem(model.MenuKit, kit.MenuItemProps{Value: "copy"}, html.Static("Copy")),
-								kit.MenuItem(model.MenuKit, kit.MenuItemProps{Value: "paste"}, html.Static("Paste")),
-								kit.MenuItem(model.MenuKit, kit.MenuItemProps{Value: "delete"}, html.Static("Delete")),
-							),
-						),
-					),
-				),
-				html.If(model.Page == "menu",
-					html.P(html.Attr{attr.Class("server-count")}, html.Static("ui value: "), html.Text(model.MenuUI.Value), html.Static(" | kit value: "), html.Text(model.MenuKit.Value)),
+					html.P(html.Attr{attr.Class("server-count")}, html.Static("Value: "), html.Text(model.Menu.Value)),
 				),
 				html.If(model.Page == "select",
 					html.Header(html.Attr{attr.Class("page-head")}, html.P(html.Attr{attr.Class("eyebrow")}, html.Static("primitive")), html.H1(nil, html.Static("Select"))),
 				),
 				html.If(model.Page == "select",
 					html.Section(
-						html.Attr{attr.Class("demo"), attr.Attr("data-example", "headless")},
-						html.H2(nil, html.Static("Headless ui")),
-						html.P(html.Attr{attr.Class("demo-note")}, html.Static("ui.Select renders a popup listbox with roving option focus.")),
+						html.Attr{attr.Class("demo")},
 						html.Div(
 							html.Attr{attr.Class("ui-demo")},
 							ui.Select(
-								model.SelectUI,
+								model.Select,
 								ui.SelectProps{},
-								ui.SelectTrigger(model.SelectUI, ui.SelectTriggerProps{}, ui.SelectValue(model.SelectUI, ui.SelectValueProps{}, html.Static("Choose fruit"))),
+								ui.SelectTrigger(model.Select, ui.SelectTriggerProps{}, ui.SelectValue(model.Select, ui.SelectValueProps{}, html.Static("Choose fruit"))),
 								ui.SelectPopup(
-									model.SelectUI,
+									model.Select,
 									ui.SelectPopupProps{},
 									html.For(model.Fruits, func(item ui.ComboboxItem, i int) gothic.Component {
-										return ui.SelectOption(model.SelectUI, ui.SelectOptionProps{Value: item.Value}, html.Text(item.Label))
+										return ui.SelectOption(model.Select, ui.SelectOptionProps{Value: item.Value}, html.Text(item.Label))
 									}),
 								),
 							),
@@ -845,61 +594,27 @@ func (model Model) View() gothic.Component {
 					),
 				),
 				html.If(model.Page == "select",
-					html.Section(
-						html.Attr{attr.Class("demo"), attr.Attr("data-example", "kit")},
-						html.H2(nil, html.Static("Styled kit")),
-						html.P(html.Attr{attr.Class("demo-note")}, html.Static("kit.Select adds the theme chevron icon and option states.")),
-						kit.Select(
-							model.SelectKit,
-							kit.SelectProps{},
-							kit.SelectTrigger(model.SelectKit, kit.SelectTriggerProps{}, kit.SelectValue(model.SelectKit, kit.SelectValueProps{}, html.Static("Choose fruit"))),
-							kit.SelectPopup(
-								model.SelectKit,
-								kit.SelectPopupProps{},
-								html.For(model.Fruits, func(item ui.ComboboxItem, i int) gothic.Component {
-									return kit.SelectOption(model.SelectKit, kit.SelectOptionProps{Value: item.Value}, html.Text(item.Label))
-								}),
-							),
-						),
-					),
-				),
-				html.If(model.Page == "select",
-					html.P(html.Attr{attr.Class("server-count")}, html.Static("ui value: "), html.Text(model.SelectUI.Value), html.Static(" | kit value: "), html.Text(model.SelectKit.Value)),
+					html.P(html.Attr{attr.Class("server-count")}, html.Static("Value: "), html.Text(model.Select.Value)),
 				),
 				html.If(model.Page == "tooltip",
 					html.Header(html.Attr{attr.Class("page-head")}, html.P(html.Attr{attr.Class("eyebrow")}, html.Static("primitive")), html.H1(nil, html.Static("Tooltip"))),
 				),
 				html.If(model.Page == "tooltip",
 					html.Section(
-						html.Attr{attr.Class("demo"), attr.Attr("data-example", "headless")},
-						html.H2(nil, html.Static("Headless ui")),
-						html.P(html.Attr{attr.Class("demo-note")}, html.Static("ui.Tooltip opens on hover and focus and closes on blur or escape.")),
+						html.Attr{attr.Class("demo")},
 						html.Div(
 							html.Attr{attr.Class("ui-demo")},
 							ui.Tooltip(
-								model.TooltipUI,
+								model.Tooltip,
 								ui.TooltipProps{},
-								ui.TooltipTrigger(model.TooltipUI, ui.TooltipTriggerProps{}, html.Static("Hover or focus me")),
-								ui.TooltipContent(model.TooltipUI, ui.TooltipContentProps{}, html.Static("Headless tooltip content")),
+								ui.TooltipTrigger(model.Tooltip, ui.TooltipTriggerProps{}, html.Static("Hover or focus me")),
+								ui.TooltipContent(model.Tooltip, ui.TooltipContentProps{}, html.Static("Tooltip content")),
 							),
 						),
 					),
 				),
 				html.If(model.Page == "tooltip",
-					html.Section(
-						html.Attr{attr.Class("demo"), attr.Attr("data-example", "kit")},
-						html.H2(nil, html.Static("Styled kit")),
-						html.P(html.Attr{attr.Class("demo-note")}, html.Static("kit.Tooltip adds the theme tooltip surface and typography.")),
-						kit.Tooltip(
-							model.TooltipKit,
-							kit.TooltipProps{},
-							kit.TooltipTrigger(model.TooltipKit, kit.TooltipTriggerProps{}, html.Static("Hover or focus me")),
-							kit.TooltipContent(model.TooltipKit, kit.TooltipContentProps{}, html.Static("Styled tooltip content")),
-						),
-					),
-				),
-				html.If(model.Page == "tooltip",
-					html.P(html.Attr{attr.Class("server-count")}, html.Static("ui open: "), html.Text(model.TooltipUI.Open), html.Static(" | kit open: "), html.Text(model.TooltipKit.Open)),
+					html.P(html.Attr{attr.Class("server-count")}, html.Static("Open: "), html.Text(model.Tooltip.Open)),
 				),
 				html.If(model.Page == "notfound",
 					html.Header(html.Attr{attr.Class("page-head")}, html.P(html.Attr{attr.Class("eyebrow")}, html.Static("404")), html.H1(nil, html.Static("Not found"))),
