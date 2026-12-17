@@ -36,6 +36,7 @@ var sources = []Source{
 	{Path: "docs/guide/04-routing.md", Route: "/guide/routing", Title: "Routing and documents", Nav: "Guide"},
 	{Path: "docs/guide/05-browser.md", Route: "/guide/browser", Title: "Browser interop", Nav: "Guide"},
 	{Path: "docs/guide/06-procedures.md", Route: "/guide/procedures", Title: "Procedures", Nav: "Guide"},
+	{Path: "docs/guide/07-effects.md", Route: "/guide/effects", Title: "Effects and subscriptions", Nav: "Guide"},
 	{Path: "docs/guides/backends.md", Route: "/guides/backends", Title: "Backends", Nav: "Integrations"},
 	{Path: "docs/guides/laravel.md", Route: "/guides/laravel", Title: "Laravel", Nav: "Integrations"},
 	{Path: "docs/SYNTAX.md", Route: "/syntax", Title: "Syntax", Nav: "Reference"},
