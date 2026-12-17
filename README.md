@@ -126,6 +126,7 @@ Guide:
 - [Routing and documents](docs/guide/04-routing.md)
 - [Browser interop](docs/guide/05-browser.md)
 - [Procedures](docs/guide/06-procedures.md)
+- [Effects and subscriptions](docs/guide/07-effects.md)
 
 Reference:
 

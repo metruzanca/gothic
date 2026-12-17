@@ -60,3 +60,7 @@ view name (`"app"`). The second argument is the JSON shape of a Go message:
 `tag` is the message type name and the remaining keys match its fields. Messages
 injected this way go through the same queue, update, render, and lifetime
 cleanup as view events. The handle is removed when the app is disposed.
+
+Global browser events such as window resize, tab visibility, and online state
+are declared from the model as subscriptions. See
+[Effects and subscriptions](07-effects.md#global-browser-sources).

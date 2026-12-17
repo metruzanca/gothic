@@ -19,6 +19,7 @@ This guide is meant to be read in order.
 4. [Routing and documents](04-routing.md)
 5. [Browser interop](05-browser.md)
 6. [Procedures](06-procedures.md)
+7. [Effects and subscriptions](07-effects.md)
 
 If you prefer to learn by reading code, the repository's `examples/` directory
 has working apps for every feature in this guide. For the full reference, keep

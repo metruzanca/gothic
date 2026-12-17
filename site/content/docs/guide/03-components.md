@@ -102,7 +102,9 @@ func (m ClockModel) Destroy() {
 
 Unmounting a component cancels its in-flight commands and loaders, clears its
 timers, and stops its subscriptions. A rejected component command delivers
-`gothic.CommandFailed` to the component's `Update`.
+`gothic.CommandFailed` to the component's `Update`. See
+[Effects and subscriptions](07-effects.md) for global sources such as
+`gothic.OnResize` and the full subscription reference.
 
 Each stateful component is rendered with a wrapper, a state script, and an
 island id. Its compiled client code lives in the generated
