@@ -12,8 +12,8 @@ github.com/hashicorp/golang-lru/v2 v2.0.7 h1:a+bsQ5rvGLjzHuww6tVxozPZFVghXaHOwFs
 github.com/hashicorp/golang-lru/v2 v2.0.7/go.mod h1:QeFd9opnmA6QUJc5vARoKUSoFhyfM2/ZepoAG6RGpeM=
 github.com/mattn/go-isatty v0.0.24 h1:tGZZoVgT/KiqK1c8ocVLeDS8BSWMRd47J3Lbz7vsReI=
 github.com/mattn/go-isatty v0.0.24/go.mod h1:nMCL3Zebbrt45jsMDgnfIwz6ydEQApk5oEI3HqDio6A=
-github.com/metruzanca/gothic v0.6.1-0.20261216155753-76e606fe8084 h1:Llopb3r3wf6RYc3Oy2r6N20et4znSJpEgEc0NlL7ZDU=
-github.com/metruzanca/gothic v0.6.1-0.20261216155753-76e606fe8084/go.mod h1:XI9Z3ckEkiXSeEtu/Em0W3AIyMjv0BdgsN4Xqm2HPVo=
+github.com/metruzanca/gothic v0.6.1-0.20261217024220-2712e71e5418 h1:4FSGoT7XKqVIB0toBovrx/t3wYG4OEYpAwcHdiTYr3I=
+github.com/metruzanca/gothic v0.6.1-0.20261217024220-2712e71e5418/go.mod h1:XI9Z3ckEkiXSeEtu/Em0W3AIyMjv0BdgsN4Xqm2HPVo=
 github.com/metruzanca/gothic/browser v0.1.0 h1:Z6QRzLMCHfPjqUrlyzX5ujmV2Kn4NGMqoZUEEQL9KTw=
 github.com/metruzanca/gothic/browser v0.1.0/go.mod h1:e6uMHcjR27jczK2+iYCO9Tpl0anbg0RYCKBHHFRISYk=
 github.com/metruzanca/gothic/virtual v0.1.0 h1:btIHjnk8AxMb9HSImMwYuRnuH95immUOu5tyJPg/VBY=

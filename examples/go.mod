@@ -4,7 +4,7 @@ go 1.26.0
 
 require (
 	github.com/go-chi/chi/v5 v5.5.0
-	github.com/metruzanca/gothic v0.6.1-0.20261216155753-76e606fe8084
+	github.com/metruzanca/gothic v0.6.1-0.20261217024220-2712e71e5418
 	github.com/metruzanca/gothic/browser v0.1.0
 	github.com/metruzanca/gothic/virtual v0.1.0
 	modernc.org/sqlite v1.61.0
