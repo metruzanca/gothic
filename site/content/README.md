@@ -4,32 +4,7 @@
 
 Gothic is the UI part of a full-stack Go app. It gives you the pieces you would
 otherwise use Next.js for: server rendering, hydration, client state, typed
-server functions, documents, and assets, added to the backend you already run.
-
-Views are ordinary Go functions that build HTML with `github.com/metruzanca/gothic/html`, with attributes and events in `html/attr` and `html/event`.
-One build renders on the server and compiles `Init`, `Update`, commands, and the
-view to JavaScript for the browser. There is no custom template syntax, no
-WebAssembly, and no npm on the happy path.
-
-Keep your server, router, sessions, auth, and database. Gothic is not a server,
-a router, or an auth system. There are two ways to integrate it:
-
-- **Laravel Go** with `gothic/laravel`: Laravel handles routing, sessions, auth,
-  CSRF, validation, and the HTML shell; gothic renders the pages and runs the
-  update loop.
-- **Your own Go backend**: mount gothic on any chi or `net/http` server with
-  `gothic.Handler`, `gothic.PageHandler`, and `gothic.Assets`. You own routing,
-  sessions, auth, and persistence.
-
-## Goals
-
-- **Full-stack UI in Go** Server rendering, hydration, client state, and
-  server calls from one language.
-- **Plain Go views** Standard Go tooling, type checking, and editor support.
-- **No virtual DOM** Compiled bindings patch text, attributes, branches, and
-  keyed lists directly.
-- **For humans and AI agents** Explicit data flow, readable output, and errors
-  with source context and hints.
+server functions, documents, and assets. Add it to the backend you already run.
 
 ## A taste
 
@@ -69,6 +44,13 @@ func (m Model) View() gothic.Component {
 }
 ```
 
+## How it works
+
+Views are ordinary Go functions that build HTML with `github.com/metruzanca/gothic/html`, with attributes and events in `html/attr` and `html/event`.
+One build renders on the server and compiles `Init`, `Update`, commands, and the
+view to JavaScript for the browser. There is no custom template syntax, no
+WebAssembly, and no npm on the happy path.
+
 `go build` checks views like any other Go code. `gothic generate .` emits only
 the client JavaScript module and a small Go glue file for embed registration,
 procedure registration, and client procedure stubs.
@@ -85,6 +67,28 @@ mux.HandleFunc("GET /{path...}", func(w http.ResponseWriter, r *http.Request) {
 	}
 })
 ```
+
+## Keep your backend
+
+Keep your server, router, sessions, auth, and database. Gothic is not a server,
+a router, or an auth system. There are two ways to integrate it:
+
+- **Laravel Go** with `gothic/laravel`: Laravel handles routing, sessions, auth,
+  CSRF, validation, and the HTML shell; gothic renders the pages and runs the
+  update loop.
+- **Your own Go backend**: mount gothic on any chi or `net/http` server with
+  `gothic.Handler`, `gothic.PageHandler`, and `gothic.Assets`. You own routing,
+  sessions, auth, and persistence.
+
+## Goals
+
+- **Full-stack UI in Go** Server rendering, hydration, client state, and
+  server calls from one language.
+- **Plain Go views** Standard Go tooling, type checking, and editor support.
+- **No virtual DOM** Compiled bindings patch text, attributes, branches, and
+  keyed lists directly.
+- **For humans and AI agents** Explicit data flow, readable output, and errors
+  with source context and hints.
 
 ## Components
 
