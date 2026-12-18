@@ -931,3 +931,85 @@ func Counter(props CounterProps, children ...gothic.Component) gothic.Component 
 		}
 	}
 }
+
+func TestGenerateWithAliasedImports(t *testing.T) {
+	repoRoot, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	gomod := "module example.com/aliased\n\ngo 1.27.0\n\nrequire github.com/metruzanca/gothic v0.0.0\n\nreplace github.com/metruzanca/gothic => " + repoRoot + "\n"
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(gomod), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	src := `package main
+
+import (
+	"context"
+
+	g "github.com/metruzanca/gothic"
+	h "github.com/metruzanca/gothic/html"
+	a "github.com/metruzanca/gothic/html/attr"
+	e "github.com/metruzanca/gothic/html/event"
+	r "github.com/metruzanca/gothic/route"
+	s "strings"
+)
+
+type Model struct {
+	Name string
+}
+
+type Changed struct{ Text string }
+
+type Procedures interface {
+	g.RPCService
+	Ping(ctx context.Context, prefix string, times int) (string, error)
+}
+
+func (m Model) Init() g.Cmd { return nil }
+
+func (m Model) Update(msg g.Msg) (g.Model, g.Cmd) {
+	switch msg := msg.(type) {
+	case Changed:
+		m.Name = s.ToLower(msg.Text)
+		path, _ := r.Build("/items/:id", "id", "42")
+		m.Name = path + ":" + m.Name
+	}
+	return m, nil
+}
+
+func (m Model) View() g.Component {
+	return h.Div(
+		h.Attr{a.Class("root")},
+		h.Button(h.Attr{e.OnClick(Changed{})}, h.Text(m.Name)),
+	)
+}
+`
+	if err := os.WriteFile(filepath.Join(dir, "app.go"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	if err := Generate(dir, &out); err != nil {
+		t.Fatal(err)
+	}
+	js, err := os.ReadFile(filepath.Join(dir, "app_gothic.js"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`__bind.on("0", "click", (event) => dispatch({tag: "Changed"}));`,
+		`String(msg.Text).toLowerCase()`,
+		`routeBuild("/items/:id", "id", "42")`,
+	} {
+		if !strings.Contains(string(js), want) {
+			t.Errorf("generated JS missing %q\n\n%s", want, js)
+		}
+	}
+	goSrc, err := os.ReadFile(filepath.Join(dir, "app_gothic.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(goSrc), "func Ping(") {
+		t.Errorf("generated Go glue missing Ping stub\n\n%s", goSrc)
+	}
+}

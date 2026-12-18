@@ -1,155 +1,113 @@
 package compile
 
 import (
-	"fmt"
 	"go/ast"
 	"go/token"
 	"go/types"
-	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/metruzanca/gothic/generator/appjs"
-	"golang.org/x/tools/go/packages"
+	"github.com/metruzanca/gothic/internal/analysis"
 )
 
 type pendingExternalCall struct {
-	key string
-	fn  *types.Func
+	call *ast.CallExpr
+	fn   *types.Func
 }
 
-type loadedExternalPackage struct {
-	pkg   *packages.Package
-	funcs map[string]*ast.FuncDecl
-	types map[string]bool
-}
-
-func loadExternalCalls(dir string) (map[string]appjs.ExternalCall, map[string]bool, error) {
-	if !hasModule(dir) {
+func loadExternalCalls(appPkg *analysis.Package, loader *analysis.Loader) (map[token.Pos]appjs.ExternalCall, map[string]bool, error) {
+	if appPkg == nil || !analysis.HasModule(appPkg.Dir) {
 		return nil, nil, nil
 	}
-	fset := token.NewFileSet()
-	cfg := &packages.Config{
-		Mode: packages.NeedName | packages.NeedFiles | packages.NeedCompiledGoFiles |
-			packages.NeedSyntax | packages.NeedTypes | packages.NeedTypesInfo | packages.NeedImports,
-		Dir:  dir,
-		Fset: fset,
-	}
-	roots, err := packages.Load(cfg, ".")
-	if err != nil || len(roots) == 0 {
-		return nil, nil, nil
-	}
-	appPkg := roots[0]
-	appPath := appPkg.PkgPath
-	loaded := map[string]*loadedExternalPackage{}
-	var queue []*packages.Package
-	addPackage := func(pkg *packages.Package) {
-		if pkg == nil || pkg.PkgPath == "" {
-			return
-		}
-		if _, ok := loaded[pkg.PkgPath]; ok {
-			return
-		}
-		lp := &loadedExternalPackage{
-			pkg:   pkg,
-			funcs: map[string]*ast.FuncDecl{},
-			types: map[string]bool{},
-		}
-		for _, file := range pkg.Syntax {
-			for _, decl := range file.Decls {
-				switch d := decl.(type) {
-				case *ast.FuncDecl:
-					if d.Name == nil {
-						continue
-					}
-					recv := ""
-					if d.Recv != nil && len(d.Recv.List) > 0 {
-						recv = astReceiverType(d.Recv.List[0].Type)
-					}
-					lp.funcs[recv+"."+d.Name.Name] = d
-				case *ast.GenDecl:
-					if d.Tok != token.TYPE {
-						continue
-					}
-					for _, spec := range d.Specs {
-						ts, ok := spec.(*ast.TypeSpec)
-						if ok {
-							lp.types[ts.Name.Name] = true
-						}
+	resolver := appPkg.Resolver()
+	appPath := appPkg.Path
+	loaded := map[string]*analysis.Package{appPath: appPkg}
+	var queue []*analysis.Package
+	queue = append(queue, appPkg)
+	externalTypes := map[string]bool{}
+	addedTypes := map[string]bool{}
+	var pending []pendingExternalCall
+	collectTypes := func(pkg *analysis.Package) {
+		for _, file := range pkg.Files {
+			for _, decl := range file.AST.Decls {
+				genDecl, ok := decl.(*ast.GenDecl)
+				if !ok || genDecl.Tok != token.TYPE {
+					continue
+				}
+				for _, spec := range genDecl.Specs {
+					if ts, ok := spec.(*ast.TypeSpec); ok {
+						externalTypes[ts.Name.Name] = true
 					}
 				}
 			}
 		}
-		loaded[pkg.PkgPath] = lp
-		queue = append(queue, pkg)
 	}
-	addPackage(appPkg)
-	var pending []pendingExternalCall
-	externalTypes := map[string]bool{}
-	scan := func(call *ast.CallExpr, info *types.Info) {
-		fn := externalCallTarget(call, info)
-		if fn == nil || fn.Pkg() == nil {
-			return
-		}
-		targetPath := fn.Pkg().Path()
-		if targetPath == appPath || targetPath == "github.com/metruzanca/gothic" {
-			return
-		}
-		if strings.HasPrefix(targetPath, "github.com/metruzanca/gothic/") &&
-			!strings.HasPrefix(targetPath, "github.com/metruzanca/gothic/ui") &&
-			!strings.HasPrefix(targetPath, "github.com/metruzanca/gothic/kit") {
-			return
-		}
-		if !strings.Contains(strings.Split(targetPath, "/")[0], ".") {
-			return
-		}
-		if _, ok := loaded[targetPath]; !ok {
-			loadedPkgs, err := packages.Load(cfg, targetPath)
-			if err != nil || len(loadedPkgs) == 0 {
-				return
+	collectTypes(appPkg)
+
+	scanFile := func(file *analysis.File, root bool) {
+		ast.Inspect(file.AST, func(n ast.Node) bool {
+			fn, ok := n.(*ast.FuncDecl)
+			if ok {
+				if root && fn.Name.Name == "View" {
+					return false
+				}
 			}
-			addPackage(loadedPkgs[0])
-		}
-		pending = append(pending, pendingExternalCall{
-			key: externalCallKey(fset, call.Fun.Pos()),
-			fn:  fn,
+			call, ok := n.(*ast.CallExpr)
+			if !ok {
+				return true
+			}
+			target, ok := resolver.CallTarget(call)
+			if !ok || target.Func == nil || target.Func.Pkg() == nil {
+				return true
+			}
+			targetPath := target.Func.Pkg().Path()
+			if targetPath == appPath || targetPath == "github.com/metruzanca/gothic" {
+				return true
+			}
+			if strings.HasPrefix(targetPath, "github.com/metruzanca/gothic/") &&
+				!strings.HasPrefix(targetPath, "github.com/metruzanca/gothic/ui") &&
+				!strings.HasPrefix(targetPath, "github.com/metruzanca/gothic/kit") {
+				return true
+			}
+			if !strings.Contains(strings.Split(targetPath, "/")[0], ".") {
+				return true
+			}
+			if _, ok := loaded[targetPath]; !ok {
+				pkg, err := loader.LoadImport(appPkg.Dir, targetPath)
+				if err != nil || pkg == nil {
+					return true
+				}
+				loaded[targetPath] = pkg
+				queue = append(queue, pkg)
+			}
+			pending = append(pending, pendingExternalCall{call: call, fn: target.Func})
+			return true
 		})
 	}
+
+	for _, file := range appPkg.Files {
+		scanFile(file, true)
+	}
+	// Scan newly loaded packages for nested external calls and type names.
+	scanned := map[string]bool{appPath: true}
 	for len(queue) > 0 {
 		pkg := queue[0]
 		queue = queue[1:]
-		if pkg.TypesInfo == nil {
+		if scanned[pkg.Path] {
 			continue
 		}
-		for name := range loaded[pkg.PkgPath].types {
-			externalTypes[name] = true
+		scanned[pkg.Path] = true
+		if !addedTypes[pkg.Path] {
+			addedTypes[pkg.Path] = true
+			collectTypes(pkg)
 		}
-		isRoot := pkg.PkgPath == appPath
-		for _, file := range pkg.Syntax {
-			if isRoot {
-				for _, decl := range file.Decls {
-					fn, ok := decl.(*ast.FuncDecl)
-					if !ok || fn.Body == nil || fn.Name.Name == "View" {
-						continue
-					}
-					ast.Inspect(fn.Body, func(n ast.Node) bool {
-						if call, ok := n.(*ast.CallExpr); ok {
-							scan(call, pkg.TypesInfo)
-						}
-						return true
-					})
-				}
-				continue
-			}
-			ast.Inspect(file, func(n ast.Node) bool {
-				if call, ok := n.(*ast.CallExpr); ok {
-					scan(call, pkg.TypesInfo)
-				}
-				return true
-			})
+		for _, file := range pkg.Files {
+			// scanFile always scans appPkg with root=false unless this is appPkg.
+			scanFile(file, false)
 		}
 	}
-	calls := map[string]appjs.ExternalCall{}
+
+	calls := map[token.Pos]appjs.ExternalCall{}
 	funcs := map[string]*appjs.ExternalFunc{}
 	sourceCache := map[string][]byte{}
 	for _, call := range pending {
@@ -160,61 +118,48 @@ func loadExternalCalls(dir string) (map[string]appjs.ExternalCall, map[string]bo
 			if lp == nil {
 				continue
 			}
-			decl := lp.funcs[typesReceiverType(call.fn)+"."+call.fn.Name()]
-			if decl == nil || decl.Body == nil {
+			decl, file := findFuncDecl(lp, call.fn)
+			if decl == nil || decl.Body == nil || file == nil {
 				continue
 			}
-			pos := lp.pkg.Fset.Position(decl.Pos())
-			src, ok := sourceCache[pos.Filename]
+			src, ok := sourceCache[file.Path]
 			if !ok {
-				data, err := os.ReadFile(pos.Filename)
-				if err != nil {
-					return nil, nil, fmt.Errorf("read external function source %s: %w", pos.Filename, err)
-				}
-				src = data
-				sourceCache[pos.Filename] = src
+				src = file.Src
+				sourceCache[file.Path] = src
 			}
 			target = &appjs.ExternalFunc{
 				Name:            externalFuncName(call.fn),
 				Decl:            decl,
-				Fset:            lp.pkg.Fset,
+				Fset:            lp.Fset,
 				Source:          src,
 				Method:          decl.Recv != nil,
 				PointerReceiver: isPointerReceiver(decl.Recv),
 			}
 			funcs[key] = target
 		}
-		calls[call.key] = appjs.ExternalCall{Target: target}
+		calls[call.call.Fun.Pos()] = appjs.ExternalCall{Target: target}
 	}
 	return calls, externalTypes, nil
 }
 
-func externalCallTarget(call *ast.CallExpr, info *types.Info) *types.Func {
-	switch fun := call.Fun.(type) {
-	case *ast.SelectorExpr:
-		if sel := info.Selections[fun]; sel != nil {
-			if fn, ok := sel.Obj().(*types.Func); ok {
-				return fn
+func findFuncDecl(pkg *analysis.Package, fn *types.Func) (*ast.FuncDecl, *analysis.File) {
+	recvType := typesReceiverType(fn)
+	for _, file := range pkg.Files {
+		for _, decl := range file.AST.Decls {
+			fnDecl, ok := decl.(*ast.FuncDecl)
+			if !ok || fnDecl.Name == nil || fnDecl.Name.Name != fn.Name() {
+				continue
+			}
+			recv := ""
+			if fnDecl.Recv != nil && len(fnDecl.Recv.List) > 0 {
+				recv = astReceiverType(fnDecl.Recv.List[0].Type)
+			}
+			if recv == recvType {
+				return fnDecl, file
 			}
 		}
-		if fn, ok := info.Uses[fun.Sel].(*types.Func); ok {
-			return fn
-		}
-	case *ast.Ident:
-		if fn, ok := info.Uses[fun].(*types.Func); ok {
-			return fn
-		}
 	}
-	return nil
-}
-
-func externalCallKey(fset *token.FileSet, pos token.Pos) string {
-	p := fset.PositionFor(pos, false)
-	file := p.Filename
-	if abs, err := filepath.Abs(file); err == nil {
-		file = abs
-	}
-	return fmt.Sprintf("%s:%d:%d", filepath.Clean(file), p.Line, p.Column)
+	return nil, nil
 }
 
 func externalFuncName(fn *types.Func) string {
@@ -288,17 +233,4 @@ func isPointerReceiver(recv *ast.FieldList) bool {
 	}
 	_, ok := recv.List[0].Type.(*ast.StarExpr)
 	return ok
-}
-
-func hasModule(dir string) bool {
-	for {
-		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
-			return true
-		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			return false
-		}
-		dir = parent
-	}
 }

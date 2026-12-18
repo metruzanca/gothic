@@ -4,11 +4,14 @@ package goapp
 import (
 	"fmt"
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"os"
 	"strings"
+
+	"github.com/metruzanca/gothic/internal/analysis"
 )
+
+const gothicImport = "github.com/metruzanca/gothic"
 
 // App is the parsed application model, messages, Update method, commands, and
 // procedure interface.
@@ -37,6 +40,8 @@ type App struct {
 	// Fset and Name locate declarations in Source for error messages.
 	Fset *token.FileSet
 	Name string
+	// Resolver provides typed import and call resolution for this package.
+	Resolver *analysis.Resolver
 }
 
 // Component is a stateful component model and its update loop.
@@ -85,103 +90,148 @@ func Parse(path string) (*App, error) {
 
 // ParseSource extracts the declarations from a Go app source.
 func ParseSource(name string, src []byte) (*App, error) {
-	return parseSource(name, src, true)
+	pkg, err := analysis.NewLoader().LoadSource(name, src)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePackage(pkg, true)
 }
 
 // ParseComponents extracts component declarations from a library source.
 func ParseComponents(name string, src []byte) (*App, error) {
-	return parseSource(name, src, false)
-}
-
-func parseSource(name string, src []byte, requireApp bool) (*App, error) {
-	fset := token.NewFileSet()
-	f, err := parser.ParseFile(fset, name, src, 0)
+	pkg, err := analysis.NewLoader().LoadSource(name, src)
 	if err != nil {
 		return nil, err
 	}
+	return ParsePackage(pkg, false)
+}
+
+// ParsePackage extracts app declarations from an analyzed Go package.
+func ParsePackage(pkg *analysis.Package, requireApp bool) (*App, error) {
+	if pkg == nil || len(pkg.Files) == 0 {
+		return nil, analysis.ErrNoGoFiles
+	}
+	primary := pkg.Files[0]
+	if requireApp {
+		for _, file := range pkg.Files {
+			if hasModelType(file.AST) {
+				primary = file
+				break
+			}
+		}
+	}
+	name := primary.Path
 	app := &App{
-		Package:            f.Name.Name,
+		Package:            pkg.Name,
 		Messages:           map[string][]Field{},
 		Commands:           map[string]*ast.FuncDecl{},
 		ReferencedCommands: map[string]bool{},
 		Components:         map[string]*Component{},
-		Source:             src,
-		Fset:               fset,
+		Source:             primary.Src,
+		Fset:               pkg.Fset,
 		Name:               name,
+		Resolver:           pkg.Resolver(),
 	}
-	for _, decl := range f.Decls {
-		switch d := decl.(type) {
-		case *ast.GenDecl:
-			if d.Tok != token.TYPE {
-				continue
-			}
-			for _, spec := range d.Specs {
-				ts, ok := spec.(*ast.TypeSpec)
-				if !ok {
+	for _, file := range pkg.Files {
+		f := file.AST
+		for _, decl := range f.Decls {
+			switch d := decl.(type) {
+			case *ast.GenDecl:
+				if d.Tok != token.TYPE {
 					continue
 				}
-				switch t := ts.Type.(type) {
-				case *ast.StructType:
-					if ts.Name.Name == "Model" {
-						app.ModelType = ts.Name.Name
+				for _, spec := range d.Specs {
+					ts, ok := spec.(*ast.TypeSpec)
+					if !ok {
 						continue
 					}
-					app.Messages[ts.Name.Name] = fieldsOf(t)
-				case *ast.InterfaceType:
-					if !embedsRPCService(t) {
-						continue
+					switch t := ts.Type.(type) {
+					case *ast.StructType:
+						if ts.Name.Name == "Model" {
+							app.ModelType = ts.Name.Name
+							continue
+						}
+						if _, exists := app.Messages[ts.Name.Name]; !exists {
+							app.Messages[ts.Name.Name] = fieldsOf(t)
+						}
+					case *ast.InterfaceType:
+						if !embedsRPCService(pkg, t) {
+							continue
+						}
+						procedures, err := proceduresOf(pkg, t)
+						if err != nil {
+							return nil, fmt.Errorf("%s: %w", name, err)
+						}
+						if app.ProceduresType == "" {
+							app.ProceduresType = ts.Name.Name
+							app.Procedures = procedures
+						}
 					}
-					procedures, err := proceduresOf(t)
-					if err != nil {
-						return nil, fmt.Errorf("%s: %w", name, err)
-					}
-					app.ProceduresType = ts.Name.Name
-					app.Procedures = procedures
 				}
-			}
-		case *ast.FuncDecl:
-			if d.Recv != nil {
-				recv := receiverType(d.Recv)
-				if recv == "Model" {
+			case *ast.FuncDecl:
+				if d.Recv != nil {
+					recv := receiverType(d.Recv)
+					if recv == "Model" {
+						switch d.Name.Name {
+						case "Init":
+							if app.Init == nil {
+								app.Init = d
+							}
+						case "Update":
+							if app.Update == nil {
+								app.Update = d
+							}
+						case "Subscriptions":
+							if app.Subscriptions == nil {
+								app.Subscriptions = d
+							}
+						case "Destroy":
+							if app.Destroy == nil {
+								app.Destroy = d
+							}
+						}
+						continue
+					}
+					if recv == "" {
+						continue
+					}
+					comp := app.Components[recv]
+					if comp == nil {
+						comp = &Component{
+							ModelType:          recv,
+							Commands:           map[string]*ast.FuncDecl{},
+							ReferencedCommands: map[string]bool{},
+						}
+						app.Components[recv] = comp
+					}
 					switch d.Name.Name {
 					case "Init":
-						app.Init = d
+						if comp.Init == nil {
+							comp.Init = d
+						}
 					case "Update":
-						app.Update = d
+						if comp.Update == nil {
+							comp.Update = d
+						}
+					case "Load":
+						if comp.Load == nil {
+							comp.Load = d
+						}
 					case "Subscriptions":
-						app.Subscriptions = d
+						if comp.Subscriptions == nil {
+							comp.Subscriptions = d
+						}
 					case "Destroy":
-						app.Destroy = d
+						if comp.Destroy == nil {
+							comp.Destroy = d
+						}
 					}
 					continue
 				}
-				if recv == "" {
-					continue
+				if _, exists := app.Commands[d.Name.Name]; !exists {
+					app.Commands[d.Name.Name] = d
 				}
-				comp := app.Components[recv]
-				if comp == nil {
-					comp = &Component{
-						ModelType:          recv,
-						Commands:           map[string]*ast.FuncDecl{},
-						ReferencedCommands: map[string]bool{},
-					}
-					app.Components[recv] = comp
-				}
-				switch d.Name.Name {
-				case "Init":
-					comp.Init = d
-				case "Update":
-					comp.Update = d
-				case "Load":
-					comp.Load = d
-				case "Subscriptions":
-					comp.Subscriptions = d
-				case "Destroy":
-					comp.Destroy = d
-				}
-				continue
 			}
-			app.Commands[d.Name.Name] = d
 		}
 	}
 	if requireApp {
@@ -200,6 +250,21 @@ func parseSource(name string, src []byte, requireApp bool) (*App, error) {
 		collectCommandsFor(comp.Init, comp.Update, app.Commands, comp.ReferencedCommands)
 	}
 	return app, nil
+}
+
+func hasModelType(f *ast.File) bool {
+	for _, decl := range f.Decls {
+		gen, ok := decl.(*ast.GenDecl)
+		if !ok || gen.Tok != token.TYPE {
+			continue
+		}
+		for _, spec := range gen.Specs {
+			if ts, ok := spec.(*ast.TypeSpec); ok && ts.Name.Name == "Model" {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // ComponentApp returns an App view of one stateful component model.
@@ -224,6 +289,7 @@ func (a *App) ComponentApp(modelType string) *App {
 		Source:             a.Source,
 		Fset:               a.Fset,
 		Name:               a.Name,
+		Resolver:           a.Resolver,
 	}
 }
 
@@ -253,27 +319,32 @@ func collectCommandsFor(init, update *ast.FuncDecl, commands map[string]*ast.Fun
 	}
 }
 
-func embedsRPCService(it *ast.InterfaceType) bool {
+func embedsRPCService(pkg *analysis.Package, it *ast.InterfaceType) bool {
 	if it.Methods == nil {
 		return false
 	}
+	resolver := pkg.Resolver()
 	for _, m := range it.Methods.List {
 		if len(m.Names) != 0 {
 			continue
 		}
-		sel, ok := m.Type.(*ast.SelectorExpr)
-		if !ok {
-			continue
-		}
-		id, ok := sel.X.(*ast.Ident)
-		if ok && id.Name == "gothic" && sel.Sel.Name == "RPCService" {
-			return true
+		if path, ok := resolver.PackagePathForExpr(m.Type); ok && path == gothicImport {
+			switch t := m.Type.(type) {
+			case *ast.SelectorExpr:
+				if t.Sel.Name == "RPCService" {
+					return true
+				}
+			case *ast.Ident:
+				if t.Name == "RPCService" {
+					return true
+				}
+			}
 		}
 	}
 	return false
 }
 
-func proceduresOf(it *ast.InterfaceType) ([]Procedure, error) {
+func proceduresOf(pkg *analysis.Package, it *ast.InterfaceType) ([]Procedure, error) {
 	if it.Methods == nil {
 		return nil, nil
 	}
@@ -287,7 +358,7 @@ func proceduresOf(it *ast.InterfaceType) ([]Procedure, error) {
 			continue
 		}
 		p := Procedure{Name: m.Names[0].Name}
-		params, err := procedureParams(ft)
+		params, err := procedureParams(pkg, ft)
 		if err != nil {
 			return nil, fmt.Errorf("procedure %s: %w", p.Name, err)
 		}
@@ -300,12 +371,12 @@ func proceduresOf(it *ast.InterfaceType) ([]Procedure, error) {
 	return procedures, nil
 }
 
-func procedureParams(ft *ast.FuncType) ([]Param, error) {
+func procedureParams(pkg *analysis.Package, ft *ast.FuncType) ([]Param, error) {
 	if ft.Params == nil || len(ft.Params.List) == 0 {
 		return nil, fmt.Errorf("must take context.Context as its first parameter")
 	}
 	first := ft.Params.List[0]
-	if len(first.Names) > 1 || !isContextType(first.Type) {
+	if len(first.Names) > 1 || !isContextType(pkg, first.Type) {
 		return nil, fmt.Errorf("must take context.Context as its first parameter")
 	}
 	var params []Param
@@ -361,13 +432,17 @@ func procedureResults(ft *ast.FuncType, p *Procedure) error {
 	return nil
 }
 
-func isContextType(e ast.Expr) bool {
-	sel, ok := e.(*ast.SelectorExpr)
-	if !ok {
-		return false
+func isContextType(pkg *analysis.Package, e ast.Expr) bool {
+	resolver := pkg.Resolver()
+	switch t := e.(type) {
+	case *ast.SelectorExpr:
+		path, ok := resolver.PackagePathForSelector(t)
+		return ok && path == "context" && t.Sel.Name == "Context"
+	case *ast.Ident:
+		path, ok := resolver.PackagePathForIdent(t)
+		return ok && path == "context" && t.Name == "Context"
 	}
-	id, ok := sel.X.(*ast.Ident)
-	return ok && id.Name == "context" && sel.Sel.Name == "Context"
+	return false
 }
 
 func isErrorType(e ast.Expr) bool {
@@ -494,6 +569,12 @@ func (a *App) Merge(other *App) {
 	if a.ProceduresType == "" {
 		a.ProceduresType = other.ProceduresType
 		a.Procedures = append(a.Procedures, other.Procedures...)
+	}
+	if a.Resolver == nil {
+		a.Resolver = other.Resolver
+	}
+	if a.Fset == nil {
+		a.Fset = other.Fset
 	}
 }
 

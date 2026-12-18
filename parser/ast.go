@@ -5,6 +5,7 @@ package parser
 import (
 	"go/ast"
 
+	"github.com/metruzanca/gothic/internal/analysis"
 	"github.com/metruzanca/gothic/internal/attribute"
 )
 
@@ -12,6 +13,7 @@ import (
 type File struct {
 	Package   string
 	Templates []*Template
+	Resolver  *analysis.Resolver
 }
 
 // Param is a named view parameter.
@@ -34,6 +36,8 @@ type Template struct {
 	AcceptsChildren bool
 	// RendersChildren is set when the component view renders { props.Children }.
 	RendersChildren bool
+	// Resolver locates source positions for expressions in this view.
+	Resolver *analysis.Resolver
 }
 
 // NodePosition is the source location of a view node.

@@ -8,15 +8,29 @@ import (
 	"go/ast"
 	"go/format"
 	"go/token"
-	"path/filepath"
+	"go/types"
 	"sort"
 	"strconv"
 	"strings"
 
 	"github.com/metruzanca/gothic/generator"
 	"github.com/metruzanca/gothic/goapp"
+	"github.com/metruzanca/gothic/internal/analysis"
 	"github.com/metruzanca/gothic/internal/hydration"
 	"github.com/metruzanca/gothic/parser"
+)
+
+const (
+	gothicPackage  = "github.com/metruzanca/gothic"
+	htmlPackage    = gothicPackage + "/html"
+	attrPackage    = htmlPackage + "/attr"
+	eventPackage   = htmlPackage + "/event"
+	routePackage   = gothicPackage + "/route"
+	domPackage     = gothicPackage + "/dom"
+	virtualPackage = gothicPackage + "/virtual"
+	browserPackage = gothicPackage + "/browser"
+	stringsPackage = "strings"
+	timePackage    = "time"
 )
 
 // Options controls the generated module.
@@ -32,10 +46,13 @@ type Options struct {
 	PropsTypes map[string]bool
 	// ExternalCalls maps call expression positions to pure Go functions or
 	// methods from imported packages that must be compiled into the module.
-	ExternalCalls map[string]ExternalCall
+	ExternalCalls map[token.Pos]ExternalCall
 	// ExternalTypes are type names from external packages compiled into the
 	// module, so struct literals become plain object literals.
 	ExternalTypes map[string]bool
+	// Resolver provides package identity and call targets for view and app
+	// expressions. When nil, code and view resolvers come from their templates.
+	Resolver *analysis.Resolver
 }
 
 // ExternalCall describes an external pure Go function or method call.
@@ -66,6 +83,20 @@ func Generate(view *parser.File, app *goapp.App, opts Options) ([]byte, error) {
 	if opts.RuntimeURL == "" {
 		opts.RuntimeURL = "../runtime.js"
 	}
+	codeResolver := opts.Resolver
+	if codeResolver == nil {
+		codeResolver = app.Resolver
+	}
+	viewResolver := view.Resolver
+	if viewResolver == nil && t != nil {
+		viewResolver = t.Resolver
+	}
+	if viewResolver == nil {
+		viewResolver = opts.Resolver
+	}
+	if viewResolver == nil {
+		viewResolver = codeResolver
+	}
 	g := &gen{
 		t:               t,
 		app:             app,
@@ -86,6 +117,9 @@ func Generate(view *parser.File, app *goapp.App, opts Options) ([]byte, error) {
 		externalQueued:  map[string]bool{},
 		curFset:         app.Fset,
 		curSrc:          app.Source,
+		resolver:        viewResolver,
+		viewResolver:    viewResolver,
+		codeResolver:    codeResolver,
 	}
 
 	var bindings strings.Builder
@@ -247,13 +281,47 @@ type gen struct {
 	allowProcedures  bool
 	procedureNames   map[string]bool
 	propsTypes       map[string]bool
-	externalCalls    map[string]ExternalCall
+	externalCalls    map[token.Pos]ExternalCall
 	externalTypes    map[string]bool
 	inExternalFunc   bool
 	externalQueue    []*ExternalFunc
 	externalQueued   map[string]bool
 	curFset          *token.FileSet
 	curSrc           []byte
+	resolver         *analysis.Resolver
+	viewResolver     *analysis.Resolver
+	codeResolver     *analysis.Resolver
+}
+
+func (g *gen) useViewResolver() {
+	if g.viewResolver != nil {
+		g.resolver = g.viewResolver
+	}
+}
+
+func (g *gen) useCodeResolver() {
+	if g.codeResolver != nil {
+		g.resolver = g.codeResolver
+	}
+}
+
+func (g *gen) selectorPackage(sel *ast.SelectorExpr) (string, bool) {
+	if g.resolver == nil {
+		return "", false
+	}
+	return g.resolver.PackagePathForSelector(sel)
+}
+
+func (g *gen) resolverAllowsName(id *ast.Ident) bool {
+	if g.resolver == nil {
+		return true
+	}
+	obj := g.resolver.ObjectAt(id.Pos())
+	if obj == nil {
+		return true
+	}
+	_, ok := obj.(*types.Func)
+	return ok
 }
 
 func (g *gen) skipComponents() bool {
@@ -369,6 +437,7 @@ type itemBinding struct {
 }
 
 func (g *gen) emitViewBindings(b *strings.Builder) error {
+	g.useViewResolver()
 	if len(g.t.Children) != 1 {
 		return parser.PosError(g.t.NodePosition, "wrap the view in one root element", "view must have one root element")
 	}
@@ -1029,6 +1098,7 @@ func isEmitCall(e ast.Expr) bool {
 }
 
 func (g *gen) emitDOM(sb *strings.Builder, el *parser.Element, locals map[string]bool, bindings *[]itemBinding) (string, error) {
+	g.useViewResolver()
 	v := fmt.Sprintf("e%d", g.varN)
 	g.varN++
 	fmt.Fprintf(sb, "  const %s = document.createElement(%s);\n", v, jsString(el.Name))
@@ -1268,6 +1338,7 @@ func (g *gen) emitDispatch(b *strings.Builder) {
 }
 
 func (g *gen) emitInit(b *strings.Builder) error {
+	g.useCodeResolver()
 	b.WriteString("function init() {\n")
 	if g.app.Init != nil {
 		ctx := &exprCtx{allowJS: true}
@@ -1340,6 +1411,7 @@ func (g *gen) updatePropsParamName(comp *generator.Stateful) (string, error) {
 }
 
 func (g *gen) emitUpdate(b *strings.Builder) error {
+	g.useCodeResolver()
 	recv, msgName := g.updateNames()
 	params := recv + ", " + msgName
 	if g.updatePropsParam != "" {
@@ -1369,6 +1441,7 @@ func receiverName(fn *ast.FuncDecl) string {
 }
 
 func (g *gen) emitSubscriptions(b *strings.Builder, fn *ast.FuncDecl) error {
+	g.useCodeResolver()
 	if fn == nil {
 		return nil
 	}
@@ -1387,6 +1460,7 @@ func (g *gen) emitSubscriptions(b *strings.Builder, fn *ast.FuncDecl) error {
 }
 
 func (g *gen) emitDestroy(b *strings.Builder, fn *ast.FuncDecl) error {
+	g.useCodeResolver()
 	if fn == nil {
 		return nil
 	}
@@ -1408,6 +1482,7 @@ func (g *gen) emitDestroy(b *strings.Builder, fn *ast.FuncDecl) error {
 }
 
 func (g *gen) emitCommand(b *strings.Builder, fn *ast.FuncDecl) error {
+	g.useCodeResolver()
 	if fn.Type.Params != nil && len(fn.Type.Params.List) != 0 {
 		return parser.PosError(g.appPos(fn.Pos()), "commands cannot take parameters; close over a value instead", "commands with parameters are not supported yet")
 	}
@@ -1431,6 +1506,12 @@ type exprCtx struct {
 }
 
 func (g *gen) appPos(pos token.Pos) parser.NodePosition {
+	if g.resolver != nil {
+		file, line, col, source := g.resolver.SourceLine(pos)
+		if file != "" {
+			return parser.NodePosition{File: file, Line: line, Col: col, Source: source}
+		}
+	}
 	if g.curFset == nil {
 		return parser.NodePosition{}
 	}
@@ -1931,7 +2012,7 @@ func (g *gen) expr(e ast.Expr, ctx exprCtx) (string, error) {
 			return "", g.exprErr(ctx, "use a string, number, or rune literal", "unsupported literal %s", e.Value)
 		}
 	case *ast.SelectorExpr:
-		if id, ok := e.X.(*ast.Ident); ok && id.Name == "time" {
+		if path, ok := g.selectorPackage(e); ok && path == timePackage {
 			if v, ok := durationNanos[e.Sel.Name]; ok {
 				return strconv.FormatInt(v, 10), nil
 			}
@@ -1953,7 +2034,7 @@ func (g *gen) expr(e ast.Expr, ctx exprCtx) (string, error) {
 			return "", g.exprErr(ctx, "assign the append result to a field", "append is only supported in assignment")
 		}
 		if sel, ok := e.Fun.(*ast.SelectorExpr); ok {
-			if id, ok := sel.X.(*ast.Ident); ok && id.Name == "gothic" {
+			if path, ok := g.selectorPackage(sel); ok && path == gothicPackage {
 				switch sel.Sel.Name {
 				case "Batch", "Sequence":
 					args := make([]string, 0, len(e.Args))
@@ -2064,25 +2145,24 @@ func (g *gen) expr(e ast.Expr, ctx exprCtx) (string, error) {
 			return x + ".message", nil
 		}
 		if sel, ok := e.Fun.(*ast.SelectorExpr); ok {
-			if id, ok := sel.X.(*ast.Ident); ok && id.Name == "browser" {
-				return g.browserCall(sel.Sel.Name, e.Args, ctx)
-			}
-			if id, ok := sel.X.(*ast.Ident); ok && id.Name == "strings" {
-				return g.stringCall(sel.Sel.Name, e.Args, ctx)
-			}
-			if id, ok := sel.X.(*ast.Ident); ok && id.Name == "route" {
-				return g.routeCall(sel.Sel.Name, e.Args, ctx)
-			}
-			if id, ok := sel.X.(*ast.Ident); ok && id.Name == "dom" {
-				return g.domCall(sel.Sel.Name, e.Args, ctx)
-			}
-			if id, ok := sel.X.(*ast.Ident); ok && id.Name == "virtual" {
-				return g.virtualCall(sel.Sel.Name, e.Args, ctx)
+			if path, ok := g.selectorPackage(sel); ok {
+				switch path {
+				case browserPackage:
+					return g.browserCall(sel.Sel.Name, e.Args, ctx)
+				case stringsPackage:
+					return g.stringCall(sel.Sel.Name, e.Args, ctx)
+				case routePackage:
+					return g.routeCall(sel.Sel.Name, e.Args, ctx)
+				case domPackage:
+					return g.domCall(sel.Sel.Name, e.Args, ctx)
+				case virtualPackage:
+					return g.virtualCall(sel.Sel.Name, e.Args, ctx)
+				}
 			}
 		}
 		needsScope := false
 		if id, ok := e.Fun.(*ast.Ident); ok {
-			if g.procedureNames[id.Name] {
+			if g.procedureNames[id.Name] && g.resolverAllowsName(id) {
 				if !g.allowProcedures {
 					return "", g.exprErr(ctx, "procedures are App-owned; emit an action to the App", "%s is an App procedure and cannot be called from a component", id.Name)
 				}
@@ -2090,7 +2170,7 @@ func (g *gen) expr(e ast.Expr, ctx exprCtx) (string, error) {
 					return "", g.exprErr(ctx, "declare the procedure on the Procedures interface", "%s is not a declared procedure", id.Name)
 				}
 			}
-			if p := g.findProcedure(id.Name); p != nil && p.Stream {
+			if p := g.findProcedure(id.Name); p != nil && p.Stream && g.resolverAllowsName(id) {
 				if !g.allowProcedures {
 					return "", g.exprErr(ctx, "procedures are App-owned; emit an action to the App", "%s is an App procedure and cannot be called from a component", id.Name)
 				}
@@ -2104,7 +2184,7 @@ func (g *gen) expr(e ast.Expr, ctx exprCtx) (string, error) {
 				}
 				return fmt.Sprintf("{ __gothicStream: { procedure: %s, args: [%s], tag: %s } }", jsString(p.Name), strings.Join(args, ", "), jsString(p.ElementType)), nil
 			}
-			if g.hasProcedure(id.Name) || (ctx.async && g.app != nil && g.app.Commands[id.Name] != nil) {
+			if (g.hasProcedure(id.Name) || (ctx.async && g.app != nil && g.app.Commands[id.Name] != nil)) && g.resolverAllowsName(id) {
 				if !ctx.async {
 					return "", g.exprErr(ctx, "call procedures from a command returned by Update or Init", "%s can only be called from commands", id.Name)
 				}
@@ -2624,7 +2704,7 @@ func (g *gen) findProcedure(name string) *goapp.Procedure {
 
 func (g *gen) isErrorProcedure(c *ast.CallExpr) bool {
 	id, ok := c.Fun.(*ast.Ident)
-	if !ok {
+	if !ok || !g.resolverAllowsName(id) {
 		return false
 	}
 	for _, p := range g.app.Procedures {
@@ -2759,12 +2839,24 @@ func GenerateComponents(components []*generator.Stateful, opts Options) ([]byte,
 			childSig = ", children"
 		}
 
+		codeResolver := opts.Resolver
+		if codeResolver == nil {
+			codeResolver = comp.App.Resolver
+		}
+		viewResolver := opts.Resolver
+		if comp.View.Resolver != nil {
+			viewResolver = comp.View.Resolver
+		}
+		if viewResolver == nil {
+			viewResolver = codeResolver
+		}
 		g := &gen{
 			t: comp.View, app: comp.App, modelName: modelName,
 			localHelpers: true, procedureNames: opts.ProcedureNames, propsTypes: opts.PropsTypes,
 			stateful: all, allowNested: true, componentModule: true, parentDispatch: "emit",
 			allowProcedures: true, externalCalls: opts.ExternalCalls, externalTypes: opts.ExternalTypes, externalQueued: map[string]bool{},
 			curFset: comp.App.Fset, curSrc: comp.App.Source,
+			resolver: viewResolver, viewResolver: viewResolver, codeResolver: codeResolver,
 		}
 		updatePropParam, err := g.updatePropsParamName(comp)
 		if err != nil {
@@ -2916,6 +3008,7 @@ func GenerateComponents(components []*generator.Stateful, opts Options) ([]byte,
 			stateful: all, allowNested: true, componentModule: true, parentDispatch: "emit",
 			allowProcedures: true, externalCalls: opts.ExternalCalls, externalTypes: opts.ExternalTypes, externalQueued: map[string]bool{},
 			curFset: comp.App.Fset, curSrc: comp.App.Source,
+			resolver: viewResolver, viewResolver: viewResolver, codeResolver: codeResolver,
 		}
 		locals := map[string]bool{}
 		for _, p := range comp.Props {
@@ -2965,23 +3058,11 @@ func jsIdent(name string) string {
 	return b.String()
 }
 
-func (g *gen) callKey(pos token.Pos) string {
-	if g.curFset == nil {
-		return ""
-	}
-	p := g.curFset.PositionFor(pos, false)
-	file := p.Filename
-	if abs, err := filepath.Abs(file); err == nil {
-		file = abs
-	}
-	return filepath.Clean(file) + ":" + strconv.Itoa(p.Line) + ":" + strconv.Itoa(p.Column)
-}
-
 func (g *gen) lookupExternalCall(pos token.Pos) (*ExternalFunc, bool) {
 	if len(g.externalCalls) == 0 {
 		return nil, false
 	}
-	call, ok := g.externalCalls[g.callKey(pos)]
+	call, ok := g.externalCalls[pos]
 	if !ok || call.Target == nil {
 		return nil, false
 	}
@@ -3027,6 +3108,7 @@ func (g *gen) emitExternalFuncs(b *strings.Builder) error {
 }
 
 func (g *gen) emitExternalFunc(b *strings.Builder, target *ExternalFunc) error {
+	g.useCodeResolver()
 	fn := target.Decl
 	if fn == nil || fn.Body == nil {
 		return fmt.Errorf("external function %s has no body", target.Name)
@@ -3095,7 +3177,7 @@ func (g *gen) emitExternalFunc(b *strings.Builder, target *ExternalFunc) error {
 
 func (g *gen) isProcedureCall(c *ast.CallExpr) bool {
 	id, ok := c.Fun.(*ast.Ident)
-	if !ok {
+	if !ok || !g.resolverAllowsName(id) {
 		return false
 	}
 	return g.hasProcedure(id.Name) || g.procedureNames[id.Name]

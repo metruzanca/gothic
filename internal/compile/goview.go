@@ -13,19 +13,20 @@ import (
 	"github.com/metruzanca/gothic/generator"
 	"github.com/metruzanca/gothic/generator/appjs"
 	"github.com/metruzanca/gothic/goapp"
+	"github.com/metruzanca/gothic/internal/analysis"
 	"github.com/metruzanca/gothic/internal/goview"
 	statefulpkg "github.com/metruzanca/gothic/internal/stateful"
 	viewparser "github.com/metruzanca/gothic/parser"
 )
 
-func compileGoDir(dir string) ([]artifactGroup, int, error) {
+func compileGoDir(dir string, loader *analysis.Loader) ([]artifactGroup, int, error) {
 	if cfg, ok, err := readLibraryConfig(dir); err != nil {
 		return nil, 0, err
 	} else if ok {
-		groups, n, err := compileGoLibraryDir(dir, cfg)
+		groups, n, err := compileGoLibraryDir(dir, cfg, loader)
 		return groups, n, err
 	}
-	translated, err := goview.LoadDir(dir)
+	translated, err := goview.LoadDirWithLoader(dir, loader)
 	if err != nil {
 		if errors.Is(err, goview.ErrNoViews) {
 			return nil, 0, nil
@@ -56,7 +57,7 @@ func compileGoDir(dir string) ([]artifactGroup, int, error) {
 	if err != nil {
 		return nil, 0, err
 	}
-	external, externalPure, externalProps, err := loadExternalGoComponents(s, componentSrc, registry)
+	external, externalPure, externalProps, err := loadExternalGoComponents(s, componentSrc, registry, loader)
 	if err != nil {
 		return nil, 0, wrapFile(translated.AppFile.Path, err)
 	}
@@ -99,7 +100,7 @@ func compileGoDir(dir string) ([]artifactGroup, int, error) {
 	}
 	stateful = append(stateful, external...)
 	propsTypeNames := usedPropsTypes(registry, stateful)
-	externalCalls, externalTypes, err := loadExternalCalls(dir)
+	externalCalls, externalTypes, err := loadExternalCalls(translated.Analysis, loader)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -111,6 +112,7 @@ func compileGoDir(dir string) ([]artifactGroup, int, error) {
 		PropsTypes:          propsTypeNames,
 		ExternalCalls:       externalCalls,
 		ExternalTypes:       externalTypes,
+		Resolver:            translated.Resolver,
 	})
 	if err != nil {
 		return nil, 0, err
@@ -131,6 +133,7 @@ func compileGoDir(dir string) ([]artifactGroup, int, error) {
 			AllStateful:    stateful,
 			ProcedureNames: procedureNames,
 			PropsTypes:     propsTypeNames,
+			Resolver:       translated.Resolver,
 		})
 		if err != nil {
 			return nil, 0, err
@@ -166,60 +169,13 @@ func isStatefulTemplate(t *viewparser.Template, app *goapp.App) bool {
 }
 
 func parseGoPackageDecls(res *goview.Result, requireModel bool) (*goapp.App, error) {
-	primary := (*goview.File)(nil)
-	if requireModel {
-		for _, f := range res.Files {
-			for _, decl := range f.AST.Decls {
-				gen, ok := decl.(*ast.GenDecl)
-				if !ok {
-					continue
-				}
-				for _, spec := range gen.Specs {
-					ts, ok := spec.(*ast.TypeSpec)
-					if ok && ts.Name.Name == "Model" {
-						primary = f
-					}
-				}
-			}
-			if primary != nil {
-				break
-			}
-		}
-	}
-	if primary == nil {
-		if res.AppFile != nil {
-			primary = res.AppFile
-		} else if len(res.Files) > 0 {
-			primary = res.Files[0]
-		}
-	}
-	if primary == nil {
+	if res == nil || res.Analysis == nil {
 		return nil, goview.ErrNoViews
 	}
-	var app *goapp.App
-	var err error
-	if requireModel {
-		app, err = goapp.ParseSource(primary.Path, primary.Src)
-	} else {
-		app, err = goapp.ParseComponents(primary.Path, primary.Src)
-	}
-	if err != nil {
-		return nil, err
-	}
-	for _, f := range res.Files {
-		if f == primary {
-			continue
-		}
-		other, err := goapp.ParseComponents(f.Path, f.Src)
-		if err != nil {
-			return nil, err
-		}
-		app.Merge(other)
-	}
-	return app, nil
+	return goapp.ParsePackage(res.Analysis, requireModel)
 }
 
-func loadExternalGoComponents(s *source, appSrc []byte, registry viewparser.ComponentSet) ([]*generator.Stateful, viewparser.ComponentSet, viewparser.PropsTypes, error) {
+func loadExternalGoComponents(s *source, appSrc []byte, registry viewparser.ComponentSet, loader *analysis.Loader) ([]*generator.Stateful, viewparser.ComponentSet, viewparser.PropsTypes, error) {
 	paths := componentDirectives(appSrc)
 	var out []*generator.Stateful
 	pure := viewparser.ComponentSet{}
@@ -269,7 +225,7 @@ func loadExternalGoComponents(s *source, appSrc []byte, registry viewparser.Comp
 			}
 			out = append(out, ext)
 		}
-		lib, err := goview.LoadPackage(pkgDir)
+		lib, err := goview.LoadPackageWithLoader(pkgDir, loader)
 		if err != nil {
 			if errors.Is(err, goview.ErrNoViews) {
 				continue
@@ -314,8 +270,8 @@ func loadExternalGoComponents(s *source, appSrc []byte, registry viewparser.Comp
 	return out, pure, propsTypes, nil
 }
 
-func compileGoLibraryDir(dir string, cfg libraryConfig) ([]artifactGroup, int, error) {
-	translated, err := goview.LoadPackage(dir)
+func compileGoLibraryDir(dir string, cfg libraryConfig, loader *analysis.Loader) ([]artifactGroup, int, error) {
+	translated, err := goview.LoadPackageWithLoader(dir, loader)
 	if err != nil {
 		if errors.Is(err, goview.ErrNoViews) {
 			return nil, 0, nil
@@ -358,6 +314,7 @@ func compileGoLibraryDir(dir string, cfg libraryConfig) ([]artifactGroup, int, e
 		RuntimeURL:  "../runtime.js",
 		AllStateful: stateful,
 		PropsTypes:  usedPropsTypes(pure, stateful),
+		Resolver:    translated.Resolver,
 	})
 	if err != nil {
 		return nil, 0, err

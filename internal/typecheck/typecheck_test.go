@@ -3,7 +3,11 @@ package typecheck
 import (
 	"go/token"
 	"go/types"
+	"os"
+	"path/filepath"
 	"testing"
+
+	"github.com/metruzanca/gothic/goapp"
 )
 
 func TestSerializable(t *testing.T) {
@@ -52,5 +56,87 @@ func TestSerializable(t *testing.T) {
 				t.Errorf("Serializable(%s) = %v, want %v", c.typ, got, c.want)
 			}
 		})
+	}
+}
+
+func writeTypecheckModule(t *testing.T, src string) string {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/typecheck\n\ngo 1.27\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "app.go"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func TestDirValidatesAllProcedureShapes(t *testing.T) {
+	dir := writeTypecheckModule(t, `package app
+
+import "context"
+
+type Model struct{}
+
+type Procedures interface {
+	Zero(ctx context.Context) error
+	Multi(ctx context.Context, id int, label string) (string, error)
+}
+`)
+	app := &goapp.App{
+		ModelType:      "Model",
+		ProceduresType: "Procedures",
+		Procedures: []goapp.Procedure{
+			{Name: "Zero"},
+			{Name: "Multi", Params: []goapp.Param{{Name: "id", Type: "int"}, {Name: "label", Type: "string"}}, ResultType: "string"},
+		},
+	}
+	if err := Dir(dir, app); err != nil {
+		t.Fatalf("valid procedures failed: %v", err)
+	}
+}
+
+func TestDirRejectsInvalidProcedureArgumentAndResult(t *testing.T) {
+	dir := writeTypecheckModule(t, `package app
+
+import "context"
+
+type Model struct{}
+
+type Procedures interface {
+	BadArg(ctx context.Context, fn func()) error
+	BadResult(ctx context.Context) (func(), error)
+}
+`)
+	for _, name := range []string{"BadArg", "BadResult"} {
+		app := &goapp.App{ModelType: "Model", ProceduresType: "Procedures", Procedures: []goapp.Procedure{{Name: name}}}
+		if err := Dir(dir, app); err == nil {
+			t.Errorf("procedure %s passed typecheck", name)
+		}
+	}
+}
+
+func TestDirRejectsInvalidGothicState(t *testing.T) {
+	dir := writeTypecheckModule(t, `package app
+
+type Model struct{}
+
+func (Model) GothicState() func() { return nil }
+`)
+	app := &goapp.App{ModelType: "Model"}
+	if err := Dir(dir, app); err == nil {
+		t.Fatal("invalid GothicState passed typecheck")
+	}
+}
+
+func TestDirRejectsPackageTypeErrors(t *testing.T) {
+	dir := writeTypecheckModule(t, `package app
+
+type Model struct{}
+
+func broken() { missing() }
+`)
+	if err := Dir(dir, &goapp.App{ModelType: "Model"}); err == nil {
+		t.Fatal("package with type errors passed typecheck")
 	}
 }

@@ -9,15 +9,13 @@ import (
 	"fmt"
 	"go/ast"
 	"go/format"
-	goparser "go/parser"
 	"go/token"
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 
 	"golang.org/x/tools/go/ast/astutil"
 
+	"github.com/metruzanca/gothic/internal/analysis"
 	"github.com/metruzanca/gothic/internal/attribute"
 	"github.com/metruzanca/gothic/parser"
 )
@@ -79,6 +77,8 @@ type File struct {
 	EventAlias  string
 	Imports     map[string]string
 	DotImports  map[string]bool
+	Analysis    *analysis.Package
+	Resolver    *analysis.Resolver
 }
 
 // Result is the translated view package.
@@ -88,6 +88,8 @@ type Result struct {
 	Components []*parser.Template
 	Files      []*File
 	Templates  map[string]*parser.Template
+	Analysis   *analysis.Package
+	Resolver   *analysis.Resolver
 }
 
 type viewFunc struct {
@@ -101,46 +103,32 @@ type viewFunc struct {
 // LoadPackage translates every view in the Go package in dir. Model.View is the
 // root view; pure and stateful components are optional.
 func LoadPackage(dir string) (*Result, error) {
-	entries, err := os.ReadDir(dir)
+	return LoadPackageWithLoader(dir, analysis.NewLoader())
+}
+
+// LoadPackageWithLoader translates a package using a shared analysis loader.
+func LoadPackageWithLoader(dir string, loader *analysis.Loader) (*Result, error) {
+	pkg, err := loader.LoadDir(dir)
 	if err != nil {
+		if errors.Is(err, analysis.ErrNoGoFiles) {
+			return nil, ErrNoViews
+		}
 		return nil, err
 	}
-	var paths []string
-	for _, entry := range entries {
-		name := entry.Name()
-		if entry.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") || strings.HasSuffix(name, "_gothic.go") {
-			continue
-		}
-		paths = append(paths, filepath.Join(dir, name))
-	}
 	var files []*File
-	for _, path := range paths {
-		src, err := os.ReadFile(path)
-		if err != nil {
-			return nil, err
+	for _, f := range pkg.Files {
+		file := &File{
+			Path:       f.Path,
+			Src:        f.Src,
+			AST:        f.AST,
+			Fset:       pkg.Fset,
+			Imports:    f.Imports,
+			DotImports: f.DotImports,
+			Analysis:   pkg,
+			Resolver:   pkg.Resolver(),
 		}
-		fset := token.NewFileSet()
-		f, err := goparser.ParseFile(fset, path, src, goparser.ParseComments)
-		if err != nil {
-			return nil, err
-		}
-		file := &File{Path: path, Src: src, AST: f, Fset: fset, Imports: map[string]string{}, DotImports: map[string]bool{}}
-		for _, imp := range f.Imports {
-			p, err := strconv.Unquote(imp.Path.Value)
-			if err != nil {
-				continue
-			}
-			alias := ""
-			if imp.Name != nil {
-				alias = imp.Name.Name
-			} else {
-				alias = filepath.Base(p)
-			}
-			if alias == "." {
-				file.DotImports[p] = true
-			}
-			file.Imports[alias] = p
-			switch p {
+		for alias, path := range f.Imports {
+			switch path {
 			case gothicImport:
 				file.GothicAlias = alias
 			case htmlImport:
@@ -149,10 +137,19 @@ func LoadPackage(dir string) (*Result, error) {
 				file.EventAlias = alias
 			}
 		}
+		if f.DotImports[gothicImport] && file.GothicAlias == "" {
+			file.GothicAlias = "."
+		}
+		if f.DotImports[htmlImport] && file.HTMLAlias == "" {
+			file.HTMLAlias = "."
+		}
+		if f.DotImports[eventImport] && file.EventAlias == "" {
+			file.EventAlias = "."
+		}
 		files = append(files, file)
 	}
 
-	res := &Result{Files: files, Templates: map[string]*parser.Template{}}
+	res := &Result{Files: files, Templates: map[string]*parser.Template{}, Analysis: pkg, Resolver: pkg.Resolver()}
 	constructorNames := map[string]string{}
 	for _, file := range files {
 		for _, decl := range file.AST.Decls {
@@ -172,7 +169,7 @@ func LoadPackage(dir string) (*Result, error) {
 			if !ok || fn.Body == nil || file.GothicAlias == "" {
 				continue
 			}
-			if !returnsGothicComponent(fn, file.GothicAlias) {
+			if !returnsGothicComponent(fn, file) {
 				continue
 			}
 			if fn.Recv != nil {
@@ -228,7 +225,12 @@ func LoadPackage(dir string) (*Result, error) {
 
 // LoadDir translates a package and requires a Model.View root view.
 func LoadDir(dir string) (*Result, error) {
-	res, err := LoadPackage(dir)
+	return LoadDirWithLoader(dir, analysis.NewLoader())
+}
+
+// LoadDirWithLoader translates a package with a shared analysis loader.
+func LoadDirWithLoader(dir string, loader *analysis.Loader) (*Result, error) {
+	res, err := LoadPackageWithLoader(dir, loader)
 	if err != nil {
 		return nil, err
 	}
@@ -272,7 +274,7 @@ func looksLikeView(fn *ast.FuncDecl, file *File) bool {
 	case *ast.Ident:
 		return true
 	case *ast.SelectorExpr:
-		if id, ok := fun.X.(*ast.Ident); ok && id.Name == file.GothicAlias {
+		if path, ok := file.Resolver.PackagePathForSelector(fun); ok && path == gothicImport {
 			return false
 		}
 		return true
@@ -346,26 +348,38 @@ func islandConstructor(fn *ast.FuncDecl, file *File) (modelType, name string) {
 func (f *File) callPackage(call *ast.CallExpr) (pkg, name string, ok bool) {
 	switch fun := call.Fun.(type) {
 	case *ast.SelectorExpr:
-		id, ok := fun.X.(*ast.Ident)
-		if !ok {
-			return "", "", false
+		if f.Resolver != nil {
+			if pkg, ok := f.Resolver.PackagePathForSelector(fun); ok {
+				return pkg, fun.Sel.Name, true
+			}
 		}
-		pkg, ok := f.Imports[id.Name]
-		if !ok || pkg == "." {
-			return "", "", false
+		if f.Resolver == nil || !f.Resolver.Typed() {
+			id, ok := fun.X.(*ast.Ident)
+			if !ok {
+				return "", "", false
+			}
+			if pkg, ok := f.Imports[id.Name]; ok && pkg != "." {
+				return pkg, fun.Sel.Name, true
+			}
 		}
-		return pkg, fun.Sel.Name, true
 	case *ast.Ident:
-		for _, candidate := range []struct {
-			path  string
-			names map[string]bool
-		}{
-			{htmlImport, htmlNames},
-			{attrImport, attrNames},
-			{eventImport, eventNames},
-		} {
-			if f.DotImports[candidate.path] && candidate.names[fun.Name] {
-				return candidate.path, fun.Name, true
+		if f.Resolver != nil {
+			if pkg, ok := f.Resolver.PackagePathForIdent(fun); ok {
+				return pkg, fun.Name, true
+			}
+		}
+		if f.Resolver == nil || !f.Resolver.Typed() {
+			for _, candidate := range []struct {
+				path  string
+				names map[string]bool
+			}{
+				{htmlImport, htmlNames},
+				{attrImport, attrNames},
+				{eventImport, eventNames},
+			} {
+				if f.DotImports[candidate.path] && candidate.names[fun.Name] {
+					return candidate.path, fun.Name, true
+				}
 			}
 		}
 	}
@@ -403,25 +417,48 @@ func (f *File) isHTMLCall(call *ast.CallExpr, name string) bool {
 func (f *File) isAttrLiteral(lit *ast.CompositeLit) bool {
 	switch typ := lit.Type.(type) {
 	case *ast.SelectorExpr:
+		if f.Resolver != nil {
+			if path, ok := f.Resolver.PackagePathForSelector(typ); ok {
+				return path == htmlImport && typ.Sel.Name == "Attr"
+			}
+			if f.Resolver.Typed() {
+				return false
+			}
+		}
 		id, ok := typ.X.(*ast.Ident)
 		return ok && f.Imports[id.Name] == htmlImport && typ.Sel.Name == "Attr"
 	case *ast.Ident:
+		if f.Resolver != nil {
+			if path, ok := f.Resolver.PackagePathForIdent(typ); ok {
+				return path == htmlImport && typ.Name == "Attr"
+			}
+			if f.Resolver.Typed() {
+				return false
+			}
+		}
 		return f.DotImports[htmlImport] && typ.Name == "Attr"
 	default:
 		return false
 	}
 }
 
-func returnsGothicComponent(fn *ast.FuncDecl, alias string) bool {
+func returnsGothicComponent(fn *ast.FuncDecl, file *File) bool {
 	if fn.Type.Results == nil || len(fn.Type.Results.List) != 1 {
 		return false
 	}
-	sel, ok := fn.Type.Results.List[0].Type.(*ast.SelectorExpr)
-	if !ok {
-		return false
+	switch t := fn.Type.Results.List[0].Type.(type) {
+	case *ast.SelectorExpr:
+		if file.Resolver != nil {
+			if path, ok := file.Resolver.PackagePathForSelector(t); ok {
+				return path == gothicImport && t.Sel.Name == "Component"
+			}
+		}
+		id, ok := t.X.(*ast.Ident)
+		return ok && id.Name == file.GothicAlias && t.Sel.Name == "Component"
+	case *ast.Ident:
+		return file.DotImports[gothicImport] && t.Name == "Component"
 	}
-	id, ok := sel.X.(*ast.Ident)
-	return ok && id.Name == alias && sel.Sel.Name == "Component"
+	return false
 }
 
 type translator struct {
@@ -481,6 +518,7 @@ func (t *translator) translateTemplate(name string, fn *ast.FuncDecl, stateful b
 		ParamList:    params,
 		Stateful:     stateful,
 		Children:     []parser.Node{node},
+		Resolver:     t.file.Resolver,
 	}
 	t.rewriteNodeExprs(tpl.Children)
 	return tpl, nil
@@ -672,8 +710,13 @@ func (t *translator) translateNode(expr ast.Expr) (parser.Node, error) {
 	}
 	if sel, ok := call.Fun.(*ast.SelectorExpr); ok {
 		if id, ok := sel.X.(*ast.Ident); ok {
-			if _, imported := t.file.Imports[id.Name]; imported && id.Name != t.file.GothicAlias {
+			if path, ok := t.file.Resolver.PackagePathForSelector(sel); ok && path != gothicImport {
 				return t.translateComponentCall(call, id.Name+"."+sel.Sel.Name)
+			}
+			if t.file.Resolver == nil || !t.file.Resolver.Typed() {
+				if _, imported := t.file.Imports[id.Name]; imported && id.Name != t.file.GothicAlias {
+					return t.translateComponentCall(call, id.Name+"."+sel.Sel.Name)
+				}
 			}
 		}
 	}

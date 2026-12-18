@@ -15,6 +15,7 @@ import (
 
 	"github.com/metruzanca/gothic/generator"
 	"github.com/metruzanca/gothic/goapp"
+	"github.com/metruzanca/gothic/internal/analysis"
 	statefulpkg "github.com/metruzanca/gothic/internal/stateful"
 	"github.com/metruzanca/gothic/internal/typecheck"
 	viewparser "github.com/metruzanca/gothic/parser"
@@ -277,10 +278,11 @@ func Generate(root string, out io.Writer) error {
 		dir   string
 		group artifactGroup
 	}
+	loader := analysis.NewLoader()
 	res := result{}
 	var pending []pendingGroup
 	for _, dir := range dirs {
-		groups, sources, err := compileGoDir(dir)
+		groups, sources, err := compileGoDir(dir, loader)
 		if err != nil {
 			return err
 		}

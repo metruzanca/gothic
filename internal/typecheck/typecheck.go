@@ -6,38 +6,26 @@ package typecheck
 import (
 	"fmt"
 	"go/types"
-	"os"
-	"path/filepath"
-	"strings"
 
 	"github.com/metruzanca/gothic/goapp"
-	"golang.org/x/tools/go/packages"
+	"github.com/metruzanca/gothic/internal/analysis"
 )
 
 // Dir type-checks the package in dir and validates app. It does nothing when
 // the directory is not inside a Go module.
 func Dir(dir string, app *goapp.App) error {
-	if app == nil || !hasModule(dir) {
+	if app == nil || !analysis.HasModule(dir) {
 		return nil
 	}
-	cfg := &packages.Config{
-		Mode: packages.NeedName | packages.NeedTypes | packages.NeedSyntax | packages.NeedTypesInfo | packages.NeedFiles,
-		Dir:  dir,
-	}
-	pkgs, err := packages.Load(cfg, ".")
+	pkg, err := analysis.NewLoader().LoadDir(dir)
 	if err != nil {
-		return nil
+		return fmt.Errorf("type check %s: %w", dir, err)
 	}
-	if len(pkgs) == 0 {
-		return nil
+	if pkgErr := pkg.Err(); pkgErr != nil {
+		return fmt.Errorf("type check %s:\n%w", dir, pkgErr)
 	}
-	pkg := pkgs[0]
-	if len(pkg.Errors) > 0 {
-		messages := make([]string, len(pkg.Errors))
-		for i, pkgErr := range pkg.Errors {
-			messages[i] = pkgErr.Error()
-		}
-		return fmt.Errorf("type check %s:\n%s", dir, strings.Join(messages, "\n"))
+	if pkg.Types == nil {
+		return fmt.Errorf("type check %s: package has no type information", dir)
 	}
 	if err := checkProcedures(pkg, app); err != nil {
 		return err
@@ -45,78 +33,119 @@ func Dir(dir string, app *goapp.App) error {
 	return checkState(pkg, app)
 }
 
-func hasModule(dir string) bool {
-	for {
-		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
-			return true
-		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			return false
-		}
-		dir = parent
-	}
-}
-
-func checkProcedures(pkg *packages.Package, app *goapp.App) error {
+func checkProcedures(pkg *analysis.Package, app *goapp.App) error {
 	if app.ProceduresType == "" {
 		return nil
 	}
 	obj := pkg.Types.Scope().Lookup(app.ProceduresType)
 	if obj == nil {
-		return nil
+		return fmt.Errorf("type check: procedure interface %s not found", app.ProceduresType)
 	}
 	iface, ok := obj.Type().Underlying().(*types.Interface)
 	if !ok {
-		return nil
+		return fmt.Errorf("type check: %s is not an interface", app.ProceduresType)
 	}
 	for _, procedure := range app.Procedures {
+		var method *types.Func
 		for i := 0; i < iface.NumMethods(); i++ {
-			method := iface.Method(i)
-			if method.Name() != procedure.Name {
-				continue
+			candidate := iface.Method(i)
+			if candidate.Name() == procedure.Name {
+				method = candidate
+				break
 			}
-			sig, ok := method.Type().(*types.Signature)
-			if !ok || sig.Params().Len() != 2 {
-				continue
-			}
-			arg := sig.Params().At(1).Type()
+		}
+		if method == nil {
+			return fmt.Errorf("type check: procedure %s is not a method of %s", procedure.Name, app.ProceduresType)
+		}
+		sig, ok := method.Type().(*types.Signature)
+		if !ok {
+			return fmt.Errorf("%s: procedure %s is not a function", pkg.Fset.Position(method.Pos()), procedure.Name)
+		}
+		if sig.Variadic() {
+			return fmt.Errorf("%s: procedure %s has variadic parameters", pkg.Fset.Position(method.Pos()), procedure.Name)
+		}
+		if sig.Params().Len() < 1 || !isContextType(sig.Params().At(0).Type()) {
+			return fmt.Errorf("%s: procedure %s must take context.Context as its first parameter", pkg.Fset.Position(method.Pos()), procedure.Name)
+		}
+		for i := 1; i < sig.Params().Len(); i++ {
+			arg := sig.Params().At(i).Type()
 			if !Serializable(arg) {
 				return fmt.Errorf("%s: procedure %s argument %s cannot be encoded as JSON",
 					pkg.Fset.Position(method.Pos()), procedure.Name, arg)
 			}
+		}
+		results := sig.Results()
+		switch results.Len() {
+		case 1:
+			if !isErrorType(results.At(0).Type()) {
+				return fmt.Errorf("%s: procedure %s must return (T, error) or error", pkg.Fset.Position(method.Pos()), procedure.Name)
+			}
+		case 2:
+			if !isErrorType(results.At(1).Type()) {
+				return fmt.Errorf("%s: procedure %s second result must be error", pkg.Fset.Position(method.Pos()), procedure.Name)
+			}
+			result := results.At(0).Type()
 			if procedure.Stream {
-				ch, ok := sig.Results().At(0).Type().Underlying().(*types.Chan)
-				if !ok || !Serializable(ch.Elem()) {
+				ch, ok := result.Underlying().(*types.Chan)
+				if !ok || ch.Dir() == types.SendOnly {
+					return fmt.Errorf("%s: procedure %s stream result must be a receive channel", pkg.Fset.Position(method.Pos()), procedure.Name)
+				}
+				if !Serializable(ch.Elem()) {
 					return fmt.Errorf("%s: procedure %s stream element cannot be encoded as JSON",
 						pkg.Fset.Position(method.Pos()), procedure.Name)
 				}
+			} else if !Serializable(result) {
+				return fmt.Errorf("%s: procedure %s result %s cannot be encoded as JSON",
+					pkg.Fset.Position(method.Pos()), procedure.Name, result)
 			}
+		default:
+			return fmt.Errorf("%s: procedure %s must return (T, error) or error", pkg.Fset.Position(method.Pos()), procedure.Name)
 		}
 	}
 	return nil
 }
 
-func checkState(pkg *packages.Package, app *goapp.App) error {
-	if app.ModelType == "" {
-		return nil
+func isContextType(t types.Type) bool {
+	named, ok := t.(*types.Named)
+	if !ok || named.Obj().Pkg() == nil {
+		return false
 	}
-	obj := pkg.Types.Scope().Lookup(app.ModelType)
-	if obj == nil {
-		return nil
+	return named.Obj().Pkg().Path() == "context" && named.Obj().Name() == "Context"
+}
+
+func isErrorType(t types.Type) bool {
+	errorType := types.Universe.Lookup("error").Type()
+	return types.Identical(t, errorType)
+}
+
+func checkState(pkg *analysis.Package, app *goapp.App) error {
+	models := []string{}
+	if app.ModelType != "" {
+		models = append(models, app.ModelType)
 	}
-	method, _, _ := types.LookupFieldOrMethod(obj.Type(), true, pkg.Types, "GothicState")
-	fn, ok := method.(*types.Func)
-	if !ok {
-		return nil
+	for _, comp := range app.Components {
+		if comp.ModelType != "" && comp.ModelType != app.ModelType {
+			models = append(models, comp.ModelType)
+		}
 	}
-	sig, ok := fn.Type().(*types.Signature)
-	if !ok || sig.Results().Len() != 1 {
-		return fmt.Errorf("%s: GothicState must return one value", pkg.Fset.Position(fn.Pos()))
-	}
-	if state := sig.Results().At(0).Type(); !Serializable(state) {
-		return fmt.Errorf("%s: GothicState returns %s, which cannot be encoded as JSON",
-			pkg.Fset.Position(fn.Pos()), state)
+	for _, modelType := range models {
+		obj := pkg.Types.Scope().Lookup(modelType)
+		if obj == nil {
+			continue
+		}
+		method, _, _ := types.LookupFieldOrMethod(obj.Type(), true, pkg.Types, "GothicState")
+		fn, ok := method.(*types.Func)
+		if !ok {
+			continue
+		}
+		sig, ok := fn.Type().(*types.Signature)
+		if !ok || sig.Results().Len() != 1 {
+			return fmt.Errorf("%s: GothicState must return one value", pkg.Fset.Position(fn.Pos()))
+		}
+		if state := sig.Results().At(0).Type(); !Serializable(state) {
+			return fmt.Errorf("%s: GothicState returns %s, which cannot be encoded as JSON",
+				pkg.Fset.Position(fn.Pos()), state)
+		}
 	}
 	return nil
 }

@@ -121,6 +121,7 @@ func ExpandAppWithProps(f *File, components ComponentSet, propsTypes PropsTypes)
 	return &File{
 		Package:   f.Package,
 		Templates: []*Template{expanded},
+		Resolver:  f.Resolver,
 	}, nil
 }
 
@@ -133,6 +134,7 @@ func expandTemplate(t *Template, env map[string]ast.Expr, attrEnv map[string][]A
 		Stateful:        t.Stateful,
 		AcceptsChildren: t.AcceptsChildren,
 		RendersChildren: t.RendersChildren,
+		Resolver:        t.Resolver,
 	}
 	for _, child := range t.Children {
 		n, err := expandNode(child, env, attrEnv, forward, stack, components, propsTypes)
@@ -644,56 +646,58 @@ func substExpr(e ast.Expr, env map[string]ast.Expr) ast.Expr {
 	switch e := e.(type) {
 	case *ast.Ident:
 		if value, ok := env[e.Name]; ok {
-			return &ast.ParenExpr{X: value}
+			return &ast.ParenExpr{Lparen: e.Pos(), X: value, Rparen: e.End()}
 		}
-		return &ast.Ident{Name: e.Name}
+		return &ast.Ident{NamePos: e.NamePos, Name: e.Name}
 	case *ast.BasicLit:
-		return &ast.BasicLit{Kind: e.Kind, Value: e.Value}
+		return &ast.BasicLit{ValuePos: e.ValuePos, Kind: e.Kind, Value: e.Value}
 	case *ast.SelectorExpr:
 		if id, ok := e.X.(*ast.Ident); ok {
 			if value, ok := env[id.Name+"."+e.Sel.Name]; ok {
-				return &ast.ParenExpr{X: value}
+				return &ast.ParenExpr{Lparen: e.Pos(), X: value, Rparen: e.End()}
 			}
 		}
-		return &ast.SelectorExpr{X: substExpr(e.X, env), Sel: &ast.Ident{Name: e.Sel.Name}}
+		return &ast.SelectorExpr{X: substExpr(e.X, env), Sel: &ast.Ident{NamePos: e.Sel.NamePos, Name: e.Sel.Name}}
 	case *ast.CallExpr:
 		args := make([]ast.Expr, len(e.Args))
 		for i, arg := range e.Args {
 			args[i] = substExpr(arg, env)
 		}
-		return &ast.CallExpr{Fun: substExpr(e.Fun, env), Args: args, Ellipsis: e.Ellipsis}
+		return &ast.CallExpr{Fun: substExpr(e.Fun, env), Lparen: e.Lparen, Args: args, Ellipsis: e.Ellipsis, Rparen: e.Rparen}
 	case *ast.BinaryExpr:
-		return &ast.BinaryExpr{X: substExpr(e.X, env), Op: e.Op, Y: substExpr(e.Y, env)}
+		return &ast.BinaryExpr{X: substExpr(e.X, env), OpPos: e.OpPos, Op: e.Op, Y: substExpr(e.Y, env)}
 	case *ast.UnaryExpr:
-		return &ast.UnaryExpr{Op: e.Op, X: substExpr(e.X, env)}
+		return &ast.UnaryExpr{OpPos: e.OpPos, Op: e.Op, X: substExpr(e.X, env)}
 	case *ast.ParenExpr:
-		return &ast.ParenExpr{X: substExpr(e.X, env)}
+		return &ast.ParenExpr{Lparen: e.Lparen, X: substExpr(e.X, env), Rparen: e.Rparen}
 	case *ast.StarExpr:
-		return &ast.StarExpr{X: substExpr(e.X, env)}
+		return &ast.StarExpr{Star: e.Star, X: substExpr(e.X, env)}
 	case *ast.IndexExpr:
-		return &ast.IndexExpr{X: substExpr(e.X, env), Index: substExpr(e.Index, env)}
+		return &ast.IndexExpr{X: substExpr(e.X, env), Lbrack: e.Lbrack, Index: substExpr(e.Index, env), Rbrack: e.Rbrack}
 	case *ast.SliceExpr:
 		return &ast.SliceExpr{
 			X:      substExpr(e.X, env),
+			Lbrack: e.Lbrack,
 			Low:    substExpr(e.Low, env),
 			High:   substExpr(e.High, env),
 			Max:    substExpr(e.Max, env),
 			Slice3: e.Slice3,
+			Rbrack: e.Rbrack,
 		}
 	case *ast.TypeAssertExpr:
-		return &ast.TypeAssertExpr{X: substExpr(e.X, env), Type: e.Type}
+		return &ast.TypeAssertExpr{X: substExpr(e.X, env), Lparen: e.Lparen, Type: e.Type, Rparen: e.Rparen}
 	case *ast.CompositeLit:
 		elts := make([]ast.Expr, len(e.Elts))
 		for i, elt := range e.Elts {
 			elts[i] = substExpr(elt, env)
 		}
-		return &ast.CompositeLit{Type: e.Type, Elts: elts, Incomplete: e.Incomplete}
+		return &ast.CompositeLit{Type: e.Type, Lbrace: e.Lbrace, Elts: elts, Rbrace: e.Rbrace, Incomplete: e.Incomplete}
 	case *ast.KeyValueExpr:
 		key := e.Key
 		if _, ok := e.Key.(*ast.Ident); !ok {
 			key = substExpr(e.Key, env)
 		}
-		return &ast.KeyValueExpr{Key: key, Value: substExpr(e.Value, env)}
+		return &ast.KeyValueExpr{Key: key, Colon: e.Colon, Value: substExpr(e.Value, env)}
 	case *ast.FuncLit:
 		return e
 	default:
