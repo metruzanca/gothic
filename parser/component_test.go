@@ -5,26 +5,24 @@ import (
 	"go/ast"
 	"go/format"
 	"go/token"
+	"os"
+	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 
+	"github.com/metruzanca/gothic/internal/goview"
 	"github.com/metruzanca/gothic/parser"
 )
 
 const componentDemo = `package views
 
-type StatusProps struct {
-	Text string
+func Status(props StatusProps) gothic.Component {
+	return html.Tag("p", html.Attr{attr.Class("status")}, html.Text(props.Text))
 }
 
-view Status(props StatusProps) {
-	<p class="status">{ props.Text }</p>
-}
-
-view App(model Model) {
-	<div>
-		<Status text={ model.Status } />
-	</div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, Status(StatusProps{text: model.Status}))
 }
 `
 
@@ -35,7 +33,7 @@ func statusProps() parser.PropsTypes {
 }
 
 func TestParseComponentCall(t *testing.T) {
-	f := parseViews(t, "component.gth", componentDemo)
+	f := parseViews(t, "component.go", componentDemo)
 	if len(f.Templates) != 2 {
 		t.Fatalf("views = %d", len(f.Templates))
 	}
@@ -58,18 +56,16 @@ func TestParseComponentCall(t *testing.T) {
 
 func TestParseComponentBooleanAndEmptyChildren(t *testing.T) {
 	src := `package views
-type CardProps struct {
-	Text   string
-	Active bool
+
+func Card(props CardProps) gothic.Component {
+	return html.Tag("p", html.Attr{}, html.Text(props.Text))
 }
-view Card(props CardProps) {
-	<p>{ props.Text }</p>
-}
-view App(model Model) {
-	<div><Card text="x" active></Card></div>
+
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, Card(CardProps{text: "x", active: true}))
 }
 `
-	f := parseViews(t, "component.gth", src)
+	f := parseViews(t, "component.go", src)
 	root := f.Templates[1].Children[0].(*parser.Element)
 	call := root.Children[0].(*parser.ComponentCall)
 	if len(call.Props) != 2 {
@@ -81,7 +77,7 @@ view App(model Model) {
 }
 
 func TestExpandAppSubstitutesProps(t *testing.T) {
-	f := parseViews(t, "component.gth", componentDemo)
+	f := parseViews(t, "component.go", componentDemo)
 	expanded, err := parser.ExpandAppWithProps(f, componentsOf(f), statusProps())
 	if err != nil {
 		t.Fatal(err)
@@ -100,19 +96,20 @@ func TestExpandAppSubstitutesProps(t *testing.T) {
 
 func TestExpandAppNestedComponents(t *testing.T) {
 	src := `package views
-type LabelProps struct{ Value string }
-type CardProps struct{ Item Item }
-view Label(props LabelProps) {
-	<span>{ props.Value }</span>
+
+func Label(props LabelProps) gothic.Component {
+	return html.Tag("span", html.Attr{}, html.Text(props.Value))
 }
-view Card(props CardProps) {
-	<section><Label value={ props.Item.Name } /></section>
+
+func Card(props CardProps) gothic.Component {
+	return html.Tag("section", html.Attr{}, Label(LabelProps{value: props.Item.Name}))
 }
-view App(model Model) {
-	<div><Card item={ model.Item } /></div>
+
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, Card(CardProps{item: model.Item}))
 }
 `
-	f := parseViews(t, "component.gth", src)
+	f := parseViews(t, "component.go", src)
 	props := parser.PropsTypes{
 		"LabelProps": {Name: "LabelProps", Fields: []parser.Param{{Name: "Value", Type: "string"}}},
 		"CardProps":  {Name: "CardProps", Fields: []parser.Param{{Name: "Item", Type: "Item"}}},
@@ -132,19 +129,20 @@ view App(model Model) {
 
 func TestExpandAppComponentRootComponent(t *testing.T) {
 	src := `package views
-type BadgeProps struct{ Text string }
-type WrapperProps struct{ Text string }
-view Badge(props BadgeProps) {
-	<span>{ props.Text }</span>
+
+func Badge(props BadgeProps) gothic.Component {
+	return html.Tag("span", html.Attr{}, html.Text(props.Text))
 }
-view Wrapper(props WrapperProps) {
-	<Badge text={ props.Text } />
+
+func Wrapper(props WrapperProps) gothic.Component {
+	return Badge(BadgeProps{text: props.Text})
 }
-view App(model Model) {
-	<div><Wrapper text="hello" /></div>
+
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, Wrapper(WrapperProps{text: "hello"}))
 }
 `
-	f := parseViews(t, "component.gth", src)
+	f := parseViews(t, "component.go", src)
 	props := parser.PropsTypes{
 		"BadgeProps":   {Name: "BadgeProps", Fields: []parser.Param{{Name: "Text", Type: "string"}}},
 		"WrapperProps": {Name: "WrapperProps", Fields: []parser.Param{{Name: "Text", Type: "string"}}},
@@ -162,19 +160,16 @@ view App(model Model) {
 
 func TestExpandAppLoopVariableShadowsProp(t *testing.T) {
 	src := `package views
-type ItemProps struct{ Value string }
-view Item(props ItemProps) {
-	<span>{ props.Value }</span>
+
+func Item(props ItemProps) gothic.Component {
+	return html.Tag("span", html.Attr{}, html.Text(props.Value))
 }
-view App(model Model) {
-	<div>
-		for _, item := range model.Items {
-			<Item value={ item } />
-		}
-	</div>
+
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, html.For(model.Items, func(item, _ int) gothic.Component { return Item(ItemProps{value: item}) }))
 }
 `
-	f := parseViews(t, "component.gth", src)
+	f := parseViews(t, "component.go", src)
 	props := parser.PropsTypes{"ItemProps": {Name: "ItemProps", Fields: []parser.Param{{Name: "Value", Type: "string"}}}}
 	expanded, err := parser.ExpandAppWithProps(f, componentsOf(f), props)
 	if err != nil {
@@ -199,53 +194,84 @@ func TestExpandAppErrors(t *testing.T) {
 		{
 			name: "missing prop",
 			src: `package views
-type CardProps struct{ Text string }
-view Card(props CardProps) { <p>{ props.Text }</p> }
-view App(model Model) { <div><Card /></div> }
+
+func Card(props CardProps) gothic.Component {
+	return html.Tag("p", html.Attr{}, html.Text(props.Text))
+}
+
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, Card())
+}
 `,
 			want: "missing prop",
 		},
 		{
 			name: "unknown prop",
 			src: `package views
-type CardProps struct{ Text string }
-view Card(props CardProps) { <p>{ props.Text }</p> }
-view App(model Model) { <div><Card text="x" other="y" /></div> }
+
+func Card(props CardProps) gothic.Component {
+	return html.Tag("p", html.Attr{}, html.Text(props.Text))
+}
+
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, Card(CardProps{text: "x", other: "y"}))
+}
 `,
 			want: "unknown prop",
 		},
 		{
 			name: "duplicate prop",
 			src: `package views
-type CardProps struct{ Text string }
-view Card(props CardProps) { <p>{ props.Text }</p> }
-view App(model Model) { <div><Card text="x" text="y" /></div> }
+
+func Card(props CardProps) gothic.Component {
+	return html.Tag("p", html.Attr{}, html.Text(props.Text))
+}
+
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, Card(CardProps{text: "x", text: "y"}))
+}
 `,
 			want: "duplicate prop",
 		},
 		{
 			name: "unknown component",
 			src: `package views
-view App(model Model) { <div><Missing /></div> }
+
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, Missing())
+}
 `,
 			want: "unknown component",
 		},
 		{
 			name: "individual props",
 			src: `package views
-view Card(text string) { <p>{ text }</p> }
-view App(model Model) { <div><Card text="x" /></div> }
+
+func Card(text string) gothic.Component {
+	return html.Tag("p", html.Attr{}, html.Text(text))
+}
+
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, Card(CardProps{text: "x"}))
+}
 `,
 			want: "must take one props struct",
 		},
 		{
 			name: "cycle",
 			src: `package views
-type AProps struct{ Value string }
-type BProps struct{ Value string }
-view A(props AProps) { <div><B value={ props.Value } /></div> }
-view B(props BProps) { <div><A value={ props.Value } /></div> }
-view App(model Model) { <div><A value="x" /></div> }
+
+func A(props AProps) gothic.Component {
+	return html.Tag("div", html.Attr{}, B(BProps{value: props.Value}))
+}
+
+func B(props BProps) gothic.Component {
+	return html.Tag("div", html.Attr{}, A(AProps{value: props.Value}))
+}
+
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, A(AProps{value: "x"}))
+}
 `,
 			want: "component cycle",
 		},
@@ -257,7 +283,7 @@ view App(model Model) { <div><A value="x" /></div> }
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			f := parseViews(t, "component.gth", tt.src)
+			f := parseViews(t, "component.go", tt.src)
 			if tt.name == "cycle" {
 				props = cycleProps
 			}
@@ -290,19 +316,16 @@ func exprText(t *testing.T, e ast.Expr) string {
 
 func TestParseListKey(t *testing.T) {
 	src := `package views
-type ItemProps struct{ Item Model }
-view Item(props ItemProps) {
-	<li>{ props.Item.Name }</li>
+
+func Item(props ItemProps) gothic.Component {
+	return html.Tag("li", html.Attr{}, html.Text(props.Item.Name))
 }
-view App(model Model) {
-	<div>
-		for _, item := range model.Items {
-			<Item key={ item.ID } item={ item } />
-		}
-	</div>
+
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, html.For(model.Items, func(item, _ int) gothic.Component { return html.Keyed(item.ID, Item(ItemProps{item: item})) }))
 }
 `
-	f := parseViews(t, "component.gth", src)
+	f := parseViews(t, "component.go", src)
 	root := f.Templates[1].Children[0].(*parser.Element)
 	loop := root.Children[0].(*parser.For)
 	call := loop.Children[0].(*parser.ComponentCall)
@@ -316,19 +339,16 @@ view App(model Model) {
 
 func TestExpandComponentKey(t *testing.T) {
 	src := `package views
-type ItemProps struct{ Item Model }
-view Item(props ItemProps) {
-	<li>{ props.Item.Name }</li>
+
+func Item(props ItemProps) gothic.Component {
+	return html.Tag("li", html.Attr{}, html.Text(props.Item.Name))
 }
-view App(model Model) {
-	<div>
-		for _, item := range model.Items {
-			<Item key={ item.ID } item={ item } />
-		}
-	</div>
+
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, html.For(model.Items, func(item, _ int) gothic.Component { return html.Keyed(item.ID, Item(ItemProps{item: item})) }))
 }
 `
-	f := parseViews(t, "component.gth", src)
+	f := parseViews(t, "component.go", src)
 	props := parser.PropsTypes{"ItemProps": {Name: "ItemProps", Fields: []parser.Param{{Name: "Item", Type: "Model"}}}}
 	expanded, err := parser.ExpandAppWithProps(f, componentsOf(f), props)
 	if err != nil {
@@ -344,14 +364,12 @@ view App(model Model) {
 
 func TestParseDynamicAttributes(t *testing.T) {
 	src := `package views
-view App(model Model) {
-	<div>
-		<input value={ model.Draft } checked={ model.Done } focus={ model.Editing } />
-		<li class:completed={ model.Done } class:hidden={ model.Hidden }></li>
-	</div>
+
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, html.Tag("input", html.Attr{attr.Value(model.Draft), attr.Checked(model.Done), attr.Focus(model.Editing)}), html.Tag("li", html.Attr{attr.ClassIf(model.Done, "completed"), attr.ClassIf(model.Hidden, "hidden")}))
 }
 `
-	f := parseViews(t, "attrs.gth", src)
+	f := parseViews(t, "attrs.go", src)
 	root := f.Templates[0].Children[0].(*parser.Element)
 	input := root.Children[0].(*parser.Element)
 	if len(input.Attributes) != 3 {
@@ -378,27 +396,15 @@ view App(model Model) {
 func TestExpandConditionalInsideComponent(t *testing.T) {
 	src := `package views
 
-type BadgeProps struct {
-	Text   string
-	Active bool
-}
-view Badge(props BadgeProps) {
-	<span>
-		if props.Active {
-			<b class="on">{ props.Text }</b>
-		} else {
-			<i class="off">{ props.Text }</i>
-		}
-	</span>
+func Badge(props BadgeProps) gothic.Component {
+	return html.Tag("span", html.Attr{}, html.If(props.Active, html.Tag("b", html.Attr{attr.Class("on")}, html.Text(props.Text)), html.Tag("i", html.Attr{attr.Class("off")}, html.Text(props.Text))))
 }
 
-view App(model Model) {
-	<div>
-		<Badge text={ model.Text } active={ model.Active } />
-	</div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, Badge(BadgeProps{text: model.Text, active: model.Active}))
 }
 `
-	f := parseViews(t, "cond.gth", src)
+	f := parseViews(t, "cond.go", src)
 	props := parser.PropsTypes{"BadgeProps": {Name: "BadgeProps", Fields: []parser.Param{
 		{Name: "Text", Type: "string"},
 		{Name: "Active", Type: "bool"},
@@ -424,22 +430,15 @@ view App(model Model) {
 func TestExpandComponentChildren(t *testing.T) {
 	src := `package views
 
-view Card(props CardProps) {
-	<section>
-		<h2>{ props.Text }</h2>
-		{ props.Children }
-	</section>
+func Card(props CardProps) gothic.Component {
+	return html.Tag("section", html.Attr{}, html.Tag("h2", html.Attr{}, html.Text(props.Text)), html.Children())
 }
 
-view App(model Model) {
-	<div>
-		<Card text="Hello">
-			<p class="body">Child</p>
-		</Card>
-	</div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, Card(CardProps{text: "Hello"}, html.Tag("p", html.Attr{attr.Class("body")}, html.Static("Child"))))
 }
 `
-	f := parseViews(t, "children.gth", src)
+	f := parseViews(t, "children.go", src)
 	props := parser.PropsTypes{"CardProps": {Name: "CardProps", Fields: []parser.Param{
 		{Name: "Children", Type: "gothic.Children"},
 		{Name: "Text", Type: "string"},
@@ -462,19 +461,15 @@ view App(model Model) {
 func TestExpandNestedComponentChildren(t *testing.T) {
 	src := `package views
 
-view Box(props BoxProps) {
-	<div class="box">{ props.Children }</div>
+func Box(props BoxProps) gothic.Component {
+	return html.Tag("div", html.Attr{attr.Class("box")}, html.Children())
 }
 
-view App(model Model) {
-	<div>
-		<Box>
-			<Box><p>nested</p></Box>
-		</Box>
-	</div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, Box(Box(html.Tag("p", html.Attr{}, html.Static("nested")))))
 }
 `
-	f := parseViews(t, "children.gth", src)
+	f := parseViews(t, "children.go", src)
 	props := parser.PropsTypes{"BoxProps": {Name: "BoxProps", Fields: []parser.Param{
 		{Name: "Children", Type: "gothic.Children"},
 	}}}
@@ -496,15 +491,15 @@ view App(model Model) {
 func TestExpandRejectsChildrenWithoutChildrenProp(t *testing.T) {
 	src := `package views
 
-view Card(props CardProps) {
-	<p>{ props.Text }</p>
+func Card(props CardProps) gothic.Component {
+	return html.Tag("p", html.Attr{}, html.Text(props.Text))
 }
 
-view App(model Model) {
-	<div><Card text="x"><span>hi</span></Card></div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, Card(CardProps{text: "x"}, html.Tag("span", html.Attr{}, html.Static("hi"))))
 }
 `
-	f := parseViews(t, "children.gth", src)
+	f := parseViews(t, "children.go", src)
 	props := parser.PropsTypes{"CardProps": {Name: "CardProps", Fields: []parser.Param{
 		{Name: "Text", Type: "string"},
 	}}}
@@ -516,15 +511,15 @@ view App(model Model) {
 func TestExpandRejectsMultipleChildren(t *testing.T) {
 	src := `package views
 
-view Box(props BoxProps) {
-	<div>{ props.Children }{ props.Children }</div>
+func Box(props BoxProps) gothic.Component {
+	return html.Tag("div", html.Attr{}, html.Children(), html.Children())
 }
 
-view App(model Model) {
-	<div><Box><p>x</p></Box></div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, Box(html.Tag("p", html.Attr{}, html.Static("x"))))
 }
 `
-	f := parseViews(t, "children.gth", src)
+	f := parseViews(t, "children.go", src)
 	props := parser.PropsTypes{"BoxProps": {Name: "BoxProps", Fields: []parser.Param{
 		{Name: "Children", Type: "gothic.Children"},
 	}}}
@@ -536,15 +531,15 @@ view App(model Model) {
 func TestExpandRejectsStatefulChildrenWithoutChildrenProp(t *testing.T) {
 	src := `package views
 
-view Tabs() {
-	<div></div>
+func (model TabsModel) View() gothic.Component {
+	return html.Tag("div", html.Attr{})
 }
 
-view App(model Model) {
-	<div><Tabs><p>x</p></Tabs></div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, Tabs(html.Tag("p", html.Attr{}, html.Static("x"))))
 }
 `
-	f := parseViews(t, "children.gth", src)
+	f := parseViews(t, "children.go", src)
 	components := componentsOf(f)
 	components["Tabs"].Stateful = true
 	if _, err := parser.ExpandApp(f, components); err == nil || !strings.Contains(err.Error(), "stateful component Tabs does not accept children") {
@@ -555,15 +550,15 @@ view App(model Model) {
 func TestExpandStatefulChildren(t *testing.T) {
 	src := `package views
 
-view Tabs(props TabsProps) {
-	<div>{ props.Children }</div>
+func Tabs(props TabsProps) gothic.Component {
+	return html.Tag("div", html.Attr{}, html.Children())
 }
 
-view App(model Model) {
-	<div><Tabs><p>panel</p></Tabs></div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, Tabs(html.Tag("p", html.Attr{}, html.Static("panel"))))
 }
 `
-	f := parseViews(t, "children.gth", src)
+	f := parseViews(t, "children.go", src)
 	components := componentsOf(f)
 	components["Tabs"].Stateful = true
 	if !parser.MarkChildContent(components["Tabs"]) {
@@ -591,15 +586,11 @@ view App(model Model) {
 func TestValidateStaticChildContent(t *testing.T) {
 	src := `package views
 
-view Panel(props PanelProps) {
-	<section>
-		if props.Open {
-			{ props.Children }
-		}
-	</section>
+func Panel(props PanelProps) gothic.Component {
+	return html.Tag("section", html.Attr{}, html.If(props.Open, html.Children()))
 }
 `
-	f := parseViews(t, "children.gth", src)
+	f := parseViews(t, "children.go", src)
 	tpl := f.Templates[0]
 	parser.MarkChildContent(tpl)
 	err := parser.ValidateStaticChildContent(tpl.Children)
@@ -611,27 +602,15 @@ view Panel(props PanelProps) {
 func TestExpandPurePropsStruct(t *testing.T) {
 	src := `package views
 
-type CardProps struct {
-	Title string
-	Body  *string
+func Card(props CardProps) gothic.Component {
+	return html.Tag("section", html.Attr{}, html.Tag("h2", html.Attr{}, html.Text(props.Title)), html.If(props.Body != nil, html.Tag("p", html.Attr{}, html.Text(*props.Body))))
 }
 
-view Card(props CardProps) {
-	<section>
-		<h2>{ props.Title }</h2>
-		if props.Body != nil {
-			<p>{ *props.Body }</p>
-		}
-	</section>
-}
-
-view App(model Model) {
-	<div>
-		<Card title="Hello" />
-	</div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, Card(CardProps{title: "Hello"}))
 }
 `
-	f := parseViews(t, "props.gth", src)
+	f := parseViews(t, "props.go", src)
 	propsTypes := parser.PropsTypes{
 		"CardProps": {
 			Name: "CardProps",
@@ -664,17 +643,15 @@ view App(model Model) {
 func TestExpandPurePropsStructRequiredField(t *testing.T) {
 	src := `package views
 
-type CardProps struct{ Title string }
-
-view Card(props CardProps) {
-	<section>{ props.Title }</section>
+func Card(props CardProps) gothic.Component {
+	return html.Tag("section", html.Attr{}, html.Text(props.Title))
 }
 
-view App(model Model) {
-	<div><Card /></div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, Card())
 }
 `
-	f := parseViews(t, "props.gth", src)
+	f := parseViews(t, "props.go", src)
 	propsTypes := parser.PropsTypes{"CardProps": {Name: "CardProps", Fields: []parser.Param{{Name: "Title", Type: "string"}}}}
 	if _, err := parser.ExpandAppWithProps(f, componentsOf(f), propsTypes); err == nil || !strings.Contains(err.Error(), `missing prop "Title"`) {
 		t.Fatalf("error = %v", err)
@@ -683,17 +660,49 @@ view App(model Model) {
 
 func parseViews(t *testing.T, name, src string) *parser.File {
 	t.Helper()
-	idx := strings.Index(src, "\nview ")
-	if idx >= 0 {
-		pkg := "package p"
-		if line, _, ok := strings.Cut(src, "\n"); ok && strings.HasPrefix(line, "package ") {
-			pkg = line
-		}
-		src = pkg + "\n" + src[idx+1:]
-	}
-	f, err := parser.ParseViews(name, []byte(src))
+	f, err := loadGoView(name, []byte(src))
 	if err != nil {
 		t.Fatal(err)
 	}
 	return f
+}
+
+func loadGoView(name string, src []byte) (*parser.File, error) {
+	text := string(src)
+	line, rest, ok := strings.Cut(text, "\n")
+	if ok && strings.HasPrefix(line, "package ") {
+		text = line + `; import ("github.com/metruzanca/gothic"; "github.com/metruzanca/gothic/html"; "github.com/metruzanca/gothic/html/attr"; "github.com/metruzanca/gothic/html/event")` + "\n" + rest
+	}
+	dir, err := os.MkdirTemp("", "gothic-view-")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+	filename := filepath.Base(name)
+	if filepath.Ext(filename) != ".go" {
+		filename = strings.TrimSuffix(filename, filepath.Ext(filename)) + ".go"
+	}
+	if err := os.WriteFile(filepath.Join(dir, filename), []byte(text), 0o644); err != nil {
+		return nil, err
+	}
+	res, err := goview.LoadPackage(dir)
+	if err != nil {
+		return nil, err
+	}
+	templates := make([]*parser.Template, 0, len(res.Components)+1)
+	if res.App != nil {
+		templates = append(templates, res.App)
+	}
+	templates = append(templates, res.Components...)
+	sort.SliceStable(templates, func(i, j int) bool {
+		if templates[i].Line == templates[j].Line {
+			return templates[i].Col < templates[j].Col
+		}
+		return templates[i].Line < templates[j].Line
+	})
+	pkg := ""
+	if len(res.Files) > 0 && res.Files[0].AST != nil && res.Files[0].AST.Name != nil {
+		pkg = res.Files[0].AST.Name.Name
+	}
+	return &parser.File{Package: pkg, Templates: templates}, nil
 }

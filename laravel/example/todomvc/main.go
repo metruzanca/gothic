@@ -57,7 +57,7 @@ func (s *store) toggle(session string, id int64) {
 	}
 }
 
-// procedures implements the Procedures interface declared in app.gth.
+// procedures implements the Procedures interface declared in app.go.
 type procedures struct{}
 
 func (f *AddArgs) Rules() validation.Rules {

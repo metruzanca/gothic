@@ -1,9 +1,10 @@
-// Package parser parses the gothic DSL and the Go fragments embedded in it.
+// Package parser defines the view AST and component expansion used by the
+// client compiler.
 package parser
 
 import "go/ast"
 
-// File is a parsed .gth file.
+// File is a translated view file.
 type File struct {
 	Package   string
 	Templates []*Template

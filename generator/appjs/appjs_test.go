@@ -5,12 +5,14 @@ import (
 	"go/ast"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 
 	"github.com/metruzanca/gothic/generator"
 	"github.com/metruzanca/gothic/generator/appjs"
 	"github.com/metruzanca/gothic/goapp"
+	"github.com/metruzanca/gothic/internal/goview"
 	"github.com/metruzanca/gothic/parser"
 )
 
@@ -55,15 +57,8 @@ func callPing() Msg {
 
 const viewSrc = `package app
 
-view App(model Model) {
-	<div>
-		<button onclick={ PingClicked{} }>Ping</button>
-		<ul>
-			for _, m := range model.Messages {
-				<li>{ m }</li>
-			}
-		</ul>
-	</div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, html.Tag("button", html.Attr{event.On("click", PingClicked{})}, html.Static("Ping")), html.Tag("ul", html.Attr{}, html.For(model.Messages, func(m, _ int) gothic.Component { return html.Tag("li", html.Attr{}, html.Text(m)) })))
 }
 `
 
@@ -88,16 +83,16 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	view, err := parser.ParseViews("append.gth", []byte(`package app
+	view, err := loadGoView("append.go", []byte(`package app
 
-view App(model Model) {
-	<div>{ len(model.Items) }</div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, html.Text(len(model.Items)))
 }
 `))
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := appjs.Generate(view, app, appjs.Options{FileName: "append.gth"})
+	out, err := appjs.Generate(view, app, appjs.Options{FileName: "append.go"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,12 +119,12 @@ func TestGenerate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	view, err := parser.ParseViews("view.gth", []byte(viewSrc))
+	view, err := loadGoView("view.go", []byte(viewSrc))
 	if err != nil {
 		t.Fatal(err)
 	}
 	out, err := appjs.Generate(view, app, appjs.Options{
-		FileName:   "view.gth",
+		FileName:   "view.go",
 		RuntimeURL: "/_gothic/runtime.js",
 	})
 	if err != nil {
@@ -212,13 +207,13 @@ func loadTodos() Msg {
 
 const commandClosureView = `package app
 
-view App(model Model) {
-	<div>{ model.Text }</div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, html.Text(model.Text))
 }
 `
 
 func TestGenerateCommandClosure(t *testing.T) {
-	view, err := parser.ParseViews("view.gth", []byte(commandClosureView))
+	view, err := loadGoView("view.go", []byte(commandClosureView))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +222,7 @@ func TestGenerateCommandClosure(t *testing.T) {
 		t.Fatal(err)
 	}
 	out, err := appjs.Generate(view, app, appjs.Options{
-		FileName:   "view.gth",
+		FileName:   "view.go",
 		RuntimeURL: "/_gothic/runtime.js",
 	})
 	if err != nil {
@@ -248,23 +243,13 @@ func TestGenerateCommandClosure(t *testing.T) {
 
 const conditionalView = `package app
 
-view App(model Model) {
-	<div>
-		if len(model.Items) > 0 {
-			<ul>
-				for _, item := range model.Items {
-					<li>{ item }</li>
-				}
-			</ul>
-		} else {
-			<p>empty</p>
-		}
-	</div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, html.If(len(model.Items) > 0, html.Tag("ul", html.Attr{}, html.For(model.Items, func(item, _ int) gothic.Component { return html.Tag("li", html.Attr{}, html.Text(item)) })), html.Tag("p", html.Attr{}, html.Static("empty"))))
 }
 `
 
 func TestGenerateConditionals(t *testing.T) {
-	view, err := parser.ParseViews("cond.gth", []byte(conditionalView))
+	view, err := loadGoView("cond.go", []byte(conditionalView))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -280,7 +265,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 		t.Fatal(err)
 	}
 	out, err := appjs.Generate(view, app, appjs.Options{
-		FileName:   "cond.gth",
+		FileName:   "cond.go",
 		RuntimeURL: "/_gothic/runtime.js",
 	})
 	if err != nil {
@@ -326,7 +311,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 		t.Fatal(err)
 	}
 	out, err := appjs.Generate(view, app, appjs.Options{
-		FileName: "view.gth",
+		FileName: "view.go",
 		Stateful: []*generator.Stateful{{
 			Name:       "Tabs",
 			ModuleURL:  "/_gothic/modules/tabs.js",
@@ -355,16 +340,10 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 }
 
 func TestGenerateLoopInsideConditionalBranch(t *testing.T) {
-	view, err := parser.ParseViews("branch.gth", []byte(`package app
+	view, err := loadGoView("branch.go", []byte(`package app
 
-view App(model Model) {
-	<div>
-		if model.Show {
-			for _, item := range model.Items {
-				<li>{ item }</li>
-			}
-		}
-	</div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, html.If(model.Show, html.For(model.Items, func(item, _ int) gothic.Component { return html.Tag("li", html.Attr{}, html.Text(item)) })))
 }
 `))
 	if err != nil {
@@ -380,7 +359,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := appjs.Generate(view, app, appjs.Options{FileName: "branch.gth"})
+	out, err := appjs.Generate(view, app, appjs.Options{FileName: "branch.go"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -398,19 +377,10 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 }
 
 func TestGenerateComponentWithLoopsAndConditionals(t *testing.T) {
-	view, err := parser.ParseViews("disclosure.gth", []byte(`package ui
+	view, err := loadGoView("disclosure.go", []byte(`package ui
 
-view Disclosure(model DisclosureModel, props DisclosureProps) {
-	<div class="ui-disclosure">
-		<button onclick={ DisclosureToggled{} }>{ props.Title }</button>
-		if model.Expanded {
-			<ul>
-				for _, detail := range props.Details {
-					<li>{ detail }</li>
-				}
-			</ul>
-		}
-	</div>
+func (model DisclosureModel) View(props DisclosureProps) gothic.Component {
+	return html.Tag("div", html.Attr{attr.Class("ui-disclosure")}, html.Tag("button", html.Attr{event.On("click", DisclosureToggled{})}, html.Text(props.Title)), html.If(model.Expanded, html.Tag("ul", html.Attr{}, html.For(props.Details, func(detail, _ int) gothic.Component { return html.Tag("li", html.Attr{}, html.Text(detail)) }))))
 }
 `))
 	if err != nil {
@@ -444,7 +414,7 @@ func (m DisclosureModel) Update(msg Msg) (DisclosureModel, Cmd) { return m, nil 
 		},
 		MountFunc:  "mountDisclosure",
 		CreateFunc: "createDisclosure",
-	}}, appjs.Options{FileName: "disclosure.gth"})
+	}}, appjs.Options{FileName: "disclosure.go"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -466,10 +436,10 @@ func (m DisclosureModel) Update(msg Msg) (DisclosureModel, Cmd) { return m, nil 
 }
 
 func TestGenerateTypeSwitchWithoutAssignment(t *testing.T) {
-	view, err := parser.ParseViews("switch.gth", []byte(`package app
+	view, err := loadGoView("switch.go", []byte(`package app
 
-view App(model Model) {
-	<div>{ model.On }</div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, html.Text(model.On))
 }
 `))
 	if err != nil {
@@ -493,7 +463,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := appjs.Generate(view, app, appjs.Options{FileName: "switch.gth"})
+	out, err := appjs.Generate(view, app, appjs.Options{FileName: "switch.go"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -510,10 +480,10 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 }
 
 func TestGenerateJSCalls(t *testing.T) {
-	view, err := parser.ParseViews("browser.gth", []byte(`package app
+	view, err := loadGoView("browser.go", []byte(`package app
 
-view App(model Model) {
-	<div>{ model.Stored }</div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, html.Text(model.Stored))
 }
 `))
 	if err != nil {
@@ -553,7 +523,7 @@ func copyTitle() Msg {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := appjs.Generate(view, app, appjs.Options{FileName: "browser.gth"})
+	out, err := appjs.Generate(view, app, appjs.Options{FileName: "browser.go"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -575,10 +545,10 @@ func copyTitle() Msg {
 }
 
 func TestRejectJSCallsInViews(t *testing.T) {
-	view, err := parser.ParseViews("browser.gth", []byte(`package app
+	view, err := loadGoView("browser.go", []byte(`package app
 
-view App(model Model) {
-	<div>{ browser.GetItem("title") }</div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, html.Text(browser.GetItem("title")))
 }
 `))
 	if err != nil {
@@ -594,20 +564,17 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = appjs.Generate(view, app, appjs.Options{FileName: "browser.gth"})
+	_, err = appjs.Generate(view, app, appjs.Options{FileName: "browser.go"})
 	if err == nil || !strings.Contains(err.Error(), "only be used in Init, Update, or commands") {
 		t.Fatalf("error = %v", err)
 	}
 }
 
 func TestGenerateLocationState(t *testing.T) {
-	view, err := parser.ParseViews("routes.gth", []byte(`package app
+	view, err := loadGoView("routes.go", []byte(`package app
 
-view App(model Model) {
-	<div>
-		<a href="/about" route>About</a>
-		<button onclick={ GoAbout{} }>Go</button>
-	</div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, html.Tag("a", html.Attr{attr.Attr("href", "/about"), attr.Route()}, html.Static("About")), html.Tag("button", html.Attr{event.On("click", GoAbout{})}, html.Static("Go")))
 }
 `))
 	if err != nil {
@@ -633,7 +600,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := appjs.Generate(view, app, appjs.Options{FileName: "routes.gth"})
+	out, err := appjs.Generate(view, app, appjs.Options{FileName: "routes.go"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -656,10 +623,10 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 }
 
 func TestRejectRouteWithoutLocationMessage(t *testing.T) {
-	view, err := parser.ParseViews("routes.gth", []byte(`package app
+	view, err := loadGoView("routes.go", []byte(`package app
 
-view App(model Model) {
-	<div><a href="/about" route>About</a></div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, html.Tag("a", html.Attr{attr.Attr("href", "/about"), attr.Route()}, html.Static("About")))
 }
 `))
 	if err != nil {
@@ -675,17 +642,17 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = appjs.Generate(view, app, appjs.Options{FileName: "routes.gth"})
+	_, err = appjs.Generate(view, app, appjs.Options{FileName: "routes.go"})
 	if err == nil || !strings.Contains(err.Error(), "route links require a LocationChanged message") {
 		t.Fatalf("error = %v", err)
 	}
 }
 
 func TestRejectNavigateWithoutLocationMessage(t *testing.T) {
-	view, err := parser.ParseViews("routes.gth", []byte(`package app
+	view, err := loadGoView("routes.go", []byte(`package app
 
-view App(model Model) {
-	<div></div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{})
 }
 `))
 	if err != nil {
@@ -709,19 +676,17 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = appjs.Generate(view, app, appjs.Options{FileName: "routes.gth"})
+	_, err = appjs.Generate(view, app, appjs.Options{FileName: "routes.go"})
 	if err == nil || !strings.Contains(err.Error(), "browser.Navigate requires a LocationChanged message") {
 		t.Fatalf("error = %v", err)
 	}
 }
 
 func TestJSErrorHasSourceContext(t *testing.T) {
-	view, err := parser.ParseViews("browser.gth", []byte(`package app
+	view, err := loadGoView("browser.go", []byte(`package app
 
-view App(model Model) {
-	<div>
-		<p>{ browser.GetItem("name") }</p>
-	</div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, html.Tag("p", html.Attr{}, html.Text(browser.GetItem("name"))))
 }
 `))
 	if err != nil {
@@ -737,7 +702,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = appjs.Generate(view, app, appjs.Options{FileName: "browser.gth"})
+	_, err = appjs.Generate(view, app, appjs.Options{FileName: "browser.go"})
 	if err == nil {
 		t.Fatal("expected an error")
 	}
@@ -745,7 +710,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 	if !errors.As(err, &pe) {
 		t.Fatalf("error type = %T: %v", err, err)
 	}
-	if pe.File != "browser.gth" || pe.Line != 5 {
+	if filepath.Base(pe.File) != "browser.go" || pe.Line != 4 {
 		t.Fatalf("position = %s:%d:%d", pe.File, pe.Line, pe.Col)
 	}
 	if !strings.Contains(pe.Hint, "Update") {
@@ -754,10 +719,10 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 }
 
 func TestGenerateComponentPropsInUpdate(t *testing.T) {
-	view, err := parser.ParseViews("tabs.gth", []byte(`package ui
+	view, err := loadGoView("tabs.go", []byte(`package ui
 
-view Tabs(model TabsModel, props TabsProps) {
-	<div>{ model.Active }</div>
+func (model TabsModel) View(props TabsProps) gothic.Component {
+	return html.Tag("div", html.Attr{}, html.Text(model.Active))
 }
 `))
 	if err != nil {
@@ -800,7 +765,7 @@ func (m TabsModel) Update(msg Msg, props TabsProps) (TabsModel, Cmd) {
 		Props:      []parser.Param{{Name: "Items", Type: "[]Tab"}},
 		MountFunc:  "mountTabs",
 		CreateFunc: "createTabs",
-	}}, appjs.Options{FileName: "tabs.gth"})
+	}}, appjs.Options{FileName: "tabs.go"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -820,10 +785,10 @@ func (m TabsModel) Update(msg Msg, props TabsProps) (TabsModel, Cmd) {
 }
 
 func TestGenerateComponentProcedureCall(t *testing.T) {
-	view, err := parser.ParseViews("widget.gth", []byte(`package app
+	view, err := loadGoView("widget.go", []byte(`package app
 
-view Widget(model WidgetModel) {
-	<div>{ model.Text }</div>
+func (model WidgetModel) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, html.Text(model.Text))
 }
 `))
 	if err != nil {
@@ -865,7 +830,7 @@ func (m WidgetModel) Update(msg Msg) (WidgetModel, Cmd) {
 		Name: "Widget", View: view.Templates[0], App: app.ComponentApp("WidgetModel"),
 		ModelJSON: `{"Text":""}`, ModelType: "WidgetModel",
 		MountFunc: "mountWidget", CreateFunc: "createWidget",
-	}}, appjs.Options{FileName: "widget.gth"})
+	}}, appjs.Options{FileName: "widget.go"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -881,10 +846,10 @@ func (m WidgetModel) Update(msg Msg) (WidgetModel, Cmd) {
 }
 
 func TestRejectComponentUpdatePropMismatch(t *testing.T) {
-	view, err := parser.ParseViews("tabs.gth", []byte(`package ui
+	view, err := loadGoView("tabs.go", []byte(`package ui
 
-view Tabs(model TabsModel, props TabsProps) {
-	<div></div>
+func (model TabsModel) View(props TabsProps) gothic.Component {
+	return html.Tag("div", html.Attr{})
 }
 `))
 	if err != nil {
@@ -912,7 +877,7 @@ func (m TabsModel) Update(msg Msg, props string) (TabsModel, Cmd) { return m, ni
 		Props:      []parser.Param{{Name: "Items", Type: "[]Tab"}},
 		MountFunc:  "mountTabs",
 		CreateFunc: "createTabs",
-	}}, appjs.Options{FileName: "tabs.gth"})
+	}}, appjs.Options{FileName: "tabs.go"})
 	if err == nil || !strings.Contains(err.Error(), "Update prop props has type string, want TabsProps") {
 		t.Fatalf("error = %v", err)
 	}
@@ -922,10 +887,10 @@ func (m TabsModel) Update(msg Msg, props string) (TabsModel, Cmd) { return m, ni
 }
 
 func componentInitFixture(initSource string) (*parser.Template, *goapp.App) {
-	view, _ := parser.ParseViews("counter.gth", []byte(`package ui
+	view, _ := loadGoView("counter.go", []byte(`package ui
 
-view Counter(model CounterModel) {
-	<div>{ model.Count }</div>
+func (model CounterModel) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, html.Text(model.Count))
 }
 `))
 	app, _ := goapp.ParseComponents("counter.go", []byte(`package ui
@@ -948,7 +913,7 @@ func TestGenerateComponentInit(t *testing.T) {
 	out, err := appjs.GenerateComponents([]*generator.Stateful{{
 		Name: "Counter", View: tpl, App: component, ModelJSON: `{"Count":0}`,
 		MountFunc: "mountCounter", CreateFunc: "createCounter",
-	}}, appjs.Options{FileName: "counter.gth"})
+	}}, appjs.Options{FileName: "counter.go"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -977,7 +942,7 @@ func doThing() Msg {
 	out, err := appjs.GenerateComponents([]*generator.Stateful{{
 		Name: "Counter", View: tpl, App: component, ModelJSON: `{"Count":0}`,
 		MountFunc: "mountCounter", CreateFunc: "createCounter",
-	}}, appjs.Options{FileName: "counter.gth"})
+	}}, appjs.Options{FileName: "counter.go"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -994,10 +959,10 @@ func doThing() Msg {
 }
 
 func TestGenerateComponentLoadCall(t *testing.T) {
-	view, err := parser.ParseViews("counter.gth", []byte(`package app
+	view, err := loadGoView("counter.go", []byte(`package app
 
-view Counter(model CounterModel) {
-	<div>{ model.Count }</div>
+func (model CounterModel) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, html.Text(model.Count))
 }
 `))
 	if err != nil {
@@ -1025,7 +990,7 @@ func (m CounterModel) Load(ctx context.Context, r *http.Request) (CounterModel, 
 		Name: "Counter", View: view.Templates[0], App: app.ComponentApp("CounterModel"),
 		ModelJSON: `{"Count":0}`, ModelType: "CounterModel",
 		MountFunc: "mountCounter", CreateFunc: "createCounter",
-	}}, appjs.Options{FileName: "counter.gth"})
+	}}, appjs.Options{FileName: "counter.go"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1056,7 +1021,7 @@ func load() Msg {
 	_, err := appjs.GenerateComponents([]*generator.Stateful{{
 		Name: "Counter", View: tpl, App: component, ModelJSON: `{"Count":0}`,
 		MountFunc: "mountCounter", CreateFunc: "createCounter",
-	}}, appjs.Options{FileName: "counter.gth", ProcedureNames: map[string]bool{"Ping": true}})
+	}}, appjs.Options{FileName: "counter.go", ProcedureNames: map[string]bool{"Ping": true}})
 	if err == nil || !strings.Contains(err.Error(), "Ping is not a declared procedure") {
 		t.Fatalf("error = %v", err)
 	}
@@ -1073,7 +1038,7 @@ func TestRejectComponentInitProps(t *testing.T) {
 	_, err := appjs.GenerateComponents([]*generator.Stateful{{
 		Name: "Counter", View: tpl, App: component, ModelJSON: `{"Count":0}`,
 		MountFunc: "mountCounter", CreateFunc: "createCounter",
-	}}, appjs.Options{FileName: "counter.gth"})
+	}}, appjs.Options{FileName: "counter.go"})
 	if err == nil || !strings.Contains(err.Error(), "Init takes no parameters") {
 		t.Fatalf("error = %v", err)
 	}
@@ -1085,7 +1050,7 @@ func TestComponentDestroyLifecycle(t *testing.T) {
 	out, err := appjs.GenerateComponents([]*generator.Stateful{{
 		Name: "Counter", View: tpl, App: component, ModelJSON: `{"Count":0}`,
 		MountFunc: "mountCounter", CreateFunc: "createCounter",
-	}}, appjs.Options{FileName: "counter.gth"})
+	}}, appjs.Options{FileName: "counter.go"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1102,10 +1067,10 @@ func TestComponentDestroyLifecycle(t *testing.T) {
 }
 
 func TestGenerateOptionalComponentProps(t *testing.T) {
-	appView, err := parser.ParseViews("box.gth", []byte(`package app
+	appView, err := loadGoView("box.go", []byte(`package app
 
-view App(model Model) {
-	<div><Box /></div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, Box())
 }
 `))
 	if err != nil {
@@ -1127,7 +1092,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 		MountFunc: "mountBox", CreateFunc: "createBox",
 		ModuleURL: "/_gothic/modules/box.js",
 	}
-	out, err := appjs.Generate(appView, app, appjs.Options{FileName: "box.gth", Stateful: []*generator.Stateful{box}})
+	out, err := appjs.Generate(appView, app, appjs.Options{FileName: "box.go", Stateful: []*generator.Stateful{box}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1138,10 +1103,10 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 }
 
 func TestGenerateProvidedOptionalComponentProp(t *testing.T) {
-	appView, err := parser.ParseViews("box.gth", []byte(`package app
+	appView, err := loadGoView("box.go", []byte(`package app
 
-view App(model Model) {
-	<div><Box hint={ model.Hint } /></div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, Box(BoxProps{hint: model.Hint}))
 }
 `))
 	if err != nil {
@@ -1163,7 +1128,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 		MountFunc: "mountBox", CreateFunc: "createBox",
 		ModuleURL: "/_gothic/modules/box.js",
 	}
-	out, err := appjs.Generate(appView, app, appjs.Options{FileName: "box.gth", Stateful: []*generator.Stateful{box}})
+	out, err := appjs.Generate(appView, app, appjs.Options{FileName: "box.go", Stateful: []*generator.Stateful{box}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1173,14 +1138,10 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 }
 
 func TestGeneratePointerDeref(t *testing.T) {
-	view, err := parser.ParseViews("box.gth", []byte(`package ui
+	view, err := loadGoView("box.go", []byte(`package ui
 
-view Box(model BoxModel, props BoxProps) {
-	<div>
-		if props.Hint != nil {
-			<p>{ *props.Hint }</p>
-		}
-	</div>
+func (model BoxModel) View(props BoxProps) gothic.Component {
+	return html.Tag("div", html.Attr{}, html.If(props.Hint != nil, html.Tag("p", html.Attr{}, html.Text(*props.Hint))))
 }
 `))
 	if err != nil {
@@ -1203,7 +1164,7 @@ func (m BoxModel) Update(msg Msg) (BoxModel, Cmd) { return m, nil }
 		Name: "Box", View: view.Templates[0], App: component, ModelJSON: `{}`,
 		PropsType: "BoxProps", Props: []parser.Param{{Name: "Hint", Type: "*string"}},
 		MountFunc: "mountBox", CreateFunc: "createBox",
-	}}, appjs.Options{FileName: "box.gth"})
+	}}, appjs.Options{FileName: "box.go"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1219,10 +1180,10 @@ func (m BoxModel) Update(msg Msg) (BoxModel, Cmd) { return m, nil }
 }
 
 func TestRejectAddressOfProp(t *testing.T) {
-	appView, err := parser.ParseViews("box.gth", []byte(`package app
+	appView, err := loadGoView("box.go", []byte(`package app
 
-view App(model Model) {
-	<div><Box hint={ &model.Text } /></div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, Box(BoxProps{hint: &model.Text}))
 }
 `))
 	if err != nil {
@@ -1244,17 +1205,17 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 		MountFunc: "mountBox", CreateFunc: "createBox",
 		ModuleURL: "/_gothic/modules/box.js",
 	}
-	_, err = appjs.Generate(appView, app, appjs.Options{FileName: "box.gth", Stateful: []*generator.Stateful{box}})
+	_, err = appjs.Generate(appView, app, appjs.Options{FileName: "box.go", Stateful: []*generator.Stateful{box}})
 	if err == nil || !strings.Contains(err.Error(), "address-of expressions") {
 		t.Fatalf("error = %v", err)
 	}
 }
 
 func TestGeneratePurePropsObject(t *testing.T) {
-	view, err := parser.ParseViews("props.gth", []byte(`package app
+	view, err := loadGoView("props.go", []byte(`package app
 
-view App(model Model) {
-	<div>{ (CardProps{Title: "x"}).Title }</div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, html.Text((CardProps{Title: "x"}).Title))
 }
 `))
 	if err != nil {
@@ -1271,7 +1232,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 		t.Fatal(err)
 	}
 	out, err := appjs.Generate(view, app, appjs.Options{
-		FileName:   "props.gth",
+		FileName:   "props.go",
 		PropsTypes: map[string]bool{"CardProps": true},
 	})
 	if err != nil {
@@ -1287,10 +1248,10 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 }
 
 func TestGenerateComponentSeedsFromProps(t *testing.T) {
-	view, err := parser.ParseViews("tabs.gth", []byte(`package ui
+	view, err := loadGoView("tabs.go", []byte(`package ui
 
-view Tabs(model TabsModel, props TabsProps) {
-	<div>{ model.Active }</div>
+func (model TabsModel) View(props TabsProps) gothic.Component {
+	return html.Tag("div", html.Attr{}, html.Text(model.Active))
 }
 `))
 	if err != nil {
@@ -1320,7 +1281,7 @@ func (m TabsModel) Update(msg Msg, props TabsProps) (TabsModel, Cmd) {
 		Name: "Tabs", View: view.Templates[0], App: component, ModelJSON: `{"Active":0}`, ModelType: "TabsModel",
 		PropsType: "TabsProps", Props: []parser.Param{{Name: "Active", Type: "*int"}},
 		MountFunc: "mountTabs", CreateFunc: "createTabs",
-	}}, appjs.Options{FileName: "tabs.gth"})
+	}}, appjs.Options{FileName: "tabs.go"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1339,10 +1300,10 @@ func (m TabsModel) Update(msg Msg, props TabsProps) (TabsModel, Cmd) {
 }
 
 func TestGenerateCollectionExpressions(t *testing.T) {
-	view, err := parser.ParseViews("coll.gth", []byte(`package app
+	view, err := loadGoView("coll.go", []byte(`package app
 
-view App(model Model) {
-	<div>{ model.Items[0] }</div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, html.Text(model.Items[0]))
 }
 `))
 	if err != nil {
@@ -1376,7 +1337,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 		t.Fatal(err)
 	}
 	out, err := appjs.Generate(view, app, appjs.Options{
-		FileName:   "coll.gth",
+		FileName:   "coll.go",
 		RuntimeURL: "/_gothic/runtime.js",
 	})
 	if err != nil {
@@ -1402,10 +1363,10 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 }
 
 func TestRejectThreeIndexSlice(t *testing.T) {
-	view, err := parser.ParseViews("coll.gth", []byte(`package app
+	view, err := loadGoView("coll.go", []byte(`package app
 
-view App(model Model) {
-	<div></div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{})
 }
 `))
 	if err != nil {
@@ -1426,7 +1387,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 		t.Fatal(err)
 	}
 	_, err = appjs.Generate(view, app, appjs.Options{
-		FileName:   "coll.gth",
+		FileName:   "coll.go",
 		RuntimeURL: "/_gothic/runtime.js",
 	})
 	if err == nil || !strings.Contains(err.Error(), "three-index slices are not supported") {
@@ -1435,10 +1396,10 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 }
 
 func TestRejectUnsupportedCompoundAssign(t *testing.T) {
-	view, err := parser.ParseViews("coll.gth", []byte(`package app
+	view, err := loadGoView("coll.go", []byte(`package app
 
-view App(model Model) {
-	<div></div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{})
 }
 `))
 	if err != nil {
@@ -1459,7 +1420,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 		t.Fatal(err)
 	}
 	_, err = appjs.Generate(view, app, appjs.Options{
-		FileName:   "coll.gth",
+		FileName:   "coll.go",
 		RuntimeURL: "/_gothic/runtime.js",
 	})
 	if err == nil || !strings.Contains(err.Error(), "unsupported assignment operator") {
@@ -1468,10 +1429,10 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 }
 
 func TestGenerateRangeLoop(t *testing.T) {
-	view, err := parser.ParseViews("range.gth", []byte(`package app
+	view, err := loadGoView("range.go", []byte(`package app
 
-view App(model Model) {
-	<div></div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{})
 }
 `))
 	if err != nil {
@@ -1513,7 +1474,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 		t.Fatal(err)
 	}
 	out, err := appjs.Generate(view, app, appjs.Options{
-		FileName:   "range.gth",
+		FileName:   "range.go",
 		RuntimeURL: "/_gothic/runtime.js",
 	})
 	if err != nil {
@@ -1535,10 +1496,10 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 }
 
 func TestGenerateSwitch(t *testing.T) {
-	view, err := parser.ParseViews("switch.gth", []byte(`package app
+	view, err := loadGoView("switch.go", []byte(`package app
 
-view App(model Model) {
-	<div></div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{})
 }
 `))
 	if err != nil {
@@ -1576,7 +1537,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 		t.Fatal(err)
 	}
 	out, err := appjs.Generate(view, app, appjs.Options{
-		FileName:   "switch.gth",
+		FileName:   "switch.go",
 		RuntimeURL: "/_gothic/runtime.js",
 	})
 	if err != nil {
@@ -1600,10 +1561,10 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 }
 
 func TestRejectSwitchFallthrough(t *testing.T) {
-	view, err := parser.ParseViews("switch.gth", []byte(`package app
+	view, err := loadGoView("switch.go", []byte(`package app
 
-view App(model Model) {
-	<div></div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{})
 }
 `))
 	if err != nil {
@@ -1630,7 +1591,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 		t.Fatal(err)
 	}
 	_, err = appjs.Generate(view, app, appjs.Options{
-		FileName:   "switch.gth",
+		FileName:   "switch.go",
 		RuntimeURL: "/_gothic/runtime.js",
 	})
 	if err == nil || !strings.Contains(err.Error(), "fallthrough is not supported") {
@@ -1639,10 +1600,10 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 }
 
 func TestGenerateRouteParams(t *testing.T) {
-	view, err := parser.ParseViews("routes.gth", []byte(`package app
+	view, err := loadGoView("routes.go", []byte(`package app
 
-view App(model Model) {
-	<div></div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{})
 }
 `))
 	if err != nil {
@@ -1674,7 +1635,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 		t.Fatal(err)
 	}
 	out, err := appjs.Generate(view, app, appjs.Options{
-		FileName:   "routes.gth",
+		FileName:   "routes.go",
 		RuntimeURL: "/_gothic/runtime.js",
 	})
 	if err != nil {
@@ -1693,10 +1654,10 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 }
 
 func TestGenerateRouteBuild(t *testing.T) {
-	view, err := parser.ParseViews("routes.gth", []byte(`package app
+	view, err := loadGoView("routes.go", []byte(`package app
 
-view App(model Model) {
-	<div></div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{})
 }
 `))
 	if err != nil {
@@ -1724,7 +1685,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 		t.Fatal(err)
 	}
 	out, err := appjs.Generate(view, app, appjs.Options{
-		FileName:   "routes.gth",
+		FileName:   "routes.go",
 		RuntimeURL: "/_gothic/runtime.js",
 	})
 	if err != nil {
@@ -1736,10 +1697,10 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 }
 
 func TestRejectMalformedRouteBuild(t *testing.T) {
-	view, err := parser.ParseViews("routes.gth", []byte(`package app
+	view, err := loadGoView("routes.go", []byte(`package app
 
-view App(model Model) {
-	<div></div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{})
 }
 `))
 	if err != nil {
@@ -1760,7 +1721,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 		t.Fatal(err)
 	}
 	_, err = appjs.Generate(view, app, appjs.Options{
-		FileName:   "routes.gth",
+		FileName:   "routes.go",
 		RuntimeURL: "/_gothic/runtime.js",
 	})
 	if err == nil || !strings.Contains(err.Error(), "name/value pairs") {
@@ -1769,10 +1730,10 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 }
 
 func TestGenerateIfInit(t *testing.T) {
-	view, err := parser.ParseViews("ifinit.gth", []byte(`package app
+	view, err := loadGoView("ifinit.go", []byte(`package app
 
-view App(model Model) {
-	<div></div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{})
 }
 `))
 	if err != nil {
@@ -1795,7 +1756,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 		t.Fatal(err)
 	}
 	out, err := appjs.Generate(view, app, appjs.Options{
-		FileName:   "ifinit.gth",
+		FileName:   "ifinit.go",
 		RuntimeURL: "/_gothic/runtime.js",
 	})
 	if err != nil {
@@ -1814,21 +1775,19 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 
 func nestedComponentFixtures(t *testing.T) (*parser.Template, *parser.Template, *goapp.App) {
 	t.Helper()
-	childView, err := parser.ParseViews("child.gth", []byte(`package app
+	childView, err := loadGoView("child.go", []byte(`package app
 
-view Child(model ChildModel, props ChildProps) {
-	<span>{ props.Label }</span>
+func (model ChildModel) View(props ChildProps) gothic.Component {
+	return html.Tag("span", html.Attr{}, html.Text(props.Label))
 }
 `))
 	if err != nil {
 		t.Fatal(err)
 	}
-	parentView, err := parser.ParseViews("parent.gth", []byte(`package app
+	parentView, err := loadGoView("parent.go", []byte(`package app
 
-view Parent(model ParentModel) {
-	<div>
-		<Child label={ "hi" } />
-	</div>
+func (model ParentModel) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, Child(ChildProps{label: "hi"}))
 }
 `))
 	if err != nil {
@@ -1867,7 +1826,7 @@ func TestGenerateNestedStatefulComponent(t *testing.T) {
 		MountFunc: "mountParent", CreateFunc: "createParent",
 	}
 	out, err := appjs.GenerateComponents([]*generator.Stateful{childComp, parentComp}, appjs.Options{
-		FileName:    "components.gth",
+		FileName:    "components.go",
 		AllStateful: []*generator.Stateful{childComp, parentComp},
 	})
 	if err != nil {
@@ -1890,23 +1849,19 @@ func TestGenerateNestedStatefulComponent(t *testing.T) {
 }
 
 func TestGenerateStatefulChildren(t *testing.T) {
-	panelView, err := parser.ParseViews("panel.gth", []byte(`package app
+	panelView, err := loadGoView("panel.go", []byte(`package app
 
-view Panel(model PanelModel, props PanelProps) {
-	<section>{ props.Children }</section>
+func (model PanelModel) View(props PanelProps) gothic.Component {
+	return html.Tag("section", html.Attr{}, html.Children())
 }
 `))
 	if err != nil {
 		t.Fatal(err)
 	}
-	parentView, err := parser.ParseViews("parent.gth", []byte(`package app
+	parentView, err := loadGoView("parent.go", []byte(`package app
 
-view Parent(model ParentModel) {
-	<div>
-		<Panel title="x">
-			<span>{ model.Label }</span>
-		</Panel>
-	</div>
+func (model ParentModel) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, Panel(PanelProps{title: "x"}, html.Tag("span", html.Attr{}, html.Text(model.Label))))
 }
 `))
 	if err != nil {
@@ -1945,7 +1900,7 @@ func (m ParentModel) Update(msg Msg) (ParentModel, Cmd) { return m, nil }
 		MountFunc: "mountParent", CreateFunc: "createParent",
 	}
 	out, err := appjs.GenerateComponents([]*generator.Stateful{panelComp, parentComp}, appjs.Options{
-		FileName:    "components.gth",
+		FileName:    "components.go",
 		AllStateful: []*generator.Stateful{panelComp, parentComp},
 	})
 	if err != nil {
@@ -1968,30 +1923,21 @@ func (m ParentModel) Update(msg Msg) (ParentModel, Cmd) { return m, nil }
 }
 
 func TestGenerateStatefulChildrenInBranchAndList(t *testing.T) {
-	panelView, err := parser.ParseViews("panel.gth", []byte(`package app
+	panelView, err := loadGoView("panel.go", []byte(`package app
 
-view Panel(model PanelModel, props PanelProps) {
-	<section>{ props.Children }</section>
+func (model PanelModel) View(props PanelProps) gothic.Component {
+	return html.Tag("section", html.Attr{}, html.Children())
 }
 `))
 	if err != nil {
 		t.Fatal(err)
 	}
-	parentView, err := parser.ParseViews("parent.gth", []byte(`package app
+	parentView, err := loadGoView("parent.go", []byte(`package app
 
-view Parent(model ParentModel) {
-	<div>
-		if model.Show {
-			<Panel title="branch">
-				<span>{ model.Label }</span>
-			</Panel>
-		}
-		for i, item := range model.Items {
-			<Panel key={ i } title={ item }>
-				<span>{ item }</span>
-			</Panel>
-		}
-	</div>
+func (model ParentModel) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, html.If(model.Show, Panel(PanelProps{title: "branch"}, html.Tag("span", html.Attr{}, html.Text(model.Label)))), html.For(model.Items, func(item, i int) gothic.Component {
+		return html.Keyed(i, Panel(PanelProps{title: item}, html.Tag("span", html.Attr{}, html.Text(item))))
+	}))
 }
 `))
 	if err != nil {
@@ -2036,7 +1982,7 @@ func (m ParentModel) Update(msg Msg) (ParentModel, Cmd) { return m, nil }
 		MountFunc: "mountParent", CreateFunc: "createParent",
 	}
 	out, err := appjs.GenerateComponents([]*generator.Stateful{panelComp, parentComp}, appjs.Options{
-		FileName:    "components.gth",
+		FileName:    "components.go",
 		AllStateful: []*generator.Stateful{panelComp, parentComp},
 	})
 	if err != nil {
@@ -2070,7 +2016,7 @@ func TestGenerateNestedExternalComponentImport(t *testing.T) {
 		MountFunc: "mountParent", CreateFunc: "createParent", ModuleURL: "/_gothic/modules/app.js",
 	}
 	out, err := appjs.GenerateComponents([]*generator.Stateful{parentComp}, appjs.Options{
-		FileName:    "components.gth",
+		FileName:    "components.go",
 		AllStateful: []*generator.Stateful{childComp, parentComp},
 	})
 	if err != nil {
@@ -2089,14 +2035,10 @@ func TestGenerateNestedExternalComponentImport(t *testing.T) {
 
 func TestGenerateNestedComponentInComponentConditional(t *testing.T) {
 	child, _, app := nestedComponentFixtures(t)
-	parentView, err := parser.ParseViews("parent.gth", []byte(`package app
+	parentView, err := loadGoView("parent.go", []byte(`package app
 
-view Parent(model ParentModel) {
-	<div>
-		if model.Show {
-			<Child label={ "hi" } />
-		}
-	</div>
+func (model ParentModel) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, html.If(model.Show, Child(ChildProps{label: "hi"})))
 }
 `))
 	if err != nil {
@@ -2112,7 +2054,7 @@ view Parent(model ParentModel) {
 		MountFunc: "mountParent", CreateFunc: "createParent",
 	}
 	out, err := appjs.GenerateComponents([]*generator.Stateful{childComp, parentComp}, appjs.Options{
-		FileName:    "components.gth",
+		FileName:    "components.go",
 		AllStateful: []*generator.Stateful{childComp, parentComp},
 	})
 	if err != nil {
@@ -2133,14 +2075,10 @@ view Parent(model ParentModel) {
 
 func TestGenerateNestedComponentInComponentList(t *testing.T) {
 	child, _, app := nestedComponentFixtures(t)
-	parentView, err := parser.ParseViews("parent.gth", []byte(`package app
+	parentView, err := loadGoView("parent.go", []byte(`package app
 
-view Parent(model ParentModel) {
-	<div>
-		for _, label := range model.Labels {
-			<Child label={ label } />
-		}
-	</div>
+func (model ParentModel) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, html.For(model.Labels, func(label, _ int) gothic.Component { return Child(ChildProps{label: label}) }))
 }
 `))
 	if err != nil {
@@ -2156,7 +2094,7 @@ view Parent(model ParentModel) {
 		MountFunc: "mountParent", CreateFunc: "createParent",
 	}
 	out, err := appjs.GenerateComponents([]*generator.Stateful{childComp, parentComp}, appjs.Options{
-		FileName:    "components.gth",
+		FileName:    "components.go",
 		AllStateful: []*generator.Stateful{childComp, parentComp},
 	})
 	if err != nil {
@@ -2176,10 +2114,10 @@ view Parent(model ParentModel) {
 }
 
 func TestGenerateDomPx(t *testing.T) {
-	view, err := parser.ParseViews("px.gth", []byte(`package app
+	view, err := loadGoView("px.go", []byte(`package app
 
-view App(model Model) {
-	<div class="spacer" style={ "height:" + dom.Px(model.Top) }></div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{attr.Class("spacer"), attr.Bind("style", "height:"+dom.Px(model.Top))})
 }
 `))
 	if err != nil {
@@ -2196,7 +2134,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 		t.Fatal(err)
 	}
 	out, err := appjs.Generate(view, app, appjs.Options{
-		FileName:   "px.gth",
+		FileName:   "px.go",
 		RuntimeURL: "/_gothic/runtime.js",
 	})
 	if err != nil {
@@ -2214,10 +2152,10 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 }
 
 func TestRejectUnknownDomFunction(t *testing.T) {
-	view, err := parser.ParseViews("px.gth", []byte(`package app
+	view, err := loadGoView("px.go", []byte(`package app
 
-view App(model Model) {
-	<div></div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{})
 }
 `))
 	if err != nil {
@@ -2237,7 +2175,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 		t.Fatal(err)
 	}
 	_, err = appjs.Generate(view, app, appjs.Options{
-		FileName:   "px.gth",
+		FileName:   "px.go",
 		RuntimeURL: "/_gothic/runtime.js",
 	})
 	if err == nil || !strings.Contains(err.Error(), "unknown dom function Rem") {
@@ -2246,10 +2184,10 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 }
 
 func TestGenerateVirtualWindow(t *testing.T) {
-	view, err := parser.ParseViews("virtual.gth", []byte(`package app
+	view, err := loadGoView("virtual.go", []byte(`package app
 
-view App(model Model) {
-	<div></div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{})
 }
 `))
 	if err != nil {
@@ -2270,7 +2208,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 		t.Fatal(err)
 	}
 	out, err := appjs.Generate(view, app, appjs.Options{
-		FileName:   "virtual.gth",
+		FileName:   "virtual.go",
 		RuntimeURL: "/_gothic/runtime.js",
 	})
 	if err != nil {
@@ -2289,10 +2227,10 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 }
 
 func TestRejectUnknownVirtualFunction(t *testing.T) {
-	view, err := parser.ParseViews("virtual.gth", []byte(`package app
+	view, err := loadGoView("virtual.go", []byte(`package app
 
-view App(model Model) {
-	<div></div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{})
 }
 `))
 	if err != nil {
@@ -2312,7 +2250,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 		t.Fatal(err)
 	}
 	_, err = appjs.Generate(view, app, appjs.Options{
-		FileName:   "virtual.gth",
+		FileName:   "virtual.go",
 		RuntimeURL: "/_gothic/runtime.js",
 	})
 	if err == nil || !strings.Contains(err.Error(), "unknown virtual function Page") {
@@ -2321,10 +2259,10 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 }
 
 func TestGenerateBatchAndSequence(t *testing.T) {
-	view, err := parser.ParseViews("batch.gth", []byte(`package app
+	view, err := loadGoView("batch.go", []byte(`package app
 
-view App(model Model) {
-	<div>{ model.Log }</div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, html.Text(model.Log))
 }
 `))
 	if err != nil {
@@ -2347,7 +2285,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 		t.Fatal(err)
 	}
 	out, err := appjs.Generate(view, app, appjs.Options{
-		FileName:   "batch.gth",
+		FileName:   "batch.go",
 		RuntimeURL: "/_gothic/runtime.js",
 	})
 	if err != nil {
@@ -2369,10 +2307,10 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 }
 
 func TestGenerateComponentBatchAndSequence(t *testing.T) {
-	view, err := parser.ParseViews("box.gth", []byte(`package ui
+	view, err := loadGoView("box.go", []byte(`package ui
 
-view Box(model BoxModel) {
-	<div></div>
+func (model BoxModel) View() gothic.Component {
+	return html.Tag("div", html.Attr{})
 }
 `))
 	if err != nil {
@@ -2397,7 +2335,7 @@ func (m BoxModel) Update(msg Msg) (BoxModel, Cmd) {
 	out, err := appjs.GenerateComponents([]*generator.Stateful{{
 		Name: "Box", View: view.Templates[0], App: app.ComponentApp("BoxModel"), ModelJSON: `{"Log":""}`, ModelType: "BoxModel",
 		MountFunc: "mountBox", CreateFunc: "createBox",
-	}}, appjs.Options{FileName: "box.gth"})
+	}}, appjs.Options{FileName: "box.go"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2414,10 +2352,10 @@ func (m BoxModel) Update(msg Msg) (BoxModel, Cmd) {
 }
 
 func TestGenerateVariableWindow(t *testing.T) {
-	view, err := parser.ParseViews("virtual.gth", []byte(`package app
+	view, err := loadGoView("virtual.go", []byte(`package app
 
-view App(model Model) {
-	<div></div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{})
 }
 `))
 	if err != nil {
@@ -2441,7 +2379,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 		t.Fatal(err)
 	}
 	out, err := appjs.Generate(view, app, appjs.Options{
-		FileName:   "virtual.gth",
+		FileName:   "virtual.go",
 		RuntimeURL: "/_gothic/runtime.js",
 	})
 	if err != nil {
@@ -2459,10 +2397,10 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 }
 
 func TestGenerateVirtualRowsWindow(t *testing.T) {
-	view, err := parser.ParseViews("virtual.gth", []byte(`package app
+	view, err := loadGoView("virtual.go", []byte(`package app
 
-view App(model Model) {
-	<div></div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{})
 }
 `))
 	if err != nil {
@@ -2486,7 +2424,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 		t.Fatal(err)
 	}
 	out, err := appjs.Generate(view, app, appjs.Options{
-		FileName:   "virtual.gth",
+		FileName:   "virtual.go",
 		RuntimeURL: "/_gothic/runtime.js",
 	})
 	if err != nil {
@@ -2504,10 +2442,10 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 }
 
 func TestGenerateClientHeight(t *testing.T) {
-	view, err := parser.ParseViews("height.gth", []byte(`package app
+	view, err := loadGoView("height.go", []byte(`package app
 
-view App(model Model) {
-	<div></div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{})
 }
 `))
 	if err != nil {
@@ -2526,7 +2464,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := appjs.Generate(view, app, appjs.Options{FileName: "height.gth"})
+	out, err := appjs.Generate(view, app, appjs.Options{FileName: "height.go"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2537,10 +2475,10 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 }
 
 func TestGenerateTypeSwitchOnField(t *testing.T) {
-	view, err := parser.ParseViews("box.gth", []byte(`package ui
+	view, err := loadGoView("box.go", []byte(`package ui
 
-view Box(model BoxModel) {
-	<div></div>
+func (model BoxModel) View() gothic.Component {
+	return html.Tag("div", html.Attr{})
 }
 `))
 	if err != nil {
@@ -2566,7 +2504,7 @@ func (m BoxModel) Update(msg Msg) (BoxModel, Cmd) {
 	out, err := appjs.GenerateComponents([]*generator.Stateful{{
 		Name: "Box", View: view.Templates[0], App: app.ComponentApp("BoxModel"), ModelJSON: `{"Label":""}`, ModelType: "BoxModel",
 		MountFunc: "mountBox", CreateFunc: "createBox",
-	}}, appjs.Options{FileName: "box.gth"})
+	}}, appjs.Options{FileName: "box.go"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2583,10 +2521,10 @@ func (m BoxModel) Update(msg Msg) (BoxModel, Cmd) {
 }
 
 func TestGenerateEmitCommand(t *testing.T) {
-	view, err := parser.ParseViews("box.gth", []byte(`package ui
+	view, err := loadGoView("box.go", []byte(`package ui
 
-view Box(model BoxModel) {
-	<div></div>
+func (model BoxModel) View() gothic.Component {
+	return html.Tag("div", html.Attr{})
 }
 `))
 	if err != nil {
@@ -2608,7 +2546,7 @@ func (m BoxModel) Update(msg Msg) (BoxModel, Cmd) {
 	out, err := appjs.GenerateComponents([]*generator.Stateful{{
 		Name: "Box", View: view.Templates[0], App: app.ComponentApp("BoxModel"), ModelJSON: `{}`, ModelType: "BoxModel",
 		MountFunc: "mountBox", CreateFunc: "createBox",
-	}}, appjs.Options{FileName: "box.gth"})
+	}}, appjs.Options{FileName: "box.go"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2618,10 +2556,10 @@ func (m BoxModel) Update(msg Msg) (BoxModel, Cmd) {
 }
 
 func TestRejectEmitInApp(t *testing.T) {
-	view, err := parser.ParseViews("app.gth", []byte(`package app
+	view, err := loadGoView("app.go", []byte(`package app
 
-view App(model Model) {
-	<div></div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{})
 }
 `))
 	if err != nil {
@@ -2637,20 +2575,17 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, gothic.Emit(Clicked{}) }
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = appjs.Generate(view, app, appjs.Options{FileName: "app.gth"})
+	_, err = appjs.Generate(view, app, appjs.Options{FileName: "app.go"})
 	if err == nil || !strings.Contains(err.Error(), "gothic.Emit cannot be used in the App") {
 		t.Fatalf("error = %v", err)
 	}
 }
 
 func TestGenerateStringsDomKeynavAndScroll(t *testing.T) {
-	view, err := parser.ParseViews("app.gth", []byte(`package app
+	view, err := loadGoView("app.go", []byte(`package app
 
-view App(model Model) {
-	<div>
-		<input value={ dom.Str(model.Name) } data-active={ dom.If(model.On, "yes", "") } onkeynav={ Key{} } />
-		<span scroll={ model.On } aria-expanded={ dom.True(model.On) }>x</span>
-	</div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, html.Tag("input", html.Attr{attr.Value(dom.Str(model.Name)), attr.Bind("data-active", dom.If(model.On, "yes", "")), event.On("keynav", Key{})}), html.Tag("span", html.Attr{attr.Scroll(model.On), attr.Bind("aria-expanded", dom.True(model.On))}, html.Static("x")))
 }
 `))
 	if err != nil {
@@ -2676,7 +2611,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := appjs.Generate(view, app, appjs.Options{FileName: "app.gth"})
+	out, err := appjs.Generate(view, app, appjs.Options{FileName: "app.go"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2718,12 +2653,8 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 
 const errorFieldView = `package app
 
-view App(model Model) {
-	<div>
-		if model.Error != "" {
-			<p>{ model.Error }</p>
-		}
-	</div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, html.If(model.Error != "", html.Tag("p", html.Attr{}, html.Text(model.Error))))
 }
 `
 
@@ -2737,11 +2668,11 @@ func TestModelFieldNamedError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	view, err := parser.ParseViews("view.gth", []byte(errorFieldView))
+	view, err := loadGoView("view.go", []byte(errorFieldView))
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := appjs.Generate(view, app, appjs.Options{FileName: "error_field.gth"})
+	out, err := appjs.Generate(view, app, appjs.Options{FileName: "error_field.go"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2758,10 +2689,10 @@ func TestModelFieldNamedError(t *testing.T) {
 }
 
 func TestGenerateVisitLink(t *testing.T) {
-	view, err := parser.ParseViews("visit.gth", []byte(`package app
+	view, err := loadGoView("visit.go", []byte(`package app
 
-view App(model Model) {
-	<a href="/posts/42" visit>Post</a>
+func (model Model) View() gothic.Component {
+	return html.Tag("a", html.Attr{attr.Attr("href", "/posts/42"), attr.Visit()}, html.Static("Post"))
 }
 `))
 	if err != nil {
@@ -2779,7 +2710,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 		t.Fatal(err)
 	}
 	out, err := appjs.Generate(view, app, appjs.Options{
-		FileName:   "visit.gth",
+		FileName:   "visit.go",
 		RuntimeURL: "/_gothic/runtime.js",
 	})
 	if err != nil {
@@ -2798,10 +2729,10 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 }
 
 func TestGenerateTickAndLatest(t *testing.T) {
-	view, err := parser.ParseViews("effects.gth", []byte(`package app
+	view, err := loadGoView("effects.go", []byte(`package app
 
-view App(model Model) {
-	<div>{ model.Count }</div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, html.Text(model.Count))
 }
 `))
 	if err != nil {
@@ -2834,7 +2765,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 		t.Fatal(err)
 	}
 	out, err := appjs.Generate(view, app, appjs.Options{
-		FileName:   "effects.gth",
+		FileName:   "effects.go",
 		RuntimeURL: "/_gothic/runtime.js",
 	})
 	if err != nil {
@@ -2854,10 +2785,10 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 }
 
 func TestRejectProcedureCallInUpdate(t *testing.T) {
-	view, err := parser.ParseViews("p.gth", []byte(`package app
+	view, err := loadGoView("p.go", []byte(`package app
 
-view App(model Model) {
-	<div></div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{})
 }
 `))
 	if err != nil {
@@ -2882,17 +2813,17 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = appjs.Generate(view, app, appjs.Options{FileName: "p.gth"})
+	_, err = appjs.Generate(view, app, appjs.Options{FileName: "p.go"})
 	if err == nil || !strings.Contains(err.Error(), "can only be called from commands") {
 		t.Fatalf("error = %v", err)
 	}
 }
 
 func TestGenerateSubscriptions(t *testing.T) {
-	view, err := parser.ParseViews("subs.gth", []byte(`package app
+	view, err := loadGoView("subs.go", []byte(`package app
 
-view App(model Model) {
-	<div>{ model.Polls }</div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, html.Text(model.Polls))
 }
 `))
 	if err != nil {
@@ -2924,7 +2855,7 @@ func (m Model) Subscriptions() []gothic.Sub {
 		t.Fatal(err)
 	}
 	out, err := appjs.Generate(view, app, appjs.Options{
-		FileName:   "subs.gth",
+		FileName:   "subs.go",
 		RuntimeURL: "/_gothic/runtime.js",
 	})
 	if err != nil {
@@ -2949,10 +2880,10 @@ func (m Model) Subscriptions() []gothic.Sub {
 }
 
 func TestGenerateComponentSubscriptions(t *testing.T) {
-	view, err := parser.ParseViews("clk.gth", []byte(`package ui
+	view, err := loadGoView("clk.go", []byte(`package ui
 
-view Clock(model ClockModel) {
-	<div>{ model.Now }</div>
+func (model ClockModel) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, html.Text(model.Now))
 }
 `))
 	if err != nil {
@@ -2976,7 +2907,7 @@ func (m ClockModel) Subscriptions() []gothic.Sub {
 		Name: "Clock", View: view.Templates[0], App: app.ComponentApp("ClockModel"),
 		ModelJSON: `{"Now":0}`, ModelType: "ClockModel",
 		MountFunc: "mountClock", CreateFunc: "createClock",
-	}}, appjs.Options{FileName: "clock.gth"})
+	}}, appjs.Options{FileName: "clock.go"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2995,10 +2926,10 @@ func (m ClockModel) Subscriptions() []gothic.Sub {
 }
 
 func TestGenerateDestroyHook(t *testing.T) {
-	view, err := parser.ParseViews("bye.gth", []byte(`package app
+	view, err := loadGoView("bye.go", []byte(`package app
 
-view App(model Model) {
-	<div></div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{})
 }
 `))
 	if err != nil {
@@ -3017,7 +2948,7 @@ func (m Model) Destroy() {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := appjs.Generate(view, app, appjs.Options{FileName: "bye.gth"})
+	out, err := appjs.Generate(view, app, appjs.Options{FileName: "bye.go"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -3035,10 +2966,10 @@ func (m Model) Destroy() {
 }
 
 func TestGenerateComponentDestroyHook(t *testing.T) {
-	view, err := parser.ParseViews("box.gth", []byte(`package ui
+	view, err := loadGoView("box.go", []byte(`package ui
 
-view Box(model BoxModel) {
-	<div>{ model.Text }</div>
+func (model BoxModel) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, html.Text(model.Text))
 }
 `))
 	if err != nil {
@@ -3061,7 +2992,7 @@ func (m BoxModel) Destroy() {
 		Name: "Box", View: view.Templates[0], App: app.ComponentApp("BoxModel"),
 		ModelJSON: `{"Text":""}`, ModelType: "BoxModel",
 		MountFunc: "mountBox", CreateFunc: "createBox",
-	}}, appjs.Options{FileName: "box.gth"})
+	}}, appjs.Options{FileName: "box.go"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -3078,12 +3009,10 @@ func (m BoxModel) Destroy() {
 }
 
 func TestGenerateHeadlessTestSurface(t *testing.T) {
-	view, err := parser.ParseViews("headless.gth", []byte(`package app
+	view, err := loadGoView("headless.go", []byte(`package app
 
-view App(model Model) {
-	<div>
-		<button onclick={ Clicked{} }>{ model.Count }</button>
-	</div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, html.Tag("button", html.Attr{event.On("click", Clicked{})}, html.Text(model.Count)))
 }
 `))
 	if err != nil {
@@ -3106,7 +3035,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := appjs.Generate(view, app, appjs.Options{FileName: "headless.gth"})
+	out, err := appjs.Generate(view, app, appjs.Options{FileName: "headless.go"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -3129,10 +3058,10 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 }
 
 func TestGenerateStreamingProcedureSubscription(t *testing.T) {
-	view, err := parser.ParseViews("stream.gth", []byte(`package app
+	view, err := loadGoView("stream.go", []byte(`package app
 
-view App(model Model) {
-	<div>{ model.Last }</div>
+func (model Model) View() gothic.Component {
+	return html.Tag("div", html.Attr{}, html.Text(model.Last))
 }
 `))
 	if err != nil {
@@ -3167,7 +3096,7 @@ func (m Model) Subscriptions() []gothic.Sub {
 		t.Fatal(err)
 	}
 	out, err := appjs.Generate(view, app, appjs.Options{
-		FileName:   "stream.gth",
+		FileName:   "stream.go",
 		RuntimeURL: "/_gothic/runtime.js",
 	})
 	if err != nil {
@@ -3184,4 +3113,44 @@ func (m Model) Subscriptions() []gothic.Sub {
 	if strings.Contains(src, "const Watch =") {
 		t.Errorf("streaming procedure should not emit an RPC stub\n\n%s", src)
 	}
+}
+
+func loadGoView(name string, src []byte) (*parser.File, error) {
+	text := string(src)
+	line, rest, ok := strings.Cut(text, "\n")
+	if ok && strings.HasPrefix(line, "package ") {
+		text = line + `; import ("github.com/metruzanca/gothic"; "github.com/metruzanca/gothic/html"; "github.com/metruzanca/gothic/html/attr"; "github.com/metruzanca/gothic/html/event")` + "\n" + rest
+	}
+	dir, err := os.MkdirTemp("", "gothic-view-")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+	filename := filepath.Base(name)
+	if filepath.Ext(filename) != ".go" {
+		filename = strings.TrimSuffix(filename, filepath.Ext(filename)) + ".go"
+	}
+	if err := os.WriteFile(filepath.Join(dir, filename), []byte(text), 0o644); err != nil {
+		return nil, err
+	}
+	res, err := goview.LoadPackage(dir)
+	if err != nil {
+		return nil, err
+	}
+	templates := make([]*parser.Template, 0, len(res.Components)+1)
+	if res.App != nil {
+		templates = append(templates, res.App)
+	}
+	templates = append(templates, res.Components...)
+	sort.SliceStable(templates, func(i, j int) bool {
+		if templates[i].Line == templates[j].Line {
+			return templates[i].Col < templates[j].Col
+		}
+		return templates[i].Line < templates[j].Line
+	})
+	pkg := ""
+	if len(res.Files) > 0 && res.Files[0].AST != nil && res.Files[0].AST.Name != nil {
+		pkg = res.Files[0].AST.Name.Name
+	}
+	return &parser.File{Package: pkg, Templates: templates}, nil
 }

@@ -2,9 +2,9 @@ package gothiclaravel
 
 import core "github.com/metruzanca/gothic"
 
-// The gothic surface app code declares in a .gth prelude. Importing this
-// package gives a Laravel app one gothic identifier; the core package stays an
-// implementation detail for generated code.
+// The gothic surface Laravel app code declares in its Go types and views.
+// Importing this package gives a Laravel app one gothic identifier; the core
+// package stays an implementation detail for generated code.
 type (
 	// Model is the app model, with Init, Update, and View.
 	Model = core.Model
