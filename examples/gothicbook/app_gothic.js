@@ -1399,7 +1399,6 @@ const loop = createLoop({
 function run(cmd) {
   return runCommand(cmd, lifetime, dispatch);
 }
-
 function emit(msg) { dispatch(msg); }
 
 function init() {

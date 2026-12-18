@@ -1,0 +1,20 @@
+{
+  "name": "Counter",
+  "goName": "Counter",
+  "viewName": "__gothicCounterView",
+  "mountFunc": "mountCounter",
+  "createFunc": "createCounter",
+  "modelType": "CounterModel",
+  "modelJSON": "{\"Count\":0,\"Items\":[]}",
+  "propsType": "CounterProps",
+  "propFields": [
+    { "name": "Label", "type": "string" },
+    { "name": "Hint", "type": "*string", "optional": true }
+  ],
+  "acceptsChildren": true,
+  "rendersChildren": true,
+  "moduleURL": "/_gothic/modules/app_components_gothic.js",
+  "propValues": { "Label": "start", "Hint": null },
+  "seededModel": "{\"Count\":5,\"Items\":[\"start\"]}",
+  "loadedModel": "{\"Count\":7,\"Items\":[\"start:loaded\"]}"
+}

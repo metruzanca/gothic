@@ -15,6 +15,7 @@ import (
 
 	"github.com/metruzanca/gothic/generator"
 	"github.com/metruzanca/gothic/goapp"
+	statefulpkg "github.com/metruzanca/gothic/internal/stateful"
 	"github.com/metruzanca/gothic/internal/typecheck"
 	viewparser "github.com/metruzanca/gothic/parser"
 )
@@ -104,58 +105,6 @@ func usedPropsTypes(registry viewparser.ComponentSet, stateful []*generator.Stat
 	return out
 }
 
-func validateComponentLoad(t *viewparser.Template, app *goapp.App, propsType string) error {
-	if app == nil || app.Load == nil {
-		return nil
-	}
-	want := 2
-	if propsType != "" {
-		want = 3
-	}
-	count := 0
-	if app.Load.Type.Params != nil {
-		for _, field := range app.Load.Type.Params.List {
-			if len(field.Names) == 0 {
-				count++
-			} else {
-				count += len(field.Names)
-			}
-		}
-	}
-	if count != want {
-		if propsType == "" {
-			return viewparser.PosError(t.NodePosition, "write Load(ctx context.Context, r *http.Request) (Model, error)", "stateful component %s: Load has %d parameters, want 2", t.Name, count)
-		}
-		return viewparser.PosError(t.NodePosition, "write Load(ctx context.Context, r *http.Request, props "+propsType+") (Model, error)", "stateful component %s: Load has %d parameters, want 3", t.Name, count)
-	}
-	results := 0
-	if app.Load.Type.Results != nil {
-		for _, field := range app.Load.Type.Results.List {
-			if len(field.Names) == 0 {
-				results++
-			} else {
-				results += len(field.Names)
-			}
-		}
-	}
-	if results != 2 {
-		return viewparser.PosError(t.NodePosition, "return the model and an error", "stateful component %s: Load returns %d values, want (model, error)", t.Name, results)
-	}
-	return nil
-}
-
-func statefulAcceptsChildren(t *viewparser.Template, messages map[string][]goapp.Field) bool {
-	if len(t.ParamList) < 2 {
-		return false
-	}
-	for _, f := range messages[t.ParamList[1].Type] {
-		if f.Type == "gothic.Children" {
-			return true
-		}
-	}
-	return false
-}
-
 func addComponent(registry viewparser.ComponentSet, t *viewparser.Template) error {
 	if _, exists := registry[t.Name]; exists {
 		return fmt.Errorf("duplicate component %q", t.Name)
@@ -222,151 +171,19 @@ func validateApp(f *viewparser.File) error {
 	return nil
 }
 
-func statefulProps(t *viewparser.Template, messages map[string][]goapp.Field) (string, []viewparser.Param, bool, error) {
-	if len(t.ParamList) == 1 {
-		return "", nil, false, nil
-	}
-	if len(t.ParamList) != 2 {
-		return "", nil, false, viewparser.PosError(t.NodePosition, "declare only a model and an optional props struct", "stateful component %s must take a model and one props struct", t.Name)
-	}
-	p := t.ParamList[1]
-	if p.Name != "props" {
-		return "", nil, false, viewparser.PosError(t.NodePosition, "name the props parameter props", "stateful component %s: props parameter must be named props, got %s", t.Name, p.Name)
-	}
-	fields, ok := messages[p.Type]
-	if !ok {
-		return "", nil, false, viewparser.PosError(t.NodePosition, "define type "+p.Type+" struct{...} above the component", "stateful component %s: props type %s not found", t.Name, p.Type)
-	}
-	var props []viewparser.Param
-	acceptsChildren := false
-	for _, f := range fields {
-		if f.Type == "gothic.Children" {
-			acceptsChildren = true
-			continue
-		}
-		if f.Embedded {
-			return "", nil, false, viewparser.PosError(t.NodePosition, "use gothic.Children for child content", "stateful component %s: unsupported embedded props field %s", t.Name, f.Type)
-		}
-		if strings.EqualFold(f.Name, "key") {
-			return "", nil, false, viewparser.PosError(t.NodePosition, "rename the Key field", "stateful component %s: props field Key is reserved for list keys", t.Name)
-		}
-		for _, prev := range props {
-			if strings.EqualFold(prev.Name, f.Name) {
-				return "", nil, false, viewparser.PosError(t.NodePosition, "rename one of the ambiguous fields", "stateful component %s: props fields %s and %s differ only by case", t.Name, prev.Name, f.Name)
-			}
-		}
-		props = append(props, viewparser.Param{Name: f.Name, Type: f.Type, Optional: f.Optional})
-	}
-	return p.Type, props, acceptsChildren, nil
-}
-
-func buildStateful(s *source, views []*viewparser.Template, registry viewparser.ComponentSet) ([]*generator.Stateful, error) {
-	components := make([]*generator.Stateful, 0, len(views))
+func buildStateful(s *source, views []*viewparser.Template, registry viewparser.ComponentSet) ([]*statefulpkg.Stateful, error) {
+	components := make([]*statefulpkg.Stateful, 0, len(views))
 	for _, t := range views {
-		if len(t.ParamList) == 0 {
-			return nil, viewparser.PosError(t.NodePosition, "declare the model as the first parameter", "stateful component %s must have a model parameter", t.Name)
-		}
-		modelType := t.ParamList[0].Type
-		app := s.app.ComponentApp(modelType)
-		if app == nil || app.Update == nil {
-			return nil, viewparser.PosError(t.NodePosition, "add an Update method to the model", "stateful component %s: model %s has no Update", t.Name, modelType)
-		}
-		propsType, props, acceptsChildren, err := statefulProps(t, s.app.Messages)
-		if err != nil {
-			return nil, err
-		}
-		if err := validateComponentLoad(t, app, propsType); err != nil {
-			return nil, err
-		}
-		rendersChildren := viewparser.MarkChildContent(t)
-		if acceptsChildren && !rendersChildren {
-			return nil, viewparser.PosError(t.NodePosition, "render { props.Children } once in the component view", "stateful component %s declares gothic.Children; render { props.Children } in its view", t.Name)
-		}
-		if rendersChildren && !acceptsChildren {
-			return nil, viewparser.PosError(t.NodePosition, "add gothic.Children to the props struct", "stateful component %s renders props.Children but its props struct does not declare gothic.Children", t.Name)
-		}
-		t.AcceptsChildren = acceptsChildren
-		t.RendersChildren = rendersChildren
-		expanded, err := viewparser.ExpandTemplateWithProps(t, registry, propsTypesFromMessages(s.app.Messages))
-		if err != nil {
-			return nil, fmt.Errorf("stateful component %s: %w", t.Name, err)
-		}
-		if rendersChildren {
-			if err := viewparser.ValidateStaticChildContent(expanded.Children); err != nil {
-				return nil, fmt.Errorf("stateful component %s: %w", t.Name, err)
-			}
-		}
-		if len(expanded.Children) != 1 {
-			return nil, viewparser.PosError(t.NodePosition, "wrap the component in one root element", "stateful component %s must have one root element", t.Name)
-		}
-		if _, ok := expanded.Children[0].(*viewparser.Element); !ok {
-			return nil, viewparser.PosError(t.NodePosition, "use an element as the component root", "stateful component %s root must be an element", t.Name)
-		}
-		modelJSON, err := zeroModelJSON(s.app.Messages[modelType])
-		if err != nil {
-			return nil, fmt.Errorf("stateful component %s: %w", t.Name, err)
-		}
-		name := t.Name
-		components = append(components, &generator.Stateful{
-			Name:            name,
-			GoName:          "__gothic" + viewparserName(name) + "Component",
-			ViewName:        "__gothic" + viewparserName(name) + "View",
-			MountFunc:       "mount" + viewparserName(name),
-			CreateFunc:      "create" + viewparserName(name),
-			ModelType:       modelType,
-			ModelJSON:       modelJSON,
-			PropsType:       propsType,
-			Props:           props,
-			AcceptsChildren: acceptsChildren,
-			RendersChildren: rendersChildren,
-			View:            expanded,
-			App:             app,
-			ModuleURL:       generator.ComponentsModuleURL(s.base),
+		comp, err := statefulpkg.Build(s.app, t, statefulpkg.Options{
+			Components: registry,
+			ModuleURL:  generator.ComponentsModuleURL(s.base),
 		})
+		if err != nil {
+			return nil, err
+		}
+		components = append(components, comp)
 	}
 	return components, nil
-}
-
-func viewparserName(name string) string {
-	var b strings.Builder
-	for i, r := range name {
-		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || r == '_' || (i > 0 && r >= '0' && r <= '9') {
-			b.WriteRune(r)
-		} else {
-			b.WriteRune('_')
-		}
-	}
-	return b.String()
-}
-
-func zeroModelJSON(fields []goapp.Field) (string, error) {
-	parts := make([]string, 0, len(fields))
-	for _, f := range fields {
-		if f.Embedded {
-			return "", fmt.Errorf("embedded fields are not supported in component models")
-		}
-		var zero string
-		switch {
-		case f.Type == "string":
-			zero = `""`
-		case f.Type == "bool":
-			zero = "false"
-		case strings.HasPrefix(f.Type, "[]"):
-			zero = "[]"
-		case strings.HasPrefix(f.Type, "map["):
-			zero = "{}"
-		case strings.HasPrefix(f.Type, "*"):
-			zero = "null"
-		case f.Type == "int" || f.Type == "int8" || f.Type == "int16" || f.Type == "int32" || f.Type == "int64" ||
-			f.Type == "uint" || f.Type == "uint8" || f.Type == "uint16" || f.Type == "uint32" || f.Type == "uint64" ||
-			f.Type == "float32" || f.Type == "float64":
-			zero = "0"
-		default:
-			return "", fmt.Errorf("unsupported model field type %s for %s", f.Type, f.Name)
-		}
-		parts = append(parts, fmt.Sprintf("%q:%s", f.Name, zero))
-	}
-	return "{" + strings.Join(parts, ",") + "}", nil
 }
 
 func readLibraryConfig(dir string) (libraryConfig, bool, error) {

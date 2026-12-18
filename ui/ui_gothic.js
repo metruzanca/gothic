@@ -20,7 +20,6 @@ export function mountCombobox(root, props, __gothicParentDispatch) {
   if (!saved) m = update(m, {tag: "PropsChanged", Initial: true}, props)[0];
   const devSaved = readDevComponentState(root);
   if (devSaved) m = mergeDevState(m, devSaved);
-  const lifetime = createLifetime();
   function emit(msg) {
     if (__gothicParentDispatch && msg != null) __gothicParentDispatch(msg);
   }
@@ -490,9 +489,12 @@ export function mountCombobox(root, props, __gothicParentDispatch) {
     return null;
   }
 
+  const lifetime = createLifetime();
+
   function dispatch(msg) {
     loop.send(msg);
   }
+
   const loop = createLoop({
     apply(msg) {
       if (!lifetime.alive) return null;
@@ -517,6 +519,7 @@ export function mountCombobox(root, props, __gothicParentDispatch) {
       runCommand(cmd, lifetime, dispatch);
     },
   });
+
   function run(cmd) {
     return runCommand(cmd, lifetime, dispatch);
   }

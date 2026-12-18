@@ -9,48 +9,11 @@ import (
 	"unicode"
 
 	"github.com/metruzanca/gothic/goapp"
-	"github.com/metruzanca/gothic/parser"
+	"github.com/metruzanca/gothic/internal/stateful"
 )
 
-// Stateful is a stateful component rendered as an island.
-type Stateful struct {
-	Name            string
-	ViewName        string
-	GoName          string
-	MountFunc       string
-	CreateFunc      string
-	ModelType       string
-	ModelJSON       string
-	PropsType       string
-	Args            []parser.Param
-	Props           []parser.Param
-	AcceptsChildren bool
-	RendersChildren bool
-	View            *parser.Template
-	App             *goapp.App
-	External        bool
-	ImportAlias     string
-	ImportPath      string
-	ModuleURL       string
-}
-
-// ComponentName returns the unqualified name used in DOM attributes.
-func (c *Stateful) ComponentName() string { return c.Name }
-
-// PropsGoType returns the Go type used for the component props, qualified for
-// external components.
-func (c *Stateful) PropsGoType() string {
-	if c.PropsType == "" {
-		return ""
-	}
-	if c.External {
-		return c.ImportAlias + "." + c.PropsType
-	}
-	return c.PropsType
-}
-
-// GoModelType returns the Go type used for the component model.
-func (c *Stateful) GoModelType() string { return c.ModelType }
+// Stateful is a stateful component descriptor shared with the compiler.
+type Stateful = stateful.Stateful
 
 // ComponentsModuleFileName returns the generated JavaScript file name for app components.
 func ComponentsModuleFileName(base string) string { return base + "_components_gothic.js" }

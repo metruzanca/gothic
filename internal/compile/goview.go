@@ -14,6 +14,7 @@ import (
 	"github.com/metruzanca/gothic/generator/appjs"
 	"github.com/metruzanca/gothic/goapp"
 	"github.com/metruzanca/gothic/internal/goview"
+	statefulpkg "github.com/metruzanca/gothic/internal/stateful"
 	viewparser "github.com/metruzanca/gothic/parser"
 )
 
@@ -43,8 +44,7 @@ func compileGoDir(dir string) ([]artifactGroup, int, error) {
 	for _, t := range translated.Components {
 		if isStatefulTemplate(t, app) {
 			t.Stateful = true
-			t.AcceptsChildren = statefulAcceptsChildren(t, app.Messages)
-			t.RendersChildren = viewparser.MarkChildContent(t)
+			statefulpkg.MarkChildren(t, app.Messages)
 			statefulViews = append(statefulViews, t)
 		}
 		if err := addComponent(registry, t); err != nil {
@@ -251,7 +251,7 @@ func loadExternalGoComponents(s *source, appSrc []byte, registry viewparser.Comp
 			for i, p := range comp.Args {
 				args[i] = viewparser.Param{Name: p.Name, Type: p.Type, Optional: p.Optional}
 			}
-			out = append(out, &generator.Stateful{
+			ext, err := statefulpkg.External(statefulpkg.ExternalOptions{
 				Name:            manifest.Alias + "." + comp.Name,
 				GoName:          comp.Go,
 				MountFunc:       comp.Mount,
@@ -260,12 +260,14 @@ func loadExternalGoComponents(s *source, appSrc []byte, registry viewparser.Comp
 				Args:            args,
 				Props:           props,
 				AcceptsChildren: comp.Children,
-				RendersChildren: comp.Children,
-				External:        true,
 				ImportAlias:     manifest.Alias,
 				ImportPath:      manifest.Package,
 				ModuleURL:       manifest.Module,
 			})
+			if err != nil {
+				return nil, nil, nil, err
+			}
+			out = append(out, ext)
 		}
 		lib, err := goview.LoadPackage(pkgDir)
 		if err != nil {
@@ -330,8 +332,7 @@ func compileGoLibraryDir(dir string, cfg libraryConfig) ([]artifactGroup, int, e
 	for _, t := range translated.Components {
 		if isStatefulTemplate(t, app) {
 			t.Stateful = true
-			t.AcceptsChildren = statefulAcceptsChildren(t, app.Messages)
-			t.RendersChildren = viewparser.MarkChildContent(t)
+			statefulpkg.MarkChildren(t, app.Messages)
 			statefulViews = append(statefulViews, t)
 		} else {
 			if err := addComponent(pure, t); err != nil {
@@ -341,64 +342,16 @@ func compileGoLibraryDir(dir string, cfg libraryConfig) ([]artifactGroup, int, e
 	}
 	var stateful []*generator.Stateful
 	for _, t := range statefulViews {
-		modelType := t.ParamList[0].Type
-		compApp := app.ComponentApp(modelType)
-		if compApp == nil || compApp.Update == nil {
-			return nil, 0, viewparser.PosError(t.NodePosition, "add an Update method to the model", "stateful component %s: model %s has no Update", t.Name, modelType)
-		}
-		propsType, props, acceptsChildren, err := statefulProps(t, app.Messages)
-		if err != nil {
-			return nil, 0, err
-		}
-		if err := validateComponentLoad(t, compApp, propsType); err != nil {
-			return nil, 0, err
-		}
-		rendersChildren := viewparser.MarkChildContent(t)
-		if acceptsChildren && !rendersChildren {
-			return nil, 0, fmt.Errorf("library component %s declares children but does not render html.Slot", t.Name)
-		}
-		if rendersChildren && !acceptsChildren {
-			return nil, 0, fmt.Errorf("library component %s renders html.Slot but props do not declare gothic.Children", t.Name)
-		}
-		t.AcceptsChildren = acceptsChildren
-		t.RendersChildren = rendersChildren
-		expanded, err := viewparser.ExpandTemplateWithProps(t, pure, propsTypes)
-		if err != nil {
-			return nil, 0, fmt.Errorf("library component %s: %w", t.Name, err)
-		}
-		if rendersChildren {
-			if err := viewparser.ValidateStaticChildContent(expanded.Children); err != nil {
-				return nil, 0, fmt.Errorf("library component %s: %w", t.Name, err)
-			}
-		}
-		if len(expanded.Children) != 1 {
-			return nil, 0, viewparser.PosError(t.NodePosition, "wrap the component in one root element", "stateful component %s must have one root element", t.Name)
-		}
-		if _, ok := expanded.Children[0].(*viewparser.Element); !ok {
-			return nil, 0, viewparser.PosError(t.NodePosition, "use an element as the component root", "stateful component %s root must be an element", t.Name)
-		}
-		modelJSON, err := zeroModelJSON(app.Messages[modelType])
-		if err != nil {
-			return nil, 0, fmt.Errorf("library component %s: %w", t.Name, err)
-		}
-		name := t.Name
-		stateful = append(stateful, &generator.Stateful{
-			Name:            name,
-			GoName:          name,
-			ViewName:        "__gothic" + viewparserName(name) + "View",
-			MountFunc:       "mount" + viewparserName(name),
-			CreateFunc:      "create" + viewparserName(name),
-			ModelType:       modelType,
-			ModelJSON:       modelJSON,
-			PropsType:       propsType,
-			Args:            componentConstructorArgs(translated, name),
-			Props:           props,
-			AcceptsChildren: acceptsChildren,
-			RendersChildren: rendersChildren,
-			View:            expanded,
-			App:             compApp,
-			ModuleURL:       cfg.ModuleURL,
+		comp, err := statefulpkg.Build(app, t, statefulpkg.Options{
+			Components: pure,
+			PropsTypes: propsTypes,
+			ModuleURL:  cfg.ModuleURL,
+			Args:       componentConstructorArgs(translated, t.Name),
 		})
+		if err != nil {
+			return nil, 0, err
+		}
+		stateful = append(stateful, comp)
 	}
 	jsSrc, err := appjs.GenerateComponents(stateful, appjs.Options{
 		FileName:    filepath.Join(dir, "library.go"),

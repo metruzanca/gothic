@@ -2,6 +2,7 @@ package compile
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -826,6 +827,107 @@ func (m Model) View() gothic.Component {
 	} {
 		if !strings.Contains(htmlSrc, want) {
 			t.Errorf("server HTML missing %q\n\n%s", want, htmlSrc)
+		}
+	}
+}
+
+func TestGeneratedComponentMatchesStatefulContract(t *testing.T) {
+	data, err := os.ReadFile("../stateful/testdata/contract.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fixture struct {
+		Name      string `json:"name"`
+		ModelJSON string `json:"modelJSON"`
+	}
+	if err := json.Unmarshal(data, &fixture); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	src := `package app
+
+import (
+	"context"
+	"net/http"
+
+	"github.com/metruzanca/gothic"
+	"github.com/metruzanca/gothic/html"
+)
+
+type Model struct{}
+
+func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) { return m, nil }
+
+func (m Model) View() gothic.Component {
+	return html.Div(html.Attr{}, Counter(CounterProps{Label: "start"}, html.Static("child")))
+}
+
+type CounterProps struct {
+	gothic.Children
+	Label string
+	Hint  *string ` + "`gothic:\"optional\"`" + `
+}
+
+type CounterModel struct {
+	Count int
+	Items []string
+}
+
+func (m CounterModel) Init() gothic.Cmd { return nil }
+
+func (m CounterModel) Update(msg gothic.Msg, props CounterProps) (CounterModel, gothic.Cmd) {
+	return m, nil
+}
+
+func (m CounterModel) Load(ctx context.Context, r *http.Request, props CounterProps) (CounterModel, error) {
+	return CounterModel{Count: 7, Items: []string{props.Label + ":loaded"}}, nil
+}
+
+func (m CounterModel) View(props CounterProps, children ...gothic.Component) gothic.Component {
+	return html.Div(html.Attr{}, html.Children(children...))
+}
+
+func Counter(props CounterProps, children ...gothic.Component) gothic.Component {
+	return html.IslandProps(CounterModel{}, props, children...)
+}
+`
+	if err := os.WriteFile(filepath.Join(dir, "app.go"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	if err := Generate(dir, &out); err != nil {
+		t.Fatal(err)
+	}
+	components, err := os.ReadFile(filepath.Join(dir, "app_components_gothic.js"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`const INITIAL_` + fixture.Name + ` = ` + fixture.ModelJSON + `;`,
+		`export function mountCounter(root, props, __gothicParentDispatch, children)`,
+		`export function createCounter(id, props, children)`,
+		`if (!saved) m = update(m, {tag: "PropsChanged", Initial: true}, props)[0];`,
+		`if (!Object.is(props.Label, nextProps.Label)) changed = true;`,
+		`if (!Object.is(props.Hint, nextProps.Hint)) changed = true;`,
+		`async function load() {`,
+		`const loaded = await rpc("__gothic_load_Counter", [props], lifetime);`,
+		`load().then(() => { if (lifetime.alive) run(init()); });`,
+	} {
+		if !strings.Contains(string(components), want) {
+			t.Errorf("generated component JS missing %q\n\n%s", want, components)
+		}
+	}
+	app, err := os.ReadFile(filepath.Join(dir, "app_gothic.js"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`import { mountCounter, createCounter } from "./app_components_gothic.js";`,
+		`mountCounter(`,
+		`{Label: "start", Hint: null}`,
+	} {
+		if !strings.Contains(string(app), want) {
+			t.Errorf("generated app JS missing %q\n\n%s", want, app)
 		}
 	}
 }

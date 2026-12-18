@@ -21,7 +21,6 @@ export function mountHomePage(root, __gothicParentDispatch) {
   let m = saved || cloneInitial(INITIAL_HomePage);
   const devSaved = readDevComponentState(root);
   if (devSaved) m = mergeDevState(m, devSaved);
-  const lifetime = createLifetime();
   function emit(msg) {
     if (__gothicParentDispatch && msg != null) __gothicParentDispatch(msg);
   }
@@ -47,9 +46,12 @@ export function mountHomePage(root, __gothicParentDispatch) {
     return null;
   }
 
+  const lifetime = createLifetime();
+
   function dispatch(msg) {
     loop.send(msg);
   }
+
   const loop = createLoop({
     apply(msg) {
       if (!lifetime.alive) return null;
@@ -74,6 +76,7 @@ export function mountHomePage(root, __gothicParentDispatch) {
       runCommand(cmd, lifetime, dispatch);
     },
   });
+
   function run(cmd) {
     return runCommand(cmd, lifetime, dispatch);
   }
@@ -124,7 +127,6 @@ export function mountCounterPage(root, __gothicParentDispatch) {
   let m = saved || cloneInitial(INITIAL_CounterPage);
   const devSaved = readDevComponentState(root);
   if (devSaved) m = mergeDevState(m, devSaved);
-  const lifetime = createLifetime();
   function emit(msg) {
     if (__gothicParentDispatch && msg != null) __gothicParentDispatch(msg);
   }
@@ -150,9 +152,12 @@ export function mountCounterPage(root, __gothicParentDispatch) {
     return null;
   }
 
+  const lifetime = createLifetime();
+
   function dispatch(msg) {
     loop.send(msg);
   }
+
   const loop = createLoop({
     apply(msg) {
       if (!lifetime.alive) return null;
@@ -177,6 +182,7 @@ export function mountCounterPage(root, __gothicParentDispatch) {
       runCommand(cmd, lifetime, dispatch);
     },
   });
+
   function run(cmd) {
     return runCommand(cmd, lifetime, dispatch);
   }
@@ -247,7 +253,6 @@ export function mountProfilePage(root, __gothicParentDispatch) {
   let m = saved || cloneInitial(INITIAL_ProfilePage);
   const devSaved = readDevComponentState(root);
   if (devSaved) m = mergeDevState(m, devSaved);
-  const lifetime = createLifetime();
   function emit(msg) {
     if (__gothicParentDispatch && msg != null) __gothicParentDispatch(msg);
   }
@@ -301,9 +306,12 @@ export function mountProfilePage(root, __gothicParentDispatch) {
     return null;
   }
 
+  const lifetime = createLifetime();
+
   function dispatch(msg) {
     loop.send(msg);
   }
+
   const loop = createLoop({
     apply(msg) {
       if (!lifetime.alive) return null;
@@ -328,6 +336,7 @@ export function mountProfilePage(root, __gothicParentDispatch) {
       runCommand(cmd, lifetime, dispatch);
     },
   });
+
   function run(cmd) {
     return runCommand(cmd, lifetime, dispatch);
   }

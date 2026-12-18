@@ -464,23 +464,36 @@ func (g *gen) emitElementBindings(b *strings.Builder, el *parser.Element) error 
 	return nil
 }
 
-func (g *gen) emitStaticComponent(b *strings.Builder, call *parser.ComponentCall, ctx exprCtx) error {
+type componentCallPlan struct {
+	comp      *generator.Stateful
+	index     int
+	props     string
+	childName string
+	childDef  string
+	childArg  string
+	id        string
+	key       string
+}
+
+func (g *gen) planComponentCall(call *parser.ComponentCall, ctx exprCtx) (*componentCallPlan, error) {
+	if !g.allowNested {
+		return nil, parser.NodeError(call, "move the component to the App view", "stateful component %s cannot be nested inside another stateful component yet", call.Name)
+	}
 	comp := g.stateful[call.Name]
 	if comp == nil {
-		return parser.NodeError(call, "add a //gothic:components directive for the component package", "unknown stateful component %s", call.Name)
+		return nil, parser.NodeError(call, "add a //gothic:components directive for the component package", "unknown stateful component %s", call.Name)
+	}
+	if len(call.Children) > 0 && !comp.AcceptsChildren {
+		return nil, parser.NodeError(call, "add gothic.Children to the component props", "stateful component %s does not accept children", call.Name)
 	}
 	props, err := g.componentProps(comp, call, exprCtx{locals: ctx.locals, pos: call.NodePosition})
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if len(call.Children) > 0 && !comp.AcceptsChildren {
-		return parser.NodeError(call, "add gothic.Children to the component props", "stateful component %s does not accept children", call.Name)
-	}
-	childName, childDef, err := g.childObject(call.Children, ctx)
+	childName, childDef, err := g.childObject(call.Children, exprCtx{locals: ctx.locals, pos: call.NodePosition})
 	if err != nil {
-		return err
+		return nil, err
 	}
-	b.WriteString(childDef)
 	childArg := ""
 	if comp.AcceptsChildren {
 		childArg = "null"
@@ -488,26 +501,59 @@ func (g *gen) emitStaticComponent(b *strings.Builder, call *parser.ComponentCall
 			childArg = childName
 		}
 	}
-	id := hydration.ComponentID(g.slots.Next(hydration.Component))
-	inst := id
-	if g.componentModule {
-		fmt.Fprintf(b, "const %sNode = root.querySelector('[data-gothic-component-id=\"%s\"]');\n", inst, id)
-		fmt.Fprintf(b, "const %s = %s(%sNode%s, %s%s);\n", inst, comp.MountFunc, inst, commaArgs(props), g.parentDispatch, commaArgs(childArg))
-		fmt.Fprintf(b, "if (%sNode) %sNode.__gothicInstances = { %s: %s };\n", inst, inst, jsString(id), inst)
-	} else {
-		mountCall := comp.MountFunc + "(root.querySelector('[data-gothic-component-id=\"" + id + "\"]')"
-		mountCall += commaArgs(props)
-		mountCall += ", dispatch"
-		mountCall += commaArgs(childArg)
-		mountCall += ")"
-		fmt.Fprintf(b, "const %s = %s;\n", inst, mountCall)
+	key := ""
+	if call.Key != nil {
+		key, err = g.expr(call.Key, exprCtx{locals: ctx.locals, pos: call.NodePosition})
+		if err != nil {
+			return nil, err
+		}
 	}
-	update := fmt.Sprintf("%s.updateProps(%s", inst, props)
-	if childName != "" {
-		update += ", " + childName
+	index := g.slots.Next(hydration.Component)
+	return &componentCallPlan{
+		comp:      comp,
+		index:     index,
+		props:     props,
+		childName: childName,
+		childDef:  childDef,
+		childArg:  childArg,
+		id:        hydration.ComponentID(index),
+		key:       key,
+	}, nil
+}
+
+func (p *componentCallPlan) create() string {
+	return fmt.Sprintf("%s(%s%s%s)", p.comp.CreateFunc, jsString(p.id), commaArgs(p.props), commaArgs(p.childArg))
+}
+
+func (p *componentCallPlan) mount(root, parentDispatch string) string {
+	return fmt.Sprintf("%s(%s%s, %s%s)", p.comp.MountFunc, root, commaArgs(p.props), parentDispatch, commaArgs(p.childArg))
+}
+
+func (p *componentCallPlan) update(inst string) string {
+	update := fmt.Sprintf("%s.updateProps(%s", inst, p.props)
+	if p.childName != "" {
+		update += ", " + p.childName
 	}
 	update += ");"
-	g.componentUpdates = append(g.componentUpdates, update)
+	return update
+}
+
+func (g *gen) emitStaticComponent(b *strings.Builder, call *parser.ComponentCall, ctx exprCtx) error {
+	plan, err := g.planComponentCall(call, ctx)
+	if err != nil {
+		return err
+	}
+	b.WriteString(plan.childDef)
+	inst := plan.id
+	if g.componentModule {
+		fmt.Fprintf(b, "const %sNode = root.querySelector('[data-gothic-component-id=\"%s\"]');\n", inst, plan.id)
+		fmt.Fprintf(b, "const %s = %s;\n", inst, plan.mount(inst+"Node", g.parentDispatch))
+		fmt.Fprintf(b, "if (%sNode) %sNode.__gothicInstances = { %s: %s };\n", inst, inst, jsString(plan.id), inst)
+	} else {
+		wrapper := "root.querySelector('[data-gothic-component-id=\"" + plan.id + "\"]')"
+		fmt.Fprintf(b, "const %s = %s;\n", inst, plan.mount(wrapper, "dispatch"))
+	}
+	g.componentUpdates = append(g.componentUpdates, plan.update(inst))
 	return nil
 }
 
@@ -674,10 +720,6 @@ func (g *gen) forCall(f *parser.For, idx int) (string, error) {
 }
 
 func (g *gen) forComponentCall(f *parser.For, call *parser.ComponentCall, idx int) (string, error) {
-	comp := g.stateful[call.Name]
-	if comp == nil {
-		return "", parser.NodeError(call, "add a //gothic:components directive for the component package", "unknown stateful component %s", call.Name)
-	}
 	renderName := fmt.Sprintf("renderList%d", idx)
 	savedSlots := g.slots.Snapshot()
 	savedVarN := g.varN
@@ -687,60 +729,33 @@ func (g *gen) forComponentCall(f *parser.For, call *parser.ComponentCall, idx in
 		g.slots.Restore(savedSlots)
 		g.varN = savedVarN
 	}()
-	compID := hydration.ComponentID(g.slots.Next(hydration.Component))
 	indexName := f.Key
 	if indexName == "" || indexName == "_" {
 		indexName = fmt.Sprintf("__i%d", idx)
 	}
 	locals := map[string]bool{f.Value: true, indexName: true}
-	props, err := g.componentProps(comp, call, exprCtx{locals: locals, pos: call.NodePosition})
+	plan, err := g.planComponentCall(call, exprCtx{locals: locals, pos: call.NodePosition})
 	if err != nil {
 		return "", err
 	}
-	if len(call.Children) > 0 && !comp.AcceptsChildren {
-		return "", parser.NodeError(call, "add gothic.Children to the component props", "stateful component %s does not accept children", call.Name)
-	}
-	childName, childDef, err := g.childObject(call.Children, exprCtx{locals: locals, pos: call.NodePosition})
-	if err != nil {
-		return "", err
-	}
-	childArg := ""
-	if comp.AcceptsChildren {
-		childArg = "null"
-		if childName != "" {
-			childArg = childName
-		}
-	}
-	keyExpr := ""
-	if call.Key != nil {
-		keyExpr, err = g.expr(call.Key, exprCtx{locals: locals, pos: call.NodePosition})
-		if err != nil {
-			return "", err
-		}
-	}
-
-	update := fmt.Sprintf("inst.updateProps(%s", props)
-	if childName != "" {
-		update += ", " + childName
-	}
-	update += ");"
+	update := plan.update("inst")
 
 	var b strings.Builder
 	fmt.Fprintf(&b, "const %s = __bind.list(%s, (%s, %s) => {\n", renderName, markerJS(idx), f.Value, indexName)
-	b.WriteString(indentJS(childDef, "  "))
-	fmt.Fprintf(&b, "  const node = %s(%s%s%s);\n", comp.CreateFunc, jsString(compID), commaArgs(props), commaArgs(childArg))
-	if keyExpr != "" {
-		fmt.Fprintf(&b, "  node.setAttribute(\"data-gothic-key\", String(%s));\n", keyExpr)
+	b.WriteString(indentJS(plan.childDef, "  "))
+	fmt.Fprintf(&b, "  const node = %s;\n", plan.create())
+	if plan.key != "" {
+		fmt.Fprintf(&b, "  node.setAttribute(\"data-gothic-key\", String(%s));\n", plan.key)
 	}
-	fmt.Fprintf(&b, "  const inst = %s(node%s, %s%s);\n", comp.MountFunc, commaArgs(props), g.parentDispatch, commaArgs(childArg))
-	fmt.Fprintf(&b, "  node.__gothicInstances = { %s: inst };\n", jsString(compID))
+	fmt.Fprintf(&b, "  const inst = %s;\n", plan.mount("node", g.parentDispatch))
+	fmt.Fprintf(&b, "  node.__gothicInstances = { %s: inst };\n", jsString(plan.id))
 	b.WriteString("  return node;\n}, (node, " + f.Value + ", " + indexName + ") => {\n")
-	b.WriteString(indentJS(childDef, "  "))
-	fmt.Fprintf(&b, "  let inst = node.__gothicInstances && node.__gothicInstances[%s];\n", jsString(compID))
-	fmt.Fprintf(&b, "  if (!inst) {\n    inst = %s(node%s, %s%s);\n    node.__gothicInstances = { %s: inst };\n  } else {\n    %s\n  }\n", comp.MountFunc, commaArgs(props), g.parentDispatch, commaArgs(childArg), jsString(compID), update)
+	b.WriteString(indentJS(plan.childDef, "  "))
+	fmt.Fprintf(&b, "  let inst = node.__gothicInstances && node.__gothicInstances[%s];\n", jsString(plan.id))
+	fmt.Fprintf(&b, "  if (!inst) {\n    inst = %s;\n    node.__gothicInstances = { %s: inst };\n  } else {\n    %s\n  }\n", plan.mount("node", g.parentDispatch), jsString(plan.id), update)
 	b.WriteString("}")
-	if keyExpr != "" {
-		fmt.Fprintf(&b, ", (%s, %s) => String(%s)", f.Value, indexName, keyExpr)
+	if plan.key != "" {
+		fmt.Fprintf(&b, ", (%s, %s) => String(%s)", f.Value, indexName, plan.key)
 	}
 	b.WriteString(");\n")
 
@@ -849,69 +864,38 @@ func (g *gen) ifArgs(idx int, n *parser.If, ctx exprCtx) (string, error) {
 // placeholder for the scope that contains the component wrapper.
 func (g *gen) componentCallCode(call *parser.ComponentCall, ctx exprCtx) (string, string, string, error) {
 	ctx.pos = call.NodePosition
-	if !g.allowNested {
-		return "", "", "", parser.NodeError(call, "move the component to the App view", "stateful component %s cannot be nested inside another stateful component yet", call.Name)
-	}
-	comp := g.stateful[call.Name]
-	if comp == nil {
-		return "", "", "", parser.NodeError(call, "add a //gothic:components directive for the component package", "unknown stateful component %s", call.Name)
-	}
-	if len(call.Children) > 0 && !comp.AcceptsChildren {
-		return "", "", "", parser.NodeError(call, "add gothic.Children to the component props", "stateful component %s does not accept children", call.Name)
-	}
-	props, err := g.componentProps(comp, call, ctx)
+	plan, err := g.planComponentCall(call, ctx)
 	if err != nil {
 		return "", "", "", err
 	}
-	childName, childDef, err := g.childObject(call.Children, ctx)
-	if err != nil {
-		return "", "", "", err
-	}
-	childArg := ""
-	if comp.AcceptsChildren {
-		childArg = "null"
-		if childName != "" {
-			childArg = childName
-		}
-	}
-	componentIndex := g.slots.Next(hydration.Component)
-	id := hydration.ComponentID(componentIndex)
-	tag := fmt.Sprintf("gc%d", componentIndex+1)
+	tag := fmt.Sprintf("gc%d", plan.index+1)
 	nodeName := tag + "Node"
 	instName := tag + "Inst"
 	varName := fmt.Sprintf("e%d", g.varN)
 	g.varN++
 
 	var build strings.Builder
-	build.WriteString(childDef)
-	fmt.Fprintf(&build, "const %s = %s(%s%s%s);\n", varName, comp.CreateFunc, jsString(id), commaArgs(props), commaArgs(childArg))
-	if call.Key != nil {
-		key, err := g.expr(call.Key, ctx)
-		if err != nil {
-			return "", "", "", err
-		}
-		fmt.Fprintf(&build, "%s.setAttribute(\"data-gothic-key\", String(%s));\n", varName, key)
+	build.WriteString(plan.childDef)
+	fmt.Fprintf(&build, "const %s = %s;\n", varName, plan.create())
+	if plan.key != "" {
+		fmt.Fprintf(&build, "%s.setAttribute(\"data-gothic-key\", String(%s));\n", varName, plan.key)
 	}
 
-	update := fmt.Sprintf("%s.updateProps(%s", instName, props)
-	if childName != "" {
-		update += ", " + childName
-	}
-	update += ");"
+	update := plan.update(instName)
 	bind := fmt.Sprintf(`%sconst %s = __ROOT__.querySelector('[data-gothic-component-id="%s"]');
 let %s = %s && %s.__gothicInstances && %s.__gothicInstances[%s];
 if (!%s) {
-  %s = %s(%s%s, __GOTHIC_DISPATCH__%s);
+  %s = %s;
   %s.__gothicInstances = { %s: %s };
 } else {
   %s
 }`,
-		childDef,
-		nodeName, id,
-		instName, nodeName, nodeName, nodeName, jsString(id),
+		plan.childDef,
+		nodeName, plan.id,
+		instName, nodeName, nodeName, nodeName, jsString(plan.id),
 		instName,
-		instName, comp.MountFunc, nodeName, commaArgs(props), commaArgs(childArg),
-		nodeName, jsString(id), instName,
+		instName, plan.mount(nodeName, "__GOTHIC_DISPATCH__"),
+		nodeName, jsString(plan.id), instName,
 		update)
 
 	bind = strings.ReplaceAll(bind, "__GOTHIC_DISPATCH__", g.parentDispatch)
@@ -1225,27 +1209,32 @@ func (g *gen) emitRender(b *strings.Builder) {
 	b.WriteString("}\n\n")
 }
 
-func (g *gen) emitDispatch(b *strings.Builder) {
-	sync := ""
-	manager := ""
-	if g.app.Subscriptions != nil {
-		sync = "    subscriptionManager.sync(subscriptions(model));\n"
-		manager = "const subscriptionManager = createSubscriptions(lifetime, dispatch);\n\n"
-	}
-	fmt.Fprintf(b, `const lifetime = createLifetime();
-
-function dispatch(msg) {
-  loop.send(msg);
+type loopScaffold struct {
+	applyGuard    string
+	applyCall     string
+	modelVar      string
+	devWrite      string
+	syncApply     string
+	renderBody    string
+	subscriptions bool
 }
 
-%sconst loop = createLoop({
-  apply(msg) {
-    const result = update(model, msg);
-    model = result[0];
-    writeDevState(%s, model);
-%s    return result[1];
-  },
-  onError(err, phase, msg) {
+func emitRuntimeLoop(b *strings.Builder, opts loopScaffold) {
+	b.WriteString("const lifetime = createLifetime();\n\n")
+	b.WriteString("function dispatch(msg) {\n  loop.send(msg);\n}\n\n")
+	if opts.subscriptions {
+		b.WriteString("const subscriptionManager = createSubscriptions(lifetime, dispatch);\n\n")
+	}
+	b.WriteString("const loop = createLoop({\n  apply(msg) {\n")
+	if opts.applyGuard != "" {
+		fmt.Fprintf(b, "    %s\n", opts.applyGuard)
+	}
+	fmt.Fprintf(b, "    const result = %s;\n    %s = result[0];\n    %s\n", opts.applyCall, opts.modelVar, opts.devWrite)
+	if opts.syncApply != "" {
+		fmt.Fprintf(b, "    %s\n", opts.syncApply)
+	}
+	b.WriteString("    return result[1];\n  },\n")
+	b.WriteString(`  onError(err, phase, msg) {
     if (phase === "update" && !(msg && msg.tag === "RuntimeError")) {
       if (globalThis.__gothicDev && typeof console !== "undefined") console.error("gothic: update failed", err);
       dispatch({tag: "RuntimeError", Phase: phase, Message: errorMessage(err)});
@@ -1254,18 +1243,28 @@ function dispatch(msg) {
     reportRuntimeError(err, phase);
   },
   render() {
-    if (root) render(model);
-  },
-  run(cmd) {
-    runCommand(cmd, lifetime, dispatch);
-  },
-});
-
-function run(cmd) {
-  return runCommand(cmd, lifetime, dispatch);
+`)
+	if opts.renderBody != "" {
+		b.WriteString(indentJS(opts.renderBody, "    "))
+		b.WriteString("\n")
+	}
+	b.WriteString("  },\n  run(cmd) {\n    runCommand(cmd, lifetime, dispatch);\n  },\n});\n\n")
+	b.WriteString("function run(cmd) {\n  return runCommand(cmd, lifetime, dispatch);\n}\n")
 }
 
-`, manager, jsString(g.rootID), sync)
+func (g *gen) emitDispatch(b *strings.Builder) {
+	sync := ""
+	if g.app.Subscriptions != nil {
+		sync = "subscriptionManager.sync(subscriptions(model));"
+	}
+	emitRuntimeLoop(b, loopScaffold{
+		applyCall:     "update(model, msg)",
+		modelVar:      "model",
+		devWrite:      fmt.Sprintf("writeDevState(%s, model);", jsString(g.rootID)),
+		syncApply:     sync,
+		renderBody:    "if (root) render(model);",
+		subscriptions: g.app.Subscriptions != nil,
+	})
 }
 
 func (g *gen) emitInit(b *strings.Builder) error {
@@ -2809,7 +2808,6 @@ func GenerateComponents(components []*generator.Stateful, opts Options) ([]byte,
 		}
 		fmt.Fprintf(&b, "  const devSaved = readDevComponentState(root);\n")
 		fmt.Fprintf(&b, "  if (devSaved) %s = mergeDevState(%s, devSaved);\n", modelName, modelName)
-		b.WriteString("  const lifetime = createLifetime();\n")
 		b.WriteString("  function emit(msg) {\n    if (__gothicParentDispatch && msg != null) __gothicParentDispatch(msg);\n  }\n")
 		fmt.Fprintf(&b, "  const __bind = createBindings(root, %t);\n", g.skipComponents())
 		b.WriteString(indentJS(bindings.String(), "  "))
@@ -2833,40 +2831,21 @@ func GenerateComponents(components []*generator.Stateful, opts Options) ([]byte,
 		if updatePropParam != "" {
 			dispatchArgs += ", props"
 		}
-		fmt.Fprintf(&b, "  function dispatch(msg) {\n    loop.send(msg);\n  }\n")
-		syncManager := ""
 		syncApply := ""
 		if comp.App.Subscriptions != nil {
-			syncManager = "  const subscriptionManager = createSubscriptions(lifetime, dispatch);\n"
-			syncApply = fmt.Sprintf("      subscriptionManager.sync(subscriptions(%s));\n", modelName)
+			syncApply = fmt.Sprintf("subscriptionManager.sync(subscriptions(%s));", modelName)
 		}
-		b.WriteString(syncManager)
-		fmt.Fprintf(&b, `  const loop = createLoop({
-    apply(msg) {
-      if (!lifetime.alive) return null;
-      const result = update(%s);
-      %s = result[0];
-      writeDevComponentState(root, %s);
-%s      return result[1];
-    },
-    onError(err, phase, msg) {
-      if (phase === "update" && !(msg && msg.tag === "RuntimeError")) {
-        if (globalThis.__gothicDev && typeof console !== "undefined") console.error("gothic: update failed", err);
-        dispatch({tag: "RuntimeError", Phase: phase, Message: errorMessage(err)});
-        return;
-      }
-      reportRuntimeError(err, phase);
-    },
-    render() {
-      if (!lifetime.alive) return;
-      render(%s);
-    },
-    run(cmd) {
-      runCommand(cmd, lifetime, dispatch);
-    },
-  });
-`, dispatchArgs, modelName, modelName, syncApply, modelName)
-		b.WriteString("  function run(cmd) {\n    return runCommand(cmd, lifetime, dispatch);\n  }\n")
+		var loop strings.Builder
+		emitRuntimeLoop(&loop, loopScaffold{
+			applyGuard:    "if (!lifetime.alive) return null;",
+			applyCall:     fmt.Sprintf("update(%s)", dispatchArgs),
+			modelVar:      modelName,
+			devWrite:      fmt.Sprintf("writeDevComponentState(root, %s);", modelName),
+			syncApply:     syncApply,
+			renderBody:    fmt.Sprintf("if (!lifetime.alive) return;\nrender(%s);", modelName),
+			subscriptions: comp.App.Subscriptions != nil,
+		})
+		b.WriteString(indentJS(loop.String(), "  "))
 		hasLoad := comp.App != nil && comp.App.Load != nil && !comp.External
 		if hasLoad {
 			loadArgs := ""
