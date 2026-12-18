@@ -76,7 +76,7 @@ func TestLanding(t *testing.T) {
 	for _, want := range []string{
 		"<!doctype html>",
 		"<title>Gothic · the UI part of your Go app</title>",
-		`<meta name="description" content="Gothic is the UI part of a full-stack Go app.`,
+		`<meta name="description" content="Gothic is for building frontends in Go`,
 		`<meta property="og:image" content="` + ts.URL + `/og.png?v=`,
 		`<link rel="icon" href="/gothic-mark.svg" type="image/svg+xml">`,
 		`<link rel="stylesheet" href="/style.css?v=`,
@@ -97,7 +97,7 @@ func TestLanding(t *testing.T) {
 			t.Errorf("landing missing %q", want)
 		}
 	}
-	for _, unwanted := range []string{`id="development"`, `id="ui-kit"`, `href="/guide/long-lists"`, `href="/guide/architecture"`} {
+	for _, unwanted := range []string{`id="a-taste"`, `id="development"`, `id="ui-kit"`, `href="/guide/long-lists"`, `href="/guide/architecture"`} {
 		if strings.Contains(html, unwanted) {
 			t.Errorf("landing still contains %q", unwanted)
 		}
@@ -392,9 +392,9 @@ func TestTasteDemo(t *testing.T) {
 	}
 	codeAt := strings.Index(home, `class="code"`)
 	demoAt := strings.Index(home, `class="demo"`)
-	componentsAt := strings.Index(home, `id="components"`)
-	if codeAt < 0 || demoAt < codeAt || (componentsAt >= 0 && demoAt > componentsAt) {
-		t.Errorf("demo is not rendered below the A taste code block")
+	proceduresAt := strings.Index(home, `id="procedures"`)
+	if codeAt < 0 || demoAt < codeAt || (proceduresAt >= 0 && demoAt > proceduresAt) {
+		t.Errorf("demo is not rendered below the first example code block")
 	}
 	if strings.Contains(home, `<script type="module"`) {
 		t.Errorf("docs landing page should not ship a gothic module script")

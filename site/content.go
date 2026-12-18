@@ -154,9 +154,11 @@ func newSite(fsys fs.FS, list []Source, ref string) (*Site, error) {
 				page.Code[i] = highlight(block.Code, block.Lang)
 			}
 		}
-		if index, ok := tasteDemoBlock(page.Doc); ok {
-			page.HasDemo = true
-			page.DemoAfter = index
+		if route == "/" {
+			if index, ok := tasteDemoBlock(page.Doc); ok {
+				page.HasDemo = true
+				page.DemoAfter = index
+			}
 		}
 	}
 
@@ -290,16 +292,11 @@ func (s *Site) notFound() Model {
 	}
 }
 
-// tasteDemoBlock finds the code block under the "A taste" heading so the
-// landing page can render the live demo directly below it.
+// tasteDemoBlock finds the first code block on the landing page so it can
+// render the live demo directly below it.
 func tasteDemoBlock(doc markdown.Document) (int, bool) {
-	inTaste := false
 	for i, block := range doc.Blocks {
-		if block.Kind == markdown.KindHeading {
-			inTaste = markdown.Plain(block.Spans) == "A taste"
-			continue
-		}
-		if inTaste && block.Kind == markdown.KindCode {
+		if block.Kind == markdown.KindCode {
 			return i, true
 		}
 	}

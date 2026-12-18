@@ -2,11 +2,8 @@
   <img src="assets/gothic-wordmark.svg" alt="Gothic" width="260">
 </p>
 
-Gothic is the UI part of a full-stack Go app. It gives you the pieces you would
-otherwise use Next.js for: server rendering, hydration, client state, typed
-server functions, documents, and assets. Add it to the backend you already run.
-
-## A taste
+Gothic is for building frontends in Go with a familiar Model-View-Update pattern
+inspired by Charmbracelet's Bubble Tea.
 
 ```go
 package app
@@ -44,29 +41,38 @@ func (m Model) View() gothic.Component {
 }
 ```
 
-## How it works
+Your Go views and update loop render on the server and compile to a small
+JavaScript module for the browser, so pages load as server-rendered HTML and
+then hydrate. Updates patch the DOM directly, with no virtual DOM.
 
-Views are ordinary Go functions that build HTML with `github.com/metruzanca/gothic/html`, with attributes and events in `html/attr` and `html/event`.
-One build renders on the server and compiles `Init`, `Update`, commands, and the
-view to JavaScript for the browser. There is no custom template syntax, no
-WebAssembly, and no npm on the happy path.
+## Procedures
 
-`go build` checks views like any other Go code. `gothic generate .` emits only
-the client JavaScript module and a small Go glue file for embed registration,
-procedure registration, and client procedure stubs.
-
-Render it from any handler:
+Procedures are typed server functions called from the browser. Declare them on
+one interface:
 
 ```go
-s := gothic.NewApp(Model{})
-
-mux.Handle("GET /_gothic/{path...}", gothic.Assets())
-mux.HandleFunc("GET /{path...}", func(w http.ResponseWriter, r *http.Request) {
-	if err := s.RenderDocument(w, r, gothic.DefaultDocument()); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-	}
-})
+type Procedures interface {
+	gothic.RPCService
+	IncrementServer(ctx context.Context) (int, error)
+}
 ```
+
+`gothic generate .` creates the typed `IncrementServer()` stub. Call it from
+`Update` inside a command:
+
+```go
+case IncrementOnServer:
+	return m, func() gothic.Msg {
+		count, err := IncrementServer()
+		if err != nil {
+			return ServerFailed{Message: err.Error()}
+		}
+		return ServerIncremented{Count: count}
+	}
+```
+
+See the [procedures guide](docs/guide/06-procedures.md) for the server side and
+host wiring.
 
 ## Keep your backend
 
@@ -89,25 +95,6 @@ a router, or an auth system. There are two ways to integrate it:
   keyed lists directly.
 - **For humans and AI agents** Explicit data flow, readable output, and errors
   with source context and hints.
-
-## Components
-
-Pure components are regular Go functions taking props and returning a
-`gothic.Component`:
-
-```go
-func Badge(props BadgeProps, children ...gothic.Component) gothic.Component {
-	return html.Span(
-		html.Attr{attr.Class("badge")},
-		html.Text(props.Text),
-		html.Children(children...),
-	)
-}
-```
-
-Stateful components are islands: a model type with `Init`, `Update`, `Load`,
-and `View` methods, plus a constructor that calls `html.Island` or
-`html.IslandProps`.
 
 ## Examples
 

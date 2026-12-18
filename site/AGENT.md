@@ -6,14 +6,17 @@ a gothic app mounted on a plain `net/http` mux in `main.go`.
 
 ## Positioning
 
-The landing page must make the integration model obvious before anything else:
-gothic is the UI part of a full-stack Go app, the pieces you would otherwise
-use Next.js for (server rendering, hydration, client state, typed server
-functions, documents, assets), and you add it to the backend you already run.
-Name the two paths: Laravel Go through `gothic/laravel` when you want sessions,
-auth, and framework conventions handled, or your own chi or `net/http` backend
-when you want a minimal Go stack. Never describe gothic as batteries-included or
-as a framework you swap your server for.
+The landing page opens by framing gothic as a way to build frontends in Go with
+a Model-View-Update pattern inspired by Charmbracelet's Bubble Tea. It shows a
+small counter example, explains that the app renders on the server and compiles
+to JavaScript for the browser (SSR and hydration), then briefly shows typed
+server procedures. Keep the overview high level and link to the docs for
+details; do not list expected pieces like documents or assets.
+
+Name the two integration paths: Laravel Go through `gothic/laravel` when you
+want sessions, auth, and framework conventions handled, or your own chi or
+`net/http` backend when you want a minimal Go stack. Never describe gothic as
+batteries-included or as a framework you swap your server for.
 
 ## Content
 
@@ -33,9 +36,9 @@ maintainer and developer docs, including ADRs, and can differ from the site.
 - Edit links point at the main `gothic` repository. At deploy time the ref comes
   from `RAILWAY_GIT_COMMIT_SHA` when present, otherwise the module version.
 
-The landing page detects the code block under the `A taste` heading and embeds
-the live `/taste` counter demo below it. The demo is the real gothic app in
-`taste/` with a client counter; docs pages stay static.
+The landing page embeds the live `/taste` counter demo below its first code
+block. The demo is the real gothic app in `taste/` with a client counter; docs
+pages stay static.
 
 ## Writing pages
 

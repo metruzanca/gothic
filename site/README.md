@@ -25,9 +25,8 @@ The markdown in `site/content/` is embedded into the binary with `//go:embed`,
 so the built site has no runtime file dependency. Tests run against the embedded
 content and use in-memory fixtures for isolated cases.
 
-The landing page detects the code block under the `A taste` heading and embeds
-the live `/taste` counter demo below it. The demo is a real gothic app in
-`taste/`; docs pages stay static.
+The landing page embeds the live `/taste` counter demo below its first code
+block. The demo is a real gothic app in `taste/`; docs pages stay static.
 
 ## Deployment
 
