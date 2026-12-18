@@ -1,0 +1,154 @@
+{
+  "fixed": [
+    {
+      "name": "top",
+      "scrollTop": 0,
+      "rowHeight": 36,
+      "viewportHeight": 432,
+      "total": 5000,
+      "want": { "Start": 0, "Count": 12, "Top": 0, "Bottom": 179568 }
+    },
+    {
+      "name": "snapped",
+      "scrollTop": 3600,
+      "rowHeight": 36,
+      "viewportHeight": 432,
+      "total": 5000,
+      "want": { "Start": 100, "Count": 12, "Top": 3600, "Bottom": 175968 }
+    },
+    {
+      "name": "between rows",
+      "scrollTop": 3610,
+      "rowHeight": 36,
+      "viewportHeight": 432,
+      "total": 5000,
+      "want": { "Start": 100, "Count": 12, "Top": 3600, "Bottom": 175968 }
+    },
+    {
+      "name": "negative",
+      "scrollTop": -50,
+      "rowHeight": 36,
+      "viewportHeight": 432,
+      "total": 5000,
+      "want": { "Start": 0, "Count": 12, "Top": 0, "Bottom": 179568 }
+    },
+    {
+      "name": "end",
+      "scrollTop": 999999,
+      "rowHeight": 36,
+      "viewportHeight": 432,
+      "total": 5000,
+      "want": { "Start": 4988, "Count": 12, "Top": 179568, "Bottom": 0 }
+    },
+    {
+      "name": "short list",
+      "scrollTop": 0,
+      "rowHeight": 36,
+      "viewportHeight": 432,
+      "total": 5,
+      "want": { "Start": 0, "Count": 5, "Top": 0, "Bottom": 0 }
+    },
+    {
+      "name": "empty",
+      "scrollTop": 0,
+      "rowHeight": 36,
+      "viewportHeight": 432,
+      "total": 0,
+      "want": { "Start": 0, "Count": 0, "Top": 0, "Bottom": 0 }
+    },
+    {
+      "name": "bad row height",
+      "scrollTop": 0,
+      "rowHeight": 0,
+      "viewportHeight": 432,
+      "total": 10,
+      "want": { "Start": 0, "Count": 0, "Top": 0, "Bottom": 0 }
+    },
+    {
+      "name": "tiny viewport",
+      "scrollTop": 0,
+      "rowHeight": 36,
+      "viewportHeight": 10,
+      "total": 10,
+      "want": { "Start": 0, "Count": 1, "Top": 0, "Bottom": 324 }
+    }
+  ],
+  "variable": [
+    {
+      "name": "top",
+      "heights": { "0": 50, "1": 30 },
+      "estimate": 40,
+      "scrollTop": 0,
+      "viewportHeight": 100,
+      "total": 4,
+      "want": { "Start": 0, "Count": 2, "Top": 0, "Bottom": 80 }
+    },
+    {
+      "name": "middle",
+      "heights": { "0": 50, "1": 30 },
+      "estimate": 40,
+      "scrollTop": 60,
+      "viewportHeight": 100,
+      "total": 4,
+      "want": { "Start": 1, "Count": 2, "Top": 50, "Bottom": 40 }
+    },
+    {
+      "name": "end",
+      "heights": { "0": 50, "1": 30 },
+      "estimate": 40,
+      "scrollTop": 999,
+      "viewportHeight": 100,
+      "total": 4,
+      "want": { "Start": 3, "Count": 1, "Top": 120, "Bottom": 0 }
+    },
+    {
+      "name": "empty",
+      "heights": { "0": 50, "1": 30 },
+      "estimate": 40,
+      "scrollTop": 0,
+      "viewportHeight": 100,
+      "total": 0,
+      "want": { "Start": 0, "Count": 0, "Top": 0, "Bottom": 0 }
+    },
+    {
+      "name": "default estimate",
+      "heights": {},
+      "estimate": 0,
+      "scrollTop": 0,
+      "viewportHeight": 100,
+      "total": 3,
+      "want": { "Start": 0, "Count": 2, "Top": 0, "Bottom": 40 }
+    },
+    {
+      "name": "measured row",
+      "heights": { "2": 120 },
+      "estimate": 40,
+      "scrollTop": 80,
+      "viewportHeight": 100,
+      "total": 5,
+      "want": { "Start": 2, "Count": 1, "Top": 80, "Bottom": 80 }
+    }
+  ],
+  "rows": [
+    {
+      "name": "fixed mode",
+      "heights": null,
+      "rowHeight": 36,
+      "estimate": 40,
+      "scrollTop": 3600,
+      "viewportHeight": 432,
+      "total": 5000,
+      "want": { "Start": 100, "Count": 12, "Top": 3600, "Bottom": 175968 }
+    },
+    {
+      "name": "variable mode",
+      "heights": { "0": 50 },
+      "rowHeight": 0,
+      "estimate": 40,
+      "scrollTop": 0,
+      "viewportHeight": 100,
+      "total": 4,
+      "want": { "Start": 0, "Count": 2, "Top": 0, "Bottom": 80 }
+    }
+  ]
+}

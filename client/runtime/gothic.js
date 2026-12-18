@@ -859,8 +859,12 @@ function decodeRouteSegment(value) {
   }
 }
 
+export function decodePath(value) {
+  return String(value ?? "").split("/").map(decodeRouteSegment).join("/");
+}
+
 function routeSegments(value) {
-  return String(value ?? "").split("/").map(decodeRouteSegment);
+  return String(value ?? "").split("/");
 }
 
 export function routeParams(pattern, path) {
@@ -871,8 +875,9 @@ export function routeParams(pattern, path) {
   for (let i = 0; i < patternParts.length; i++) {
     const part = patternParts[i];
     if (part.startsWith("*")) {
-      if (i !== patternParts.length - 1) return null;
-      params[part.slice(1)] = pathParts.slice(pi).join("/");
+      const name = part.slice(1);
+      if (name === "" || i !== patternParts.length - 1) return null;
+      params[name] = pathParts.slice(pi).join("/");
       pi = pathParts.length;
       continue;
     }

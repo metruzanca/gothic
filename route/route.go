@@ -7,6 +7,10 @@
 // included. The matching and building rules are shared by the server and the
 // generated client JavaScript.
 //
+// Params takes a decoded path such as r.URL.Path. Generated clients decode each
+// location path segment before dispatching LocationChanged. Build returns a
+// percent-encoded path.
+//
 //	params := route.Params("/todos/:id", r.URL.Path)
 //	if params != nil {
 //		id := params["id"]
@@ -21,8 +25,8 @@ import (
 	"strings"
 )
 
-// Params matches path against pattern and returns the captured segments. It
-// returns nil when the paths do not match.
+// Params matches decoded path against pattern and returns the captured
+// segments. It returns nil when the paths do not match.
 func Params(pattern, path string) map[string]string {
 	patternParts := strings.Split(pattern, "/")
 	pathParts := strings.Split(path, "/")

@@ -16,7 +16,7 @@ import (
 	"github.com/metruzanca/gothic/parser"
 )
 
-const appRuntimeImport = `import { attr, classToggle, createLifetime, createLoop, createSubscriptions, dialog, entries, errorMessage, focus, ifBlock, len, list, on, popover, px, readState, registerApp, reportRuntimeError, roving, runCommand, scroll, rpc, routeParams, routeBuild, visitClick, text, virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState }`
+const appRuntimeImport = `import { attr, classToggle, createLifetime, createLoop, createSubscriptions, decodePath, dialog, entries, errorMessage, focus, ifBlock, len, list, on, popover, px, readState, registerApp, reportRuntimeError, roving, runCommand, scroll, rpc, routeParams, routeBuild, visitClick, text, virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState }`
 
 const appSrc = `package app
 
@@ -612,7 +612,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 		`window.addEventListener("popstate"`,
 		`dispatch(locationMessage());`,
 		`history.pushState(null, "", path);`,
-		`Path: window.location.pathname`,
+		`Path: decodePath(window.location.pathname)`,
 		`Query: window.location.search`,
 		`Hash: window.location.hash`,
 	} {

@@ -85,7 +85,7 @@ func TestTodoApp(t *testing.T) {
 	for _, want := range []string{
 		`from "../runtime.js";`,
 		`window.addEventListener("popstate"`,
-		`{tag: "LocationChanged", Path: window.location.pathname, Query: window.location.search, Hash: window.location.hash}`,
+		`{tag: "LocationChanged", Path: decodePath(window.location.pathname), Query: window.location.search, Hash: window.location.hash}`,
 		`list(root, "0", (todo, i) => {`,
 		`(todo, i) => String(todo.ID)`,
 		`event.key === "Enter"`,

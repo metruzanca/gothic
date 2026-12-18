@@ -41,6 +41,9 @@ href, err := route.Build("/todos/:id", "id", "42")
 
 `:name` captures one non-empty segment, `:name?` is an optional trailing
 segment, and `*name` as the final segment captures the rest of the path.
+`Params` takes a decoded path such as `r.URL.Path`; the client decodes location
+path segments before dispatching `LocationChanged`. `Build` returns an encoded
+path.
 
 ## Soft page visits
 

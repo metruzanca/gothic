@@ -1,0 +1,238 @@
+{
+  "params": [
+    {
+      "name": "root",
+      "pattern": "/",
+      "path": "/",
+      "matched": true,
+      "want": {}
+    },
+    {
+      "name": "static match",
+      "pattern": "/about",
+      "path": "/about",
+      "matched": true,
+      "want": {}
+    },
+    {
+      "name": "static mismatch",
+      "pattern": "/about",
+      "path": "/contact",
+      "matched": false
+    },
+    {
+      "name": "single capture",
+      "pattern": "/todos/:id",
+      "path": "/todos/42",
+      "matched": true,
+      "want": {
+        "id": "42"
+      }
+    },
+    {
+      "name": "missing capture",
+      "pattern": "/todos/:id",
+      "path": "/todos/",
+      "matched": false
+    },
+    {
+      "name": "extra segment",
+      "pattern": "/todos/:id",
+      "path": "/todos/1/2",
+      "matched": false
+    },
+    {
+      "name": "two captures",
+      "pattern": "/users/:name/posts/:post",
+      "path": "/users/ada/posts/7",
+      "matched": true,
+      "want": {
+        "name": "ada",
+        "post": "7"
+      }
+    },
+    {
+      "name": "missing second capture",
+      "pattern": "/users/:name/posts/:post",
+      "path": "/users/ada/posts",
+      "matched": false
+    },
+    {
+      "name": "missing trailing segment",
+      "pattern": "/todos/:id",
+      "path": "/todos",
+      "matched": false
+    },
+    {
+      "name": "optional omitted",
+      "pattern": "/blog/:slug?",
+      "path": "/blog",
+      "matched": true,
+      "want": {}
+    },
+    {
+      "name": "optional provided",
+      "pattern": "/blog/:slug?",
+      "path": "/blog/hello",
+      "matched": true,
+      "want": {
+        "slug": "hello"
+      }
+    },
+    {
+      "name": "optional trailing slash",
+      "pattern": "/blog/:slug?",
+      "path": "/blog/",
+      "matched": true,
+      "want": {}
+    },
+    {
+      "name": "two optional omitted",
+      "pattern": "/archive/:year?/:month?",
+      "path": "/archive",
+      "matched": true,
+      "want": {}
+    },
+    {
+      "name": "one optional capture",
+      "pattern": "/archive/:year?/:month?",
+      "path": "/archive/2026",
+      "matched": true,
+      "want": {
+        "year": "2026"
+      }
+    },
+    {
+      "name": "two optional captures",
+      "pattern": "/archive/:year?/:month?",
+      "path": "/archive/2026/12",
+      "matched": true,
+      "want": {
+        "year": "2026",
+        "month": "12"
+      }
+    },
+    {
+      "name": "wildcard path",
+      "pattern": "/files/*path",
+      "path": "/files/a/b.txt",
+      "matched": true,
+      "want": {
+        "path": "a/b.txt"
+      }
+    },
+    {
+      "name": "empty wildcard",
+      "pattern": "/files/*path",
+      "path": "/files/",
+      "matched": true,
+      "want": {
+        "path": ""
+      }
+    },
+    {
+      "name": "nested wildcard",
+      "pattern": "/files/*path",
+      "path": "/files/a/b/c",
+      "matched": true,
+      "want": {
+        "path": "a/b/c"
+      }
+    },
+    {
+      "name": "wildcard must be last",
+      "pattern": "/files/*path/end",
+      "path": "/files/a/end",
+      "matched": false
+    },
+    {
+      "name": "wildcard needs name",
+      "pattern": "/files/*",
+      "path": "/files/a/b",
+      "matched": false
+    },
+    {
+      "name": "decoded path input",
+      "pattern": "/todos/:id",
+      "path": "/todos/hello world",
+      "matched": true,
+      "want": {
+        "id": "hello world"
+      }
+    }
+  ],
+  "build": [
+    {
+      "name": "root",
+      "pattern": "/",
+      "pairs": [],
+      "want": "/"
+    },
+    {
+      "name": "single capture",
+      "pattern": "/todos/:id",
+      "pairs": ["id", "42"],
+      "want": "/todos/42"
+    },
+    {
+      "name": "optional provided",
+      "pattern": "/blog/:slug?",
+      "pairs": ["slug", "hello"],
+      "want": "/blog/hello"
+    },
+    {
+      "name": "optional empty",
+      "pattern": "/blog/:slug?",
+      "pairs": ["slug", ""],
+      "want": "/blog"
+    },
+    {
+      "name": "optional omitted",
+      "pattern": "/archive/:year?/:month?",
+      "pairs": ["year", "2026"],
+      "want": "/archive/2026"
+    },
+    {
+      "name": "wildcard path",
+      "pattern": "/files/*path",
+      "pairs": ["path", "a/b.txt"],
+      "want": "/files/a/b.txt"
+    },
+    {
+      "name": "missing capture",
+      "pattern": "/todos/:id",
+      "pairs": [],
+      "error": true
+    },
+    {
+      "name": "unknown parameter",
+      "pattern": "/todos/:id",
+      "pairs": ["id", "42", "extra", "x"],
+      "error": true
+    },
+    {
+      "name": "odd pairs",
+      "pattern": "/todos/:id",
+      "pairs": ["id"],
+      "error": true
+    },
+    {
+      "name": "escapes capture",
+      "pattern": "/blog/:slug?",
+      "pairs": ["slug", "hello world"],
+      "want": "/blog/hello%20world"
+    },
+    {
+      "name": "escapes wildcard segments",
+      "pattern": "/files/*path",
+      "pairs": ["path", "a b/c"],
+      "want": "/files/a%20b/c"
+    },
+    {
+      "name": "required capture empty",
+      "pattern": "/todos/:id",
+      "pairs": ["id", ""],
+      "error": true
+    }
+  ]
+}

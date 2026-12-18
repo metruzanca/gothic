@@ -1,7 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 
-import { createLifetime, createLoop, createSubscriptions, registerApp, runCommand, sendTo } from "./gothic.js";
+import {
+  createLifetime,
+  createLoop,
+  createSubscriptions,
+  decodePath,
+  registerApp,
+  routeBuild,
+  routeParams,
+  runCommand,
+  sendTo,
+  virtualRowsWindow,
+  virtualVariableWindow,
+  virtualWindow,
+} from "./gothic.js";
 
 function deferred() {
   let resolve;
@@ -432,4 +446,56 @@ test("createLoop catches update and render errors without wedging", () => {
   assert.deepEqual(applied, [2, 3]);
   frames.shift()();
   assert.equal(renders, 2);
+});
+
+const routeCases = JSON.parse(await readFile(new URL("../../route/testdata/cases.json", import.meta.url), "utf8"));
+const virtualCases = JSON.parse(await readFile(new URL("../../virtual/testdata/cases.json", import.meta.url), "utf8"));
+
+test("route Params matches shared cases", () => {
+  for (const c of routeCases.params) {
+    const got = routeParams(c.pattern, c.path);
+    if (!c.matched) {
+      assert.equal(got, null, c.name);
+      continue;
+    }
+    assert.deepEqual(got, c.want, c.name);
+  }
+});
+
+test("route Build matches shared cases", () => {
+  for (const c of routeCases.build) {
+    if (c.error) {
+      assert.throws(() => routeBuild(c.pattern, ...c.pairs), Error, c.name);
+      continue;
+    }
+    assert.equal(routeBuild(c.pattern, ...c.pairs), c.want, c.name);
+  }
+});
+
+test("decodePath decodes each location path segment", () => {
+  assert.equal(decodePath("/todos/hello%20world"), "/todos/hello world");
+  assert.equal(decodePath("/files/a%20b/c"), "/files/a b/c");
+  assert.equal(decodePath("/todos/100%25"), "/todos/100%");
+  assert.equal(decodePath("/todos/%ZZ"), "/todos/%ZZ");
+  assert.equal(decodePath(undefined), "");
+});
+
+test("virtual windows match shared cases", () => {
+  for (const c of virtualCases.fixed) {
+    assert.deepEqual(virtualWindow(c.scrollTop, c.rowHeight, c.viewportHeight, c.total), c.want, c.name);
+  }
+  for (const c of virtualCases.variable) {
+    assert.deepEqual(
+      virtualVariableWindow(c.heights, c.estimate, c.scrollTop, c.viewportHeight, c.total),
+      c.want,
+      c.name,
+    );
+  }
+  for (const c of virtualCases.rows) {
+    assert.deepEqual(
+      virtualRowsWindow(c.heights, c.rowHeight, c.estimate, c.scrollTop, c.viewportHeight, c.total),
+      c.want,
+      c.name,
+    );
+  }
 });

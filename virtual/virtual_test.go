@@ -1,67 +1,105 @@
 package virtual
 
-import "testing"
+import (
+	"encoding/json"
+	"os"
+	"strconv"
+	"testing"
+)
+
+type fixedCase struct {
+	Name           string `json:"name"`
+	ScrollTop      int    `json:"scrollTop"`
+	RowHeight      int    `json:"rowHeight"`
+	ViewportHeight int    `json:"viewportHeight"`
+	Total          int    `json:"total"`
+	Want           Window `json:"want"`
+}
+
+type variableCase struct {
+	Name           string         `json:"name"`
+	Heights        map[string]int `json:"heights"`
+	Estimate       int            `json:"estimate"`
+	ScrollTop      int            `json:"scrollTop"`
+	ViewportHeight int            `json:"viewportHeight"`
+	Total          int            `json:"total"`
+	Want           Window         `json:"want"`
+}
+
+type rowsCase struct {
+	Name           string         `json:"name"`
+	Heights        map[string]int `json:"heights"`
+	RowHeight      int            `json:"rowHeight"`
+	Estimate       int            `json:"estimate"`
+	ScrollTop      int            `json:"scrollTop"`
+	ViewportHeight int            `json:"viewportHeight"`
+	Total          int            `json:"total"`
+	Want           Window         `json:"want"`
+}
+
+type virtualCases struct {
+	Fixed    []fixedCase    `json:"fixed"`
+	Variable []variableCase `json:"variable"`
+	Rows     []rowsCase     `json:"rows"`
+}
+
+func loadCases(t *testing.T) virtualCases {
+	t.Helper()
+	data, err := os.ReadFile("testdata/cases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases virtualCases
+	if err := json.Unmarshal(data, &cases); err != nil {
+		t.Fatal(err)
+	}
+	return cases
+}
+
+func intHeights(t *testing.T, heights map[string]int) map[int]int {
+	t.Helper()
+	if heights == nil {
+		return nil
+	}
+	out := make(map[int]int, len(heights))
+	for key, value := range heights {
+		index, err := strconv.Atoi(key)
+		if err != nil {
+			t.Fatalf("invalid height index %q: %v", key, err)
+		}
+		out[index] = value
+	}
+	return out
+}
 
 func TestWindowFor(t *testing.T) {
-	cases := []struct {
-		name                           string
-		scrollTop, rowHeight, viewport int
-		total                          int
-		want                           Window
-	}{
-		{"top", 0, 36, 432, 5000, Window{Start: 0, Count: 12, Top: 0, Bottom: 179568}},
-		{"snapped", 3600, 36, 432, 5000, Window{Start: 100, Count: 12, Top: 3600, Bottom: 175968}},
-		{"between rows", 3610, 36, 432, 5000, Window{Start: 100, Count: 12, Top: 3600, Bottom: 175968}},
-		{"negative", -50, 36, 432, 5000, Window{Start: 0, Count: 12, Top: 0, Bottom: 179568}},
-		{"end", 999999, 36, 432, 5000, Window{Start: 4988, Count: 12, Top: 179568, Bottom: 0}},
-		{"short list", 0, 36, 432, 5, Window{Start: 0, Count: 5, Top: 0, Bottom: 0}},
-		{"empty", 0, 36, 432, 0, Window{}},
-		{"bad row height", 0, 0, 432, 10, Window{}},
-		{"tiny viewport", 0, 36, 10, 10, Window{Start: 0, Count: 1, Top: 0, Bottom: 324}},
-	}
-	for _, tc := range cases {
-		if got := WindowFor(tc.scrollTop, tc.rowHeight, tc.viewport, tc.total); got != tc.want {
-			t.Errorf("%s: WindowFor(%d, %d, %d, %d) = %+v, want %+v", tc.name, tc.scrollTop, tc.rowHeight, tc.viewport, tc.total, got, tc.want)
-		}
+	for _, tc := range loadCases(t).Fixed {
+		t.Run(tc.Name, func(t *testing.T) {
+			if got := WindowFor(tc.ScrollTop, tc.RowHeight, tc.ViewportHeight, tc.Total); got != tc.Want {
+				t.Fatalf("WindowFor(%d, %d, %d, %d) = %+v, want %+v", tc.ScrollTop, tc.RowHeight, tc.ViewportHeight, tc.Total, got, tc.Want)
+			}
+		})
 	}
 }
 
 func TestVariableWindow(t *testing.T) {
-	heights := map[int]int{0: 50, 1: 30}
-	cases := []struct {
-		name                          string
-		scrollTop, estimate, viewport int
-		total                         int
-		want                          Window
-	}{
-		{"top", 0, 40, 100, 4, Window{Start: 0, Count: 2, Top: 0, Bottom: 80}},
-		{"middle", 60, 40, 100, 4, Window{Start: 1, Count: 2, Top: 50, Bottom: 40}},
-		{"end", 999, 40, 100, 4, Window{Start: 3, Count: 1, Top: 120, Bottom: 0}},
-		{"empty", 0, 40, 100, 0, Window{}},
-		{"default estimate", 0, 0, 100, 3, Window{Start: 0, Count: 2, Top: 0, Bottom: 40}},
-	}
-	for _, tc := range cases {
-		if got := VariableWindow(heights, tc.estimate, tc.scrollTop, tc.viewport, tc.total); got != tc.want {
-			t.Errorf("%s: VariableWindow(%v, %d, %d, %d, %d) = %+v, want %+v", tc.name, heights, tc.estimate, tc.scrollTop, tc.viewport, tc.total, got, tc.want)
-		}
-	}
-}
-
-func TestVariableWindowMeasuredRows(t *testing.T) {
-	heights := map[int]int{2: 120}
-	got := VariableWindow(heights, 40, 80, 100, 5)
-	if got.Start != 2 || got.Count != 1 || got.Top != 80 || got.Bottom != 80 {
-		t.Fatalf("window = %+v", got)
+	for _, tc := range loadCases(t).Variable {
+		t.Run(tc.Name, func(t *testing.T) {
+			heights := intHeights(t, tc.Heights)
+			if got := VariableWindow(heights, tc.Estimate, tc.ScrollTop, tc.ViewportHeight, tc.Total); got != tc.Want {
+				t.Fatalf("VariableWindow(%v, %d, %d, %d, %d) = %+v, want %+v", heights, tc.Estimate, tc.ScrollTop, tc.ViewportHeight, tc.Total, got, tc.Want)
+			}
+		})
 	}
 }
 
 func TestWindowForRows(t *testing.T) {
-	fixed := WindowForRows(nil, 36, 40, 3600, 432, 5000)
-	if fixed != (Window{Start: 100, Count: 12, Top: 3600, Bottom: 175968}) {
-		t.Fatalf("fixed window = %+v", fixed)
-	}
-	variable := WindowForRows(map[int]int{0: 50}, 0, 40, 0, 100, 4)
-	if variable != (Window{Start: 0, Count: 2, Top: 0, Bottom: 80}) {
-		t.Fatalf("variable window = %+v", variable)
+	for _, tc := range loadCases(t).Rows {
+		t.Run(tc.Name, func(t *testing.T) {
+			heights := intHeights(t, tc.Heights)
+			if got := WindowForRows(heights, tc.RowHeight, tc.Estimate, tc.ScrollTop, tc.ViewportHeight, tc.Total); got != tc.Want {
+				t.Fatalf("WindowForRows(%v, %d, %d, %d, %d, %d) = %+v, want %+v", heights, tc.RowHeight, tc.Estimate, tc.ScrollTop, tc.ViewportHeight, tc.Total, got, tc.Want)
+			}
+		})
 	}
 }
