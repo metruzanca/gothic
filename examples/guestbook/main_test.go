@@ -63,7 +63,7 @@ func TestGuestbookEmptyState(t *testing.T) {
 		`if (event.key === "Enter") dispatch({tag: "PostClicked"});`,
 		`posted = await Post(text, __scope);`,
 		`(m.Messages = m.Messages || []).push(msg.Message);`,
-		`ifBlock(root, "0",`,
+		`__bind.ifBlock("0",`,
 		`len(model.Messages) == 0,`,
 	} {
 		if !strings.Contains(js, want) {

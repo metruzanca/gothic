@@ -16,7 +16,7 @@ import (
 	"github.com/metruzanca/gothic/parser"
 )
 
-const appRuntimeImport = `import { attr, classToggle, createLifetime, createLoop, createSubscriptions, decodePath, dialog, entries, errorMessage, focus, ifBlock, len, list, on, popover, px, readState, registerApp, reportRuntimeError, roving, runCommand, scroll, rpc, routeParams, routeBuild, visitClick, text, virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState }`
+const appRuntimeImport = `import { createBindings, createLifetime, createLoop, createSubscriptions, decodePath, entries, errorMessage, len, px, readState, registerApp, reportRuntimeError, runCommand, rpc, routeParams, routeBuild, visitClick, virtualRowsWindow, virtualVariableWindow, virtualWindow, mergeDevState, readDevState, writeDevState }`
 
 const appSrc = `package app
 
@@ -134,11 +134,11 @@ func TestGenerate(t *testing.T) {
 	for _, want := range []string{
 		appRuntimeImport + ` from "/_gothic/runtime.js";`,
 		`const Ping = (__scope) => rpc("Ping", [], __scope);`,
-		`on(root, "0", "click", (event) => dispatch({tag: "PingClicked"}));`,
-		`const renderList0 = list(root, "0", (m, __i0) => {`,
-		`text(e0, "0", m);`,
+		`__bind.on("0", "click", (event) => dispatch({tag: "PingClicked"}));`,
+		`const renderList0 = __bind.list("0", (m, __i0) => {`,
+		`__bind.text("0", m);`,
 		`}, (node, m, __i0) => {`,
-		`text(node, "0", m);`,
+		`__bind.text("0", m);`,
 		`function render(model) {`,
 		`renderList0(model.Messages);`,
 		`function update(m, msg) {`,
@@ -273,7 +273,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 	}
 	src := string(out)
 	for _, want := range []string{
-		`ifBlock(root, "0",`,
+		`__bind.ifBlock("0",`,
 		`len(model.Items) > 0`,
 		`document.createComment("g:each:0:open")`,
 		`document.createDocumentFragment()`,
@@ -325,7 +325,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 	src := string(out)
 	for _, want := range []string{
 		`import { mountTabs, createTabs } from "./tabs.js";`,
-		`ifBlock(root, "0",`,
+		`__bind.ifBlock("0",`,
 		`createTabs("c0")`,
 		`frag.appendChild(e0);`,
 		`querySelector('[data-gothic-component-id="c0"]')`,
@@ -367,7 +367,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 	for _, want := range []string{
 		`document.createComment("g:each:0:open")`,
 		`document.createComment("g:each:0:close")`,
-		`list(region, "0"`,
+		`__bind.list("0"`,
 		`model.Items`,
 	} {
 		if !strings.Contains(src, want) {
@@ -606,7 +606,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 	}
 	src := string(out)
 	for _, want := range []string{
-		`on(root, "0", "click", routeClick);`,
+		`__bind.on("0", "click", routeClick);`,
 		`navigate("/about");`,
 		`function routeClick(event) {`,
 		`window.addEventListener("popstate"`,
@@ -2062,7 +2062,7 @@ func (model ParentModel) View() gothic.Component {
 	}
 	src := string(out)
 	for _, want := range []string{
-		`ifBlockLocal(root, "0",`,
+		`__bind.ifBlock("0",`,
 		`createChild("c0", {Label: "hi"})`,
 		`mountChild(`,
 		`, emit);`,
@@ -2102,7 +2102,7 @@ func (model ParentModel) View() gothic.Component {
 	}
 	src := string(out)
 	for _, want := range []string{
-		`listLocal(root, "0",`,
+		`__bind.list("0",`,
 		`createChild("c0", {Label: label})`,
 		`mountChild(node, {Label: label}, emit);`,
 		`inst.updateProps({Label: label})`,
@@ -2624,7 +2624,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) {
 		`includes(String("x"))`,
 		`event.preventDefault();`,
 		`includes(event.key)`,
-		`scroll(root, "0", model.On)`,
+		`__bind.scroll("0", model.On)`,
 		`function dispatch(msg) {`,
 		`loop.send(msg);`,
 	} {
@@ -2718,7 +2718,7 @@ func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
 	}
 	src := string(out)
 	for _, want := range []string{
-		`on(root, "0", "click", visitClick);`,
+		`__bind.on("0", "click", visitClick);`,
 		`globalThis.__gothicVisit = true;`,
 		`visitClick`,
 	} {

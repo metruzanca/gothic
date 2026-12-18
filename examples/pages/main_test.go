@@ -82,7 +82,7 @@ func TestPagesGeneratedModules(t *testing.T) {
 
 	app := get(t, ts.URL+gothic.ModuleURL("/_gothic/modules/app_gothic.js"))
 	for _, want := range []string{
-		`ifBlock(root, "0",`,
+		`__bind.ifBlock("0",`,
 		`mountHomePage`,
 		`mountCounterPage`,
 		`mountProfilePage`,

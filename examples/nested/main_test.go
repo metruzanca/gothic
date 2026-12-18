@@ -52,7 +52,7 @@ func TestNestedApp(t *testing.T) {
 	for _, want := range []string{
 		`const c0 = mountCounter(c0Node, {Label: "static", OnPick: {tag: "PickedChild", Label: "static"}}, emit);`,
 		`createCounter("c1", {Label: "branch", OnPick: {tag: "PickedChild", Label: "branch"}})`,
-		`listLocal(root, "0",`,
+		`__bind.list("0",`,
 		`mountCounter(node, {Label: item, OnPick: {tag: "PickedChild", Label: item}}, emit);`,
 		`export function mountPanel(root, props, __gothicParentDispatch, children) {`,
 		`export function createPanel(id, props, children) {`,

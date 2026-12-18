@@ -1,10 +1,16 @@
 package compile
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/metruzanca/gothic"
+	"github.com/metruzanca/gothic/html"
+	"github.com/metruzanca/gothic/html/attr"
+	"github.com/metruzanca/gothic/html/event"
 )
 
 func TestGeneratePlainGoViews(t *testing.T) {
@@ -49,8 +55,8 @@ func (m Model) View() gothic.Component {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		`on(root, "0", "click", (event) => dispatch({tag: "Increment"}));`,
-		`text(root, "0", m.Count);`,
+		`__bind.on("0", "click", (event) => dispatch({tag: "Increment"}));`,
+		`__bind.text("0", m.Count);`,
 		`case "Increment":`,
 		`m.Count++;`,
 	} {
@@ -263,13 +269,13 @@ func (m Model) View() gothic.Component {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		`on(root, "0", "input"`,
-		`on(root, "1", "keydown"`,
-		`on(root, "2", "click"`,
+		`__bind.on("0", "input"`,
+		`__bind.on("1", "keydown"`,
+		`__bind.on("2", "click"`,
 		`case "DraftChanged":`,
 		`case "PostClicked":`,
 		`renderList0(m.Messages`,
-		`text(e0, "0", message.Text)`,
+		`__bind.text("0", message.Text)`,
 	} {
 		if !strings.Contains(string(js), want) {
 			t.Errorf("generated JS missing %q\n\n%s", want, js)
@@ -408,8 +414,8 @@ func (m Model) View() gothic.Component {
 				t.Fatal(err)
 			}
 			for _, want := range []string{
-				`on(root, "0", "click", (event) => dispatch({tag: "Increment"}));`,
-				`text(root, "0", m.Count);`,
+				`__bind.on("0", "click", (event) => dispatch({tag: "Increment"}));`,
+				`__bind.text("0", m.Count);`,
 			} {
 				if !strings.Contains(string(js), want) {
 					t.Errorf("generated JS missing %q\n\n%s", want, js)
@@ -470,8 +476,8 @@ func (m Model) View() gothic.Component {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		`attr(root, "0", m.Label);`,
-		`text(root, "0", (m.Label));`,
+		`__bind.attr("0", m.Label);`,
+		`__bind.text("0", (m.Label));`,
 	} {
 		if !strings.Contains(string(js), want) {
 			t.Errorf("generated JS missing %q\n\n%s", want, js)
@@ -622,8 +628,8 @@ func (m Model) View() gothic.Component {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		`attr(root, "1", (m.Chip).Value);`,
-		`text(root, "0", ("hi"));`,
+		`__bind.attr("1", (m.Chip).Value);`,
+		`__bind.text("0", ("hi"));`,
 	} {
 		if !strings.Contains(string(js), want) {
 			t.Errorf("generated JS missing %q\n\n%s", want, js)
@@ -680,11 +686,146 @@ func (m Model) View() gothic.Component {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		`text(root, "0", (""));`,
+		`__bind.text("0", (""));`,
 		`innerHTML = "`, `M0 0`,
 	} {
 		if !strings.Contains(string(js), want) {
 			t.Errorf("generated JS missing %q\n\n%s", want, js)
+		}
+	}
+}
+
+func TestServerAndGeneratedMarkersAgree(t *testing.T) {
+	dir := t.TempDir()
+	src := `package app
+
+import (
+	"github.com/metruzanca/gothic"
+	"github.com/metruzanca/gothic/html"
+	"github.com/metruzanca/gothic/html/attr"
+	"github.com/metruzanca/gothic/html/event"
+)
+
+type Model struct {
+	Name   string
+	Active bool
+	Items  []string
+}
+
+type Clicked struct{}
+
+func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) { return m, nil }
+
+func (m Model) View() gothic.Component {
+	return html.Div(
+		html.Attr{},
+		html.Input(html.Attr{
+			attr.Value(m.Name),
+			attr.Bind("aria-label", m.Name),
+			attr.ClassIf(m.Active, "active"),
+			event.OnClick(Clicked{}),
+		}),
+		html.Span(
+			html.Attr{
+				attr.Focus(m.Active),
+				attr.Scroll(m.Active),
+				attr.Popover(m.Active),
+				attr.Dialog(m.Active),
+				attr.Roving("[role=option]", true),
+			},
+			html.Text(m.Name),
+		),
+		html.If(m.Active, html.Div(html.Attr{}, html.Text(m.Name))),
+		html.Ul(
+			html.Attr{},
+			html.For(m.Items, func(item string, i int) gothic.Component {
+				return html.Li(html.Attr{}, html.Text(item))
+			}),
+		),
+	)
+}
+`
+	if err := os.WriteFile(filepath.Join(dir, "app.go"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	if err := Generate(dir, &out); err != nil {
+		t.Fatal(err)
+	}
+	js, err := os.ReadFile(filepath.Join(dir, "app_gothic.js"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`__bind.on("0", "click"`,
+		`__bind.attr("0",`,
+		`__bind.attr("1",`,
+		`__bind.classToggle("0",`,
+		`__bind.focus("0",`,
+		`__bind.scroll("0",`,
+		`__bind.popover("0",`,
+		`__bind.dialog("0",`,
+		`__bind.roving("0",`,
+		`__bind.text("0",`,
+		`__bind.ifBlock("0",`,
+		`__bind.text("1",`,
+		`__bind.list("0",`,
+	} {
+		if !strings.Contains(string(js), want) {
+			t.Errorf("generated JS missing %q\n\n%s", want, js)
+		}
+	}
+
+	component := html.Div(
+		html.Attr{},
+		html.Input(html.Attr{
+			attr.Value("draft"),
+			attr.Bind("aria-label", "draft"),
+			attr.ClassIf(true, "active"),
+			event.OnClick(struct{}{}),
+		}),
+		html.Span(
+			html.Attr{
+				attr.Focus(true),
+				attr.Scroll(true),
+				attr.Popover(true),
+				attr.Dialog(true),
+				attr.Roving("[role=option]", true),
+			},
+			html.Text("draft"),
+		),
+		html.If(true, html.Div(html.Attr{}, html.Text("draft"))),
+		html.Ul(
+			html.Attr{},
+			html.For([]string{"a"}, func(item string, i int) gothic.Component {
+				return html.Li(html.Attr{}, html.Text(item))
+			}),
+		),
+	)
+	var markup strings.Builder
+	if err := component.Render(context.Background(), &markup); err != nil {
+		t.Fatal(err)
+	}
+	htmlSrc := markup.String()
+	for _, want := range []string{
+		`data-gothic-attr-0="value" value="draft"`,
+		`data-gothic-attr-1="aria-label" aria-label="draft"`,
+		`data-gothic-class-0="active"`,
+		`class=" active"`,
+		`data-gothic-on="0"`,
+		`data-gothic-focus="0"`,
+		`data-gothic-scroll="0"`,
+		`data-gothic-popover="0"`,
+		`data-gothic-dialog="0"`,
+		`data-gothic-roving="0"`,
+		`<!--g:text:0:open-->draft<!--g:text:0:close-->`,
+		`<!--g:if:0:open--><!--g:if:0:then-->`,
+		`<!--g:text:1:open-->draft<!--g:text:1:close-->`,
+		`<!--g:each:0:open-->`,
+		`<!--g:text:0:open-->a<!--g:text:0:close-->`,
+	} {
+		if !strings.Contains(htmlSrc, want) {
+			t.Errorf("server HTML missing %q\n\n%s", want, htmlSrc)
 		}
 	}
 }

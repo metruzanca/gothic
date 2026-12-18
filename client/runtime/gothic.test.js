@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 import {
+  createBindings,
   createLifetime,
   createLoop,
   createSubscriptions,
@@ -450,6 +451,7 @@ test("createLoop catches update and render errors without wedging", () => {
 
 const routeCases = JSON.parse(await readFile(new URL("../../route/testdata/cases.json", import.meta.url), "utf8"));
 const virtualCases = JSON.parse(await readFile(new URL("../../virtual/testdata/cases.json", import.meta.url), "utf8"));
+const hydrationCases = JSON.parse(await readFile(new URL("../../internal/hydration/testdata/attributes.json", import.meta.url), "utf8"));
 
 test("route Params matches shared cases", () => {
   for (const c of routeCases.params) {
@@ -498,4 +500,219 @@ test("virtual windows match shared cases", () => {
       c.name,
     );
   }
+});
+
+function stripQuotes(value) {
+  if (value.startsWith('"') && value.endsWith('"')) return value.slice(1, -1);
+  return value;
+}
+
+function matchesSelector(el, selector) {
+  if (selector === ":popover-open") return !!el.__popoverOpen;
+  if (!selector.startsWith("[") || !selector.endsWith("]")) return false;
+  const body = selector.slice(1, -1);
+  const tilde = body.indexOf("~=");
+  const eq = body.indexOf("=");
+  let name = body;
+  let op = "=";
+  let value = null;
+  if (tilde >= 0) {
+    name = body.slice(0, tilde);
+    op = "~=";
+    value = stripQuotes(body.slice(tilde + 2));
+  } else if (eq >= 0) {
+    name = body.slice(0, eq);
+    value = stripQuotes(body.slice(eq + 1));
+  }
+  if (!el.hasAttribute(name)) return false;
+  if (value === null) return true;
+  const actual = el.getAttribute(name);
+  if (op === "~=") return actual.split(/\s+/).includes(value);
+  return actual === value;
+}
+
+class FakeNode {
+  constructor(nodeType, nodeValue = "") {
+    this.nodeType = nodeType;
+    this.nodeValue = nodeValue;
+    this.parentNode = null;
+    this.childNodes = [];
+  }
+
+  get firstChild() {
+    return this.childNodes[0] || null;
+  }
+
+  get nextSibling() {
+    if (!this.parentNode) return null;
+    const siblings = this.parentNode.childNodes;
+    return siblings[siblings.indexOf(this) + 1] || null;
+  }
+
+  appendChild(child) {
+    if (child.parentNode) child.parentNode.removeChild(child);
+    child.parentNode = this;
+    this.childNodes.push(child);
+    return child;
+  }
+
+  insertBefore(child, before) {
+    if (child.parentNode) child.parentNode.removeChild(child);
+    child.parentNode = this;
+    const index = this.childNodes.indexOf(before);
+    if (index < 0) this.childNodes.push(child);
+    else this.childNodes.splice(index, 0, child);
+    return child;
+  }
+
+  removeChild(child) {
+    const index = this.childNodes.indexOf(child);
+    if (index >= 0) this.childNodes.splice(index, 1);
+    child.parentNode = null;
+    return child;
+  }
+
+  remove() {
+    if (this.parentNode) this.parentNode.removeChild(this);
+  }
+}
+
+class FakeElement extends FakeNode {
+  constructor(tag = "div") {
+    super(1);
+    this.tagName = tag.toUpperCase();
+    this.attributes = new Map();
+    this.listeners = new Map();
+    this.classes = new Set();
+    this.value = "";
+    this.checked = false;
+    this.open = false;
+    this.tabIndex = -1;
+    this.classList = {
+      toggle: (name, active) => {
+        if (active) this.classes.add(name);
+        else this.classes.delete(name);
+      },
+      contains: (name) => this.classes.has(name),
+    };
+  }
+
+  getAttribute(name) {
+    return this.attributes.has(name) ? this.attributes.get(name) : null;
+  }
+
+  setAttribute(name, value) {
+    this.attributes.set(name, String(value));
+  }
+
+  removeAttribute(name) {
+    this.attributes.delete(name);
+  }
+
+  hasAttribute(name) {
+    return this.attributes.has(name);
+  }
+
+  matches(selector) {
+    return matchesSelector(this, selector);
+  }
+
+  closest(selector) {
+    let node = this;
+    while (node && node.nodeType === 1) {
+      if (node.matches(selector)) return node;
+      node = node.parentNode;
+    }
+    return null;
+  }
+
+  contains(node) {
+    for (let current = node; current; current = current.parentNode) {
+      if (current === this) return true;
+    }
+    return false;
+  }
+
+  querySelectorAll(selector) {
+    const found = [];
+    const walk = (node) => {
+      for (const child of node.childNodes) {
+        if (child.nodeType !== 1) continue;
+        if (child.matches(selector)) found.push(child);
+        walk(child);
+      }
+    };
+    walk(this);
+    return found;
+  }
+
+  querySelector(selector) {
+    return this.querySelectorAll(selector)[0] || null;
+  }
+
+  addEventListener(event, handler) {
+    if (!this.listeners.has(event)) this.listeners.set(event, []);
+    this.listeners.get(event).push(handler);
+  }
+}
+
+test("shared attribute contract matches runtime bindings", () => {
+  for (const c of hydrationCases.attributes) {
+    const root = new FakeElement();
+    const el = new FakeElement(c.attr === "value" ? "input" : "div");
+    el.setAttribute("data-gothic-attr-0", c.attr);
+    root.appendChild(el);
+    createBindings(root).attr("0", c.value);
+    assert.equal(el.hasAttribute(c.attr), c.present, `${c.name}: presence`);
+    if (c.present) assert.equal(el.getAttribute(c.attr), c.text, `${c.name}: value`);
+    if (c.attr === "value") assert.equal(el.value, c.text, `${c.name}: value property`);
+    if (c.attr === "checked") assert.equal(el.checked, c.present, `${c.name}: checked property`);
+  }
+});
+
+test("shared truthiness drives boolean attributes", () => {
+  for (const c of hydrationCases.truthy) {
+    const root = new FakeElement();
+    const el = new FakeElement();
+    el.setAttribute("data-gothic-attr-0", "disabled");
+    root.appendChild(el);
+    createBindings(root).attr("0", c.value);
+    assert.equal(el.hasAttribute("disabled"), c.want, c.name);
+  }
+});
+
+test("binding scope controls nested component lookup", () => {
+  const root = new FakeElement();
+  const nested = new FakeElement();
+  nested.setAttribute("data-gothic-component", "Child");
+  const nestedEl = new FakeElement("span");
+  nestedEl.setAttribute("data-gothic-attr-0", "title");
+  nested.appendChild(nestedEl);
+  root.appendChild(nested);
+
+  createBindings(root, true).attr("0", "skipped");
+  assert.equal(nestedEl.hasAttribute("title"), false);
+  createBindings(root, false).attr("0", "applied");
+  assert.equal(nestedEl.getAttribute("title"), "applied");
+});
+
+test("class toggles and text regions use shared truthiness", () => {
+  const root = new FakeElement();
+  const el = new FakeElement();
+  el.setAttribute("data-gothic-class-0", "open");
+  root.appendChild(el);
+  const bindings = createBindings(root);
+  bindings.classToggle("0", "false");
+  assert.equal(el.classList.contains("open"), false);
+  bindings.classToggle("0", "true");
+  assert.equal(el.classList.contains("open"), true);
+
+  const open = new FakeNode(8, "g:text:0:open");
+  const text = new FakeNode(3, "old");
+  const close = new FakeNode(8, "g:text:0:close");
+  root.appendChild(open);
+  root.appendChild(text);
+  root.appendChild(close);
+  bindings.text("0", 42);
+  assert.equal(text.nodeValue, "42");
 });

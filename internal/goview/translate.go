@@ -18,6 +18,7 @@ import (
 
 	"golang.org/x/tools/go/ast/astutil"
 
+	"github.com/metruzanca/gothic/internal/attribute"
 	"github.com/metruzanca/gothic/parser"
 )
 
@@ -873,7 +874,7 @@ func (t *translator) translateAttrCall(call *ast.CallExpr, name string) (parser.
 		if value, ok := stringLit(call.Args, 1); ok {
 			return &parser.ConstantAttr{Name: attrName, Value: value}, nil
 		}
-		return &parser.ExprAttr{Name: attrName, Expr: call.Args[1]}, nil
+		return &parser.ExprAttr{Name: attrName, Kind: attribute.Bind, Expr: call.Args[1]}, nil
 	case "Bind":
 		if len(call.Args) != 2 {
 			return nil, parser.PosError(t.pos(call.Pos()), "attr.Bind takes a name and value", "invalid attr.Bind call")
@@ -882,15 +883,15 @@ func (t *translator) translateAttrCall(call *ast.CallExpr, name string) (parser.
 		if !ok {
 			return nil, parser.PosError(t.pos(call.Pos()), "use a string literal attribute name", "attr.Bind expects a string literal name")
 		}
-		return &parser.ExprAttr{Name: attrName, Expr: call.Args[1]}, nil
+		return &parser.ExprAttr{Name: attrName, Kind: attribute.Bind, Expr: call.Args[1]}, nil
 	case "Value":
-		return &parser.ExprAttr{Name: "value", Expr: firstArg(call)}, nil
+		return &parser.ExprAttr{Name: "value", Kind: attribute.Bind, Expr: firstArg(call)}, nil
 	case "Checked":
-		return &parser.ExprAttr{Name: "checked", Expr: firstArg(call)}, nil
+		return &parser.ExprAttr{Name: "checked", Kind: attribute.Bind, Expr: firstArg(call)}, nil
 	case "Focus":
-		return &parser.ExprAttr{Name: "focus", Expr: firstArg(call)}, nil
+		return &parser.ExprAttr{Name: "focus", Kind: attribute.Focus, Expr: firstArg(call)}, nil
 	case "Scroll":
-		return &parser.ExprAttr{Name: "scroll", Expr: firstArg(call)}, nil
+		return &parser.ExprAttr{Name: "scroll", Kind: attribute.Scroll, Expr: firstArg(call)}, nil
 	case "Route":
 		return &parser.RouteAttr{}, nil
 	case "Visit":
@@ -901,9 +902,9 @@ func (t *translator) translateAttrCall(call *ast.CallExpr, name string) (parser.
 		}
 		return &parser.SpreadAttr{Expr: call.Args[0]}, nil
 	case "Popover":
-		return &parser.ExprAttr{Name: "popover", Expr: firstArg(call)}, nil
+		return &parser.ExprAttr{Name: "popover", Kind: attribute.Popover, Expr: firstArg(call)}, nil
 	case "Dialog":
-		return &parser.ExprAttr{Name: "dialog", Expr: firstArg(call)}, nil
+		return &parser.ExprAttr{Name: "dialog", Kind: attribute.Dialog, Expr: firstArg(call)}, nil
 	case "Roving":
 		if len(call.Args) != 2 {
 			return nil, parser.PosError(t.pos(call.Pos()), "attr.Roving takes a selector and activate boolean", "invalid attr.Roving call")

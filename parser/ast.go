@@ -2,7 +2,11 @@
 // client compiler.
 package parser
 
-import "go/ast"
+import (
+	"go/ast"
+
+	"github.com/metruzanca/gothic/internal/attribute"
+)
 
 // File is a translated view file.
 type File struct {
@@ -181,6 +185,7 @@ func (*EventAttr) attr() {}
 // ExprAttr is a dynamic attribute such as value={ expr } or checked={ expr }.
 type ExprAttr struct {
 	Name string
+	Kind attribute.Kind
 	Expr ast.Expr
 }
 

@@ -11,6 +11,7 @@ import (
 
 	"github.com/metruzanca/gothic"
 	internalattr "github.com/metruzanca/gothic/internal/attribute"
+	"github.com/metruzanca/gothic/internal/hydration"
 )
 
 type elementNode struct {
@@ -24,7 +25,7 @@ func (e *elementNode) Render(ctx context.Context, w io.Writer) error {
 		_, err := renderRoot(e, ctx, w)
 		return err
 	}
-	counts := &counts{}
+	counts := &hydration.Allocator{}
 	if err := numberNode(e, counts); err != nil {
 		return err
 	}
@@ -46,7 +47,7 @@ type textNode struct {
 }
 
 func (t *textNode) Render(ctx context.Context, w io.Writer) error {
-	counts := &counts{}
+	counts := &hydration.Allocator{}
 	if err := numberNode(t, counts); err != nil {
 		return err
 	}
@@ -61,7 +62,7 @@ type ifNode struct {
 }
 
 func (n *ifNode) Render(ctx context.Context, w io.Writer) error {
-	counts := &counts{}
+	counts := &hydration.Allocator{}
 	if err := numberNode(n, counts); err != nil {
 		return err
 	}
@@ -75,7 +76,7 @@ type listNode struct {
 }
 
 func (n *listNode) Render(ctx context.Context, w io.Writer) error {
-	counts := &counts{}
+	counts := &hydration.Allocator{}
 	if err := numberNode(n, counts); err != nil {
 		return err
 	}
@@ -97,7 +98,7 @@ type childrenNode struct {
 }
 
 func (n *childrenNode) Render(ctx context.Context, w io.Writer) error {
-	counts := &counts{}
+	counts := &hydration.Allocator{}
 	if err := numberNode(n, counts); err != nil {
 		return err
 	}
@@ -114,29 +115,14 @@ type islandNode struct {
 }
 
 func (n *islandNode) Render(ctx context.Context, w io.Writer) error {
-	counts := &counts{}
+	counts := &hydration.Allocator{}
 	if err := numberNode(n, counts); err != nil {
 		return err
 	}
 	return renderNode(ctx, w, n, counts)
 }
 
-type counts struct {
-	eventN     int
-	attrN      int
-	classN     int
-	focusN     int
-	scrollN    int
-	popoverN   int
-	dialogN    int
-	rovingN    int
-	textN      int
-	ifN        int
-	eachN      int
-	componentN int
-}
-
-func numberNode(n gothic.Component, c *counts) error {
+func numberNode(n gothic.Component, c *hydration.Allocator) error {
 	switch n := n.(type) {
 	case *elementNode:
 		return numberElement(n, c)
@@ -145,12 +131,10 @@ func numberNode(n gothic.Component, c *counts) error {
 	case *rawNode:
 		return nil
 	case *textNode:
-		n.marker = c.textN
-		c.textN++
+		n.marker = c.Next(hydration.Text)
 		return nil
 	case *ifNode:
-		n.marker = c.ifN
-		c.ifN++
+		n.marker = c.Next(hydration.If)
 		if n.then != nil {
 			if err := numberNode(n.then, c); err != nil {
 				return err
@@ -163,8 +147,7 @@ func numberNode(n gothic.Component, c *counts) error {
 		}
 		return nil
 	case *listNode:
-		n.marker = c.eachN
-		c.eachN++
+		n.marker = c.Next(hydration.Each)
 		return nil
 	case *keyedNode:
 		return numberNode(n.child, c)
@@ -187,46 +170,24 @@ func numberNode(n gothic.Component, c *counts) error {
 		if n.component == "" {
 			n.component = componentName(n.model)
 		}
-		n.id = fmt.Sprintf("c%d", c.componentN)
-		c.componentN++
+		n.id = hydration.ComponentID(c.Next(hydration.Component))
 		return nil
 	default:
 		return fmt.Errorf("gothic/html: %T cannot be compiled for client hydration", n)
 	}
 }
 
-func numberElement(e *elementNode, c *counts) error {
+func numberElement(e *elementNode, c *hydration.Allocator) error {
 	for _, raw := range e.attrs {
 		kind, _, _, ok := internalattr.Inspect(raw)
 		if !ok {
 			continue
 		}
-		switch kind {
-		case internalattr.Event, internalattr.Route, internalattr.Visit:
-			internalattr.SetMarker(raw, c.eventN)
-			c.eventN++
-		case internalattr.Bind:
-			internalattr.SetMarker(raw, c.attrN)
-			c.attrN++
-		case internalattr.ClassToggle:
-			internalattr.SetMarker(raw, c.classN)
-			c.classN++
-		case internalattr.Focus:
-			internalattr.SetMarker(raw, c.focusN)
-			c.focusN++
-		case internalattr.Scroll:
-			internalattr.SetMarker(raw, c.scrollN)
-			c.scrollN++
-		case internalattr.Popover:
-			internalattr.SetMarker(raw, c.popoverN)
-			c.popoverN++
-		case internalattr.Dialog:
-			internalattr.SetMarker(raw, c.dialogN)
-			c.dialogN++
-		case internalattr.Roving:
-			internalattr.SetMarker(raw, c.rovingN)
-			c.rovingN++
+		slot, ok := hydration.SlotForAttribute(kind)
+		if !ok {
+			continue
 		}
+		internalattr.SetMarker(raw, c.Next(slot))
 	}
 	for _, child := range e.children {
 		if err := numberNode(child, c); err != nil {
@@ -241,7 +202,7 @@ func renderRoot(component gothic.Component, ctx context.Context, w io.Writer) (b
 	if !ok {
 		return false, fmt.Errorf("gothic/html: app view root must be an element, got %T", component)
 	}
-	counts := &counts{}
+	counts := &hydration.Allocator{}
 	if err := numberNode(e, counts); err != nil {
 		return false, err
 	}
@@ -257,11 +218,11 @@ func renderRoot(component gothic.Component, ctx context.Context, w io.Writer) (b
 	return true, nil
 }
 
-func renderNode(ctx context.Context, w io.Writer, n gothic.Component, c *counts) error {
+func renderNode(ctx context.Context, w io.Writer, n gothic.Component, c *hydration.Allocator) error {
 	return renderNodeKey(ctx, w, n, c, "")
 }
 
-func renderNodeKey(ctx context.Context, w io.Writer, n gothic.Component, c *counts, key string) error {
+func renderNodeKey(ctx context.Context, w io.Writer, n gothic.Component, c *hydration.Allocator, key string) error {
 	switch n := n.(type) {
 	case *elementNode:
 		return renderElement(ctx, w, n, c, key, false, key != "")
@@ -272,13 +233,13 @@ func renderNodeKey(ctx context.Context, w io.Writer, n gothic.Component, c *coun
 		_, err := io.WriteString(w, n.value)
 		return err
 	case *textNode:
-		if _, err := io.WriteString(w, fmt.Sprintf("<!--g:text:%d:open-->", n.marker)); err != nil {
+		if _, err := io.WriteString(w, "<!--"+hydration.CommentMarker(hydration.Text, n.marker, "open")+"-->"); err != nil {
 			return err
 		}
 		if _, err := io.WriteString(w, stdhtml.EscapeString(fmt.Sprint(n.value))); err != nil {
 			return err
 		}
-		_, err := io.WriteString(w, fmt.Sprintf("<!--g:text:%d:close-->", n.marker))
+		_, err := io.WriteString(w, "<!--"+hydration.CommentMarker(hydration.Text, n.marker, "close")+"-->")
 		return err
 	case *childrenNode:
 		if n.slot {
@@ -302,11 +263,11 @@ func renderNodeKey(ctx context.Context, w io.Writer, n gothic.Component, c *coun
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if _, err := fmt.Fprintf(w, "<!--g:if:%d:open-->", n.marker); err != nil {
+		if _, err := io.WriteString(w, "<!--"+hydration.CommentMarker(hydration.If, n.marker, "open")+"-->"); err != nil {
 			return err
 		}
 		if n.cond {
-			if _, err := fmt.Fprintf(w, "<!--g:if:%d:then-->", n.marker); err != nil {
+			if _, err := io.WriteString(w, "<!--"+hydration.CommentMarker(hydration.If, n.marker, "then")+"-->"); err != nil {
 				return err
 			}
 			if n.then != nil {
@@ -315,7 +276,7 @@ func renderNodeKey(ctx context.Context, w io.Writer, n gothic.Component, c *coun
 				}
 			}
 		} else {
-			if _, err := fmt.Fprintf(w, "<!--g:if:%d:else-->", n.marker); err != nil {
+			if _, err := io.WriteString(w, "<!--"+hydration.CommentMarker(hydration.If, n.marker, "else")+"-->"); err != nil {
 				return err
 			}
 			if n.otherwise != nil {
@@ -324,10 +285,10 @@ func renderNodeKey(ctx context.Context, w io.Writer, n gothic.Component, c *coun
 				}
 			}
 		}
-		_, err := fmt.Fprintf(w, "<!--g:if:%d:close-->", n.marker)
+		_, err := io.WriteString(w, "<!--"+hydration.CommentMarker(hydration.If, n.marker, "close")+"-->")
 		return err
 	case *listNode:
-		if _, err := fmt.Fprintf(w, "<!--g:each:%d:open-->", n.marker); err != nil {
+		if _, err := io.WriteString(w, "<!--"+hydration.CommentMarker(hydration.Each, n.marker, "open")+"-->"); err != nil {
 			return err
 		}
 		for i := 0; i < n.count; i++ {
@@ -343,7 +304,7 @@ func renderNodeKey(ctx context.Context, w io.Writer, n gothic.Component, c *coun
 				}
 				break
 			}
-			itemCounts := &counts{}
+			itemCounts := &hydration.Allocator{}
 			if err := numberNode(item, itemCounts); err != nil {
 				return err
 			}
@@ -351,7 +312,7 @@ func renderNodeKey(ctx context.Context, w io.Writer, n gothic.Component, c *coun
 				return err
 			}
 		}
-		_, err := fmt.Fprintf(w, "<!--g:each:%d:close-->", n.marker)
+		_, err := io.WriteString(w, "<!--"+hydration.CommentMarker(hydration.Each, n.marker, "close")+"-->")
 		return err
 	default:
 		return fmt.Errorf("gothic/html: unsupported node %T", n)
@@ -466,7 +427,7 @@ func renderIsland(ctx context.Context, w io.Writer, n *islandNode, key string) e
 	if err != nil {
 		return err
 	}
-	viewCounts := &counts{}
+	viewCounts := &hydration.Allocator{}
 	if err := numberNode(view, viewCounts); err != nil {
 		return err
 	}
@@ -484,7 +445,7 @@ func keyOrEmpty(has bool, key string) string {
 	return key
 }
 
-func renderElement(ctx context.Context, w io.Writer, e *elementNode, c *counts, key string, root bool, scoped bool) error {
+func renderElement(ctx context.Context, w io.Writer, e *elementNode, c *hydration.Allocator, key string, root bool, scoped bool) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -538,51 +499,41 @@ func renderElement(ctx context.Context, w io.Writer, e *elementNode, c *counts, 
 				b.WriteString(" " + name + `="` + stdhtml.EscapeString(attrValue) + `"`)
 			}
 		case internalattr.Bind:
-			fmt.Fprintf(&b, ` data-gothic-attr-%d=%q`, marker, name)
-			switch name {
-			case "value":
-				b.WriteString(` value="` + stdhtml.EscapeString(fmt.Sprint(value)) + `"`)
-			case "checked", "disabled", "selected", "readonly", "required", "multiple", "autofocus", "hidden", "open", "inert", "novalidate", "formnovalidate":
-				if truthy(value) {
+			fmt.Fprintf(&b, " %s=%q", hydration.MarkerDataName(hydration.Attr, marker), name)
+			if present, bare, text := hydration.InitialAttribute(name, value); present {
+				if bare {
 					b.WriteString(" " + name)
-				}
-			default:
-				attrValue := fmt.Sprint(value)
-				if strings.HasPrefix(name, "aria-") || strings.HasPrefix(name, "data-") {
-					if attrValue != "" {
-						b.WriteString(" " + name + `="` + stdhtml.EscapeString(attrValue) + `"`)
-					}
 				} else {
-					b.WriteString(" " + name + `="` + stdhtml.EscapeString(attrValue) + `"`)
+					b.WriteString(" " + name + `="` + stdhtml.EscapeString(text) + `"`)
 				}
 			}
 		case internalattr.ClassToggle:
-			fmt.Fprintf(&b, ` data-gothic-class-%d=%q`, marker, name)
+			fmt.Fprintf(&b, " %s=%q", hydration.MarkerDataName(hydration.Class, marker), name)
 			classToggles = append(classToggles, classToggle{name: name, value: value})
 		case internalattr.Focus:
-			fmt.Fprintf(&b, ` data-gothic-focus="%d"`, marker)
+			fmt.Fprintf(&b, ` %s="%s"`, hydration.MarkerDataName(hydration.Focus, marker), hydration.MarkerValue(marker))
 		case internalattr.Scroll:
-			fmt.Fprintf(&b, ` data-gothic-scroll="%d"`, marker)
+			fmt.Fprintf(&b, ` %s="%s"`, hydration.MarkerDataName(hydration.Scroll, marker), hydration.MarkerValue(marker))
 		case internalattr.Popover:
-			fmt.Fprintf(&b, ` data-gothic-popover="%d"`, marker)
+			fmt.Fprintf(&b, ` %s="%s"`, hydration.MarkerDataName(hydration.Popover, marker), hydration.MarkerValue(marker))
 		case internalattr.Dialog:
-			fmt.Fprintf(&b, ` data-gothic-dialog="%d"`, marker)
-			if truthy(value) {
+			fmt.Fprintf(&b, ` %s="%s"`, hydration.MarkerDataName(hydration.Dialog, marker), hydration.MarkerValue(marker))
+			if hydration.Truthy(value) {
 				b.WriteString(" open")
 			}
 		case internalattr.Roving:
-			fmt.Fprintf(&b, ` data-gothic-roving="%d"`, marker)
+			fmt.Fprintf(&b, ` %s="%s"`, hydration.MarkerDataName(hydration.Roving, marker), hydration.MarkerValue(marker))
 		case internalattr.Event, internalattr.Route, internalattr.Visit:
-			eventMarkers = append(eventMarkers, fmt.Sprintf("%d", marker))
+			eventMarkers = append(eventMarkers, hydration.MarkerValue(marker))
 		}
 	}
 	if len(eventMarkers) > 0 {
-		fmt.Fprintf(&b, ` data-gothic-on="%s"`, strings.Join(eventMarkers, " "))
+		fmt.Fprintf(&b, ` %s="%s"`, hydration.MarkerDataName(hydration.Event, 0), strings.Join(eventMarkers, " "))
 	}
 	if hasClass || len(classToggles) > 0 {
 		b.WriteString(` class="` + stdhtml.EscapeString(classValue))
 		for _, a := range classToggles {
-			if truthy(a.value) {
+			if hydration.Truthy(a.value) {
 				b.WriteString(" " + a.name)
 			}
 		}
@@ -624,23 +575,6 @@ func renderElement(ctx context.Context, w io.Writer, e *elementNode, c *counts, 
 	}
 	_, err := io.WriteString(w, "</"+e.tag+">")
 	return err
-}
-
-func truthy(v any) bool {
-	switch v := v.(type) {
-	case nil:
-		return false
-	case bool:
-		return v
-	case string:
-		return v != ""
-	case int:
-		return v != 0
-	case int64:
-		return v != 0
-	default:
-		return fmt.Sprint(v) != "" && fmt.Sprint(v) != "false"
-	}
 }
 
 func isVoid(tag string) bool {

@@ -1,0 +1,35 @@
+{
+  "truthy": [
+    { "name": "null", "value": null, "want": false },
+    { "name": "false", "value": false, "want": false },
+    { "name": "true", "value": true, "want": true },
+    { "name": "zero", "value": 0, "want": false },
+    { "name": "one", "value": 1, "want": true },
+    { "name": "empty string", "value": "", "want": false },
+    { "name": "false string", "value": "false", "want": false },
+    { "name": "true string", "value": "true", "want": true },
+    { "name": "text", "value": "hello", "want": true },
+    { "name": "empty array", "value": [], "want": true },
+    { "name": "empty object", "value": {}, "want": true }
+  ],
+  "attributes": [
+    { "name": "value null", "attr": "value", "value": null, "present": true, "bare": false, "text": "" },
+    { "name": "value text", "attr": "value", "value": "draft", "present": true, "bare": false, "text": "draft" },
+    { "name": "value false", "attr": "value", "value": false, "present": true, "bare": false, "text": "false" },
+    { "name": "checked true", "attr": "checked", "value": true, "present": true, "bare": true, "text": "" },
+    { "name": "checked false string", "attr": "checked", "value": "false", "present": false, "bare": false, "text": "" },
+    { "name": "checked zero", "attr": "checked", "value": 0, "present": false, "bare": false, "text": "" },
+    { "name": "disabled one", "attr": "disabled", "value": 1, "present": true, "bare": true, "text": "" },
+    { "name": "disabled true string", "attr": "disabled", "value": "true", "present": true, "bare": true, "text": "" },
+    { "name": "hidden null", "attr": "hidden", "value": null, "present": false, "bare": false, "text": "" },
+    { "name": "aria false", "attr": "aria-expanded", "value": false, "present": true, "bare": false, "text": "false" },
+    { "name": "aria empty", "attr": "aria-label", "value": "", "present": false, "bare": false, "text": "" },
+    { "name": "aria null", "attr": "aria-label", "value": null, "present": false, "bare": false, "text": "" },
+    { "name": "data zero", "attr": "data-count", "value": 0, "present": true, "bare": false, "text": "0" },
+    { "name": "data false string", "attr": "data-open", "value": "false", "present": true, "bare": false, "text": "false" },
+    { "name": "data empty", "attr": "data-active", "value": "", "present": false, "bare": false, "text": "" },
+    { "name": "regular false", "attr": "title", "value": false, "present": true, "bare": false, "text": "false" },
+    { "name": "regular null", "attr": "title", "value": null, "present": false, "bare": false, "text": "" },
+    { "name": "regular empty", "attr": "title", "value": "", "present": true, "bare": false, "text": "" }
+  ]
+}

@@ -614,7 +614,8 @@ function schedule() {
   });
 }
 
-function findComment(root, data, skipComponents) {
+function findComment(scope, data) {
+  const { root, skipComponents } = scope;
   function walk(node) {
     for (let child = node.firstChild; child; child = child.nextSibling) {
       if (child.nodeType === 8 && child.nodeValue === data) return child;
@@ -630,7 +631,8 @@ function findComment(root, data, skipComponents) {
   return walk(root);
 }
 
-function findEl(root, selector, skipComponents) {
+function findEl(scope, selector) {
+  const { root, skipComponents } = scope;
   const candidates = [];
   if (root.matches?.(selector)) candidates.push(root);
   if (root.querySelectorAll) candidates.push(...root.querySelectorAll(selector));
@@ -639,8 +641,8 @@ function findEl(root, selector, skipComponents) {
       const owner = el.closest?.("[data-gothic-component]") || null;
       if (owner && owner !== root && root.contains(owner)) continue;
     }
-    const scope = el.closest?.("[data-gothic-scope]") || null;
-    if (scope && scope !== root && root.contains(scope)) continue;
+    const itemScope = el.closest?.("[data-gothic-scope]") || null;
+    if (itemScope && itemScope !== root && root.contains(itemScope)) continue;
     return el;
   }
   return null;
@@ -675,8 +677,9 @@ function destroyComponentTree(node) {
 }
 
 export function each(root, marker, sig, render) {
-  const open = findComment(root, `g:each:${marker}:open`);
-  const close = findComment(root, `g:each:${marker}:close`);
+  const scope = { root, skipComponents: true };
+  const open = findComment(scope, `g:each:${marker}:open`);
+  const close = findComment(scope, `g:each:${marker}:close`);
   if (!open || !close) return;
 
   const nodes = [];
@@ -701,9 +704,9 @@ export function each(root, marker, sig, render) {
   });
 }
 
-export function list(root, marker, render, hydrate, key, skipComponents = true) {
-  const open = findComment(root, `g:each:${marker}:open`, skipComponents);
-  const close = findComment(root, `g:each:${marker}:close`, skipComponents);
+function list(scope, marker, render, hydrate, key) {
+  const open = findComment(scope, `g:each:${marker}:open`);
+  const close = findComment(scope, `g:each:${marker}:close`);
   if (!open || !close) return () => {};
 
   const nodes = [];
@@ -776,9 +779,9 @@ export function list(root, marker, render, hydrate, key, skipComponents = true) 
   };
 }
 
-export function text(root, marker, value, skipComponents = true) {
-  const open = findComment(root, `g:text:${marker}:open`, skipComponents);
-  const close = findComment(root, `g:text:${marker}:close`, skipComponents);
+function text(scope, marker, value) {
+  const open = findComment(scope, `g:text:${marker}:open`);
+  const close = findComment(scope, `g:text:${marker}:close`);
   if (!open || !close) return;
 
   let node = open.nextSibling;
@@ -792,9 +795,9 @@ export function text(root, marker, value, skipComponents = true) {
   node.nodeValue = String(value);
 }
 
-export function on(root, marker, event, handler, skipComponents = true) {
+function on(scope, marker, event, handler) {
   const selector = `[data-gothic-on~="${marker}"]`;
-  const el = findEl(root, selector, skipComponents);
+  const el = findEl(scope, selector);
   if (!el) return;
 
   const markers = (el.getAttribute("data-gothic-on") || "")
@@ -1188,46 +1191,96 @@ export function writeDevComponentState(root, model) {
   } catch (_) {}
 }
 
-export function attr(root, marker, value, skipComponents = true) {
+function truthy(value) {
+  if (value === null || value === undefined || value === false) return false;
+  if (typeof value === "string") return value !== "" && value !== "false";
+  if (typeof value === "number") return value !== 0 && !Number.isNaN(value);
+  return true;
+}
+
+function stringify(value) {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "boolean") return value ? "true" : "false";
+  return String(value);
+}
+
+function isBooleanAttribute(name) {
+  switch (name) {
+    case "checked":
+    case "disabled":
+    case "selected":
+    case "readonly":
+    case "required":
+    case "multiple":
+    case "autofocus":
+    case "hidden":
+    case "open":
+    case "inert":
+    case "novalidate":
+    case "formnovalidate":
+      return true;
+    default:
+      return false;
+  }
+}
+
+function isTokenAttribute(name) {
+  return name.startsWith("aria-") || name.startsWith("data-");
+}
+
+function attr(scope, marker, value) {
   const key = `data-gothic-attr-${marker}`;
   const selector = `[${key}]`;
-  const el = findEl(root, selector, skipComponents);
+  const el = findEl(scope, selector);
   if (!el) return;
 
   const name = el.getAttribute(key);
+  const next = stringify(value);
   if (name === "checked") {
-    el.checked = !!value;
+    const active = truthy(value);
+    el.checked = active;
+    if (active) el.setAttribute(name, "");
+    else el.removeAttribute(name);
     return;
   }
   if (name === "value") {
-    const next = value == null ? "" : String(value);
     if (el.value !== next) el.value = next;
+    if (el.getAttribute(name) !== next) el.setAttribute(name, next);
     return;
   }
-  const empty = value === "" && (name.startsWith("aria-") || name.startsWith("data-"));
-  if (value === false || value == null || empty) {
-    el.removeAttribute(name);
-  } else {
-    el.setAttribute(name, String(value));
+  if (isBooleanAttribute(name)) {
+    if (truthy(value)) el.setAttribute(name, "");
+    else el.removeAttribute(name);
+    return;
   }
+  if (isTokenAttribute(name)) {
+    if (value == null || next === "") el.removeAttribute(name);
+    else el.setAttribute(name, next);
+    return;
+  }
+  if (value == null) {
+    el.removeAttribute(name);
+    return;
+  }
+  el.setAttribute(name, next);
 }
 
-export function classToggle(root, marker, active, skipComponents = true) {
+function classToggle(scope, marker, active) {
   const key = `data-gothic-class-${marker}`;
   const selector = `[${key}]`;
-  const el = findEl(root, selector, skipComponents);
+  const el = findEl(scope, selector);
   if (!el) return;
 
   const name = el.getAttribute(key);
-  if (name) el.classList.toggle(name, !!active);
+  if (name) el.classList.toggle(name, truthy(active));
 }
 
-export function focus(root, marker, active, skipComponents = true) {
+function focus(scope, marker, active) {
   const selector = `[data-gothic-focus="${marker}"]`;
-  const el = findEl(root, selector, skipComponents);
+  const el = findEl(scope, selector);
   if (!el) return;
 
-  if (active) {
+  if (truthy(active)) {
     if (!el.__gothicFocused) {
       el.__gothicFocused = true;
       setTimeout(() => {
@@ -1240,12 +1293,12 @@ export function focus(root, marker, active, skipComponents = true) {
   }
 }
 
-export function scroll(root, marker, active, skipComponents = true) {
+function scroll(scope, marker, active) {
   const selector = `[data-gothic-scroll="${marker}"]`;
-  const el = findEl(root, selector, skipComponents);
+  const el = findEl(scope, selector);
   if (!el) return;
 
-  if (active) {
+  if (truthy(active)) {
     if (!el.__gothicScrolled) {
       el.__gothicScrolled = true;
       setTimeout(() => {
@@ -1278,9 +1331,9 @@ function ifClear(open, close) {
   }
 }
 
-function ifBlockInternal(root, marker, test, buildThen, buildElse, bindThen, bindElse, skipComponents) {
-  const open = findComment(root, `g:if:${marker}:open`, skipComponents);
-  const close = findComment(root, `g:if:${marker}:close`, skipComponents);
+function ifBlockInternal(scope, marker, test, buildThen, buildElse, bindThen, bindElse) {
+  const open = findComment(scope, `g:if:${marker}:open`);
+  const close = findComment(scope, `g:if:${marker}:close`);
   if (!open || !close) return;
 
   let state = ifControllers.get(open);
@@ -1312,23 +1365,11 @@ function ifBlockInternal(root, marker, test, buildThen, buildElse, bindThen, bin
   (want === "then" ? bindThen : bindElse)(open.parentNode);
 }
 
-export function ifBlock(root, marker, test, buildThen, buildElse, bindThen, bindElse) {
-  return ifBlockInternal(root, marker, test, buildThen, buildElse, bindThen, bindElse, true);
-}
-
-export function ifBlockLocal(root, marker, test, buildThen, buildElse, bindThen, bindElse) {
-  return ifBlockInternal(root, marker, test, buildThen, buildElse, bindThen, bindElse, false);
-}
-
-export function textLocal(root, marker, value) { return text(root, marker, value, false); }
-export function onLocal(root, marker, event, handler) { return on(root, marker, event, handler, false); }
-export function attrLocal(root, marker, value) { return attr(root, marker, value, false); }
-export function classToggleLocal(root, marker, active) { return classToggle(root, marker, active, false); }
-export function popover(root, marker, open, skipComponents = true) {
-  const el = findEl(root, `[data-gothic-popover="${marker}"]`, skipComponents);
+function popover(scope, marker, open) {
+  const el = findEl(scope, `[data-gothic-popover="${marker}"]`);
   if (!el) return;
   try {
-    if (open) {
+    if (truthy(open)) {
       if (!el.matches(":popover-open")) el.showPopover();
     } else if (el.matches(":popover-open")) {
       el.hidePopover();
@@ -1336,11 +1377,11 @@ export function popover(root, marker, open, skipComponents = true) {
   } catch (_) {}
 }
 
-export function dialog(root, marker, open, skipComponents = true) {
-  const el = findEl(root, `[data-gothic-dialog="${marker}"]`, skipComponents);
+function dialog(scope, marker, open) {
+  const el = findEl(scope, `[data-gothic-dialog="${marker}"]`);
   if (!el) return;
   try {
-    if (open) {
+    if (truthy(open)) {
       if (!el.open) el.showModal();
     } else if (el.open) {
       el.close();
@@ -1348,8 +1389,8 @@ export function dialog(root, marker, open, skipComponents = true) {
   } catch (_) {}
 }
 
-export function roving(root, marker, selector, activate, skipComponents = true) {
-  const container = findEl(root, `[data-gothic-roving="${marker}"]`, skipComponents);
+function roving(scope, marker, selector, activate) {
+  const container = findEl(scope, `[data-gothic-roving="${marker}"]`);
   if (!container || container.__gothicRoving) return;
   container.__gothicRoving = true;
   container.addEventListener("keydown", (event) => {
@@ -1379,10 +1420,21 @@ export function roving(root, marker, selector, activate, skipComponents = true) 
   });
 }
 
-export function focusLocal(root, marker, active) { return focus(root, marker, active, false); }
-
-export function scrollLocal(root, marker, active) { return scroll(root, marker, active, false); }
-export function rovingLocal(root, marker, selector, activate) { return roving(root, marker, selector, activate, false); }
-export function popoverLocal(root, marker, open) { return popover(root, marker, open, false); }
-export function dialogLocal(root, marker, open) { return dialog(root, marker, open, false); }
-export function listLocal(root, marker, render, hydrate, key) { return list(root, marker, render, hydrate, key, false); }
+export function createBindings(root, skipComponents = true) {
+  const scope = { root, skipComponents };
+  return {
+    attr(marker, value) { attr(scope, marker, value); },
+    classToggle(marker, active) { classToggle(scope, marker, active); },
+    focus(marker, active) { focus(scope, marker, active); },
+    scroll(marker, active) { scroll(scope, marker, active); },
+    popover(marker, open) { popover(scope, marker, open); },
+    dialog(marker, open) { dialog(scope, marker, open); },
+    roving(marker, selector, activate) { roving(scope, marker, selector, activate); },
+    text(marker, value) { text(scope, marker, value); },
+    on(marker, event, handler) { on(scope, marker, event, handler); },
+    ifBlock(marker, test, buildThen, buildElse, bindThen, bindElse) {
+      ifBlockInternal(scope, marker, test, buildThen, buildElse, bindThen, bindElse);
+    },
+    list(marker, render, hydrate, key) { return list(scope, marker, render, hydrate, key); },
+  };
+}

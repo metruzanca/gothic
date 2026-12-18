@@ -163,7 +163,7 @@ func expandNode(n Node, env map[string]ast.Expr, attrEnv map[string][]Attribute,
 			case *EventAttr:
 				el.Attributes = append(el.Attributes, &EventAttr{Name: a.Name, Expr: substExpr(a.Expr, env)})
 			case *ExprAttr:
-				el.Attributes = append(el.Attributes, &ExprAttr{Name: a.Name, Expr: substExpr(a.Expr, env)})
+				el.Attributes = append(el.Attributes, &ExprAttr{Name: a.Name, Kind: a.Kind, Expr: substExpr(a.Expr, env)})
 			case *ClassToggleAttr:
 				el.Attributes = append(el.Attributes, &ClassToggleAttr{Name: a.Name, Expr: substExpr(a.Expr, env)})
 			case *RouteAttr:
