@@ -93,8 +93,8 @@ a router, or an auth system. There are two ways to integrate it:
 - **Plain Go views** Standard Go tooling, type checking, and editor support.
 - **No virtual DOM** Compiled bindings patch text, attributes, branches, and
   keyed lists directly.
-- **For humans and AI agents** Explicit data flow, readable output, and errors
-  with source context and hints.
+- **For humans and AI agents** Explicit data flow, readable output when
+  debugging, and errors with source context and hints.
 
 ## Examples
 

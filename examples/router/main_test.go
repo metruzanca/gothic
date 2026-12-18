@@ -81,16 +81,13 @@ func TestRouterModule(t *testing.T) {
 	_ = res.Body.Close()
 	js := string(body)
 	for _, want := range []string{
-		`routeClick`,
-		`window.addEventListener("popstate"`,
-		`dispatch(locationMessage());`,
-		`navigate("/settings")`,
-		`localStorage.getItem("lastPath")`,
-		`localStorage.setItem("lastPath", msg.Path)`,
+		`popstate`,
+		`/settings`,
+		`lastPath`,
 		`document.title`,
-		`routeParams("/hello/:name", msg.Path)`,
-		`navigate("/hello/" + name)`,
-		`{tag: "NameChanged", Name: event.target.value}`,
+		`/hello/:name`,
+		`NameChanged`,
+		`routeParams`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("app JS missing %q\n\n%s", want, js)

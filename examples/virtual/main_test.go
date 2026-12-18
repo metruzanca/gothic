@@ -65,7 +65,7 @@ func TestVirtualListModules(t *testing.T) {
 	_ = res.Body.Close()
 	appJS := string(body)
 	for _, want := range []string{
-		`virtualWindow(`,
+		`virtualWindow`,
 	} {
 		if !strings.Contains(appJS, want) {
 			t.Errorf("app JS missing %q\n\n%s", want, appJS)

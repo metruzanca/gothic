@@ -84,7 +84,8 @@ acceptable.
 - One app model and one `App` view per package.
 - View functions compile a Go subset for the browser; see
   [Views reference](SYNTAX.md#client-go-subset).
-- There are no source maps and no JavaScript minification.
+- There are no source maps. Generated JavaScript is minified by default; use
+  `gothic generate --no-minify` or `gothic dev --no-minify` to inspect it.
 - There is no formatter for generated JavaScript output.
 
 ## UI composition limits

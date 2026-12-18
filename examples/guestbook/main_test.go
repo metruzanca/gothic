@@ -59,12 +59,12 @@ func TestGuestbookEmptyState(t *testing.T) {
 
 	js := get(t, ts.URL+gothic.ModuleURL("/_gothic/modules/app_gothic.js"))
 	for _, want := range []string{
-		`dispatch({tag: "DraftChanged", Text: event.target.value})`,
-		`if (event.key === "Enter") dispatch({tag: "PostClicked"});`,
-		`posted = await Post(text, __scope);`,
-		`(m.Messages = m.Messages || []).push(msg.Message);`,
-		`__bind.ifBlock("0",`,
-		`len(model.Messages) == 0,`,
+		`"DraftChanged"`,
+		`"PostClicked"`,
+		`"Enter"`,
+		`"Post"`,
+		`.Messages`,
+		`ifBlock`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("generated JS missing %q", want)

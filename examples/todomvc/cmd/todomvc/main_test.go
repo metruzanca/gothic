@@ -83,17 +83,16 @@ func TestTodoApp(t *testing.T) {
 	js, _ := io.ReadAll(res.Body)
 	res.Body.Close()
 	for _, want := range []string{
-		`from "../runtime.js";`,
-		`window.addEventListener("popstate"`,
-		`{tag: "LocationChanged", Path: decodePath(window.location.pathname), Query: window.location.search, Hash: window.location.hash}`,
-		`__bind.list("0", (todo, i) => {`,
-		`(todo, i) => String(todo.ID)`,
-		`event.key === "Enter"`,
-		`event.key === "Escape"`,
-		`await AddTodo(title, __scope)`,
-		`await SetTodoTitle({tag: "SetTodoTitleArgs", ID: id, Title: title}, __scope)`,
-		`await ToggleTodo(id, __scope)`,
-		`await SetAllCompleted(checked, __scope)`,
+		`../runtime.js`,
+		`popstate`,
+		`LocationChanged`,
+		`SetTodoTitleArgs`,
+		`Enter`,
+		`Escape`,
+		`AddTodo`,
+		`SetTodoTitle`,
+		`ToggleTodo`,
+		`SetAllCompleted`,
 	} {
 		if !strings.Contains(string(js), want) {
 			t.Errorf("generated JS missing %q\n\n%s", want, js)

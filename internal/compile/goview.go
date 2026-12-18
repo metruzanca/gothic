@@ -19,11 +19,11 @@ import (
 	viewparser "github.com/metruzanca/gothic/parser"
 )
 
-func compileGoDir(dir string, loader *analysis.Loader) ([]artifactGroup, int, error) {
+func compileGoDir(dir string, loader *analysis.Loader, opts Options) ([]artifactGroup, int, error) {
 	if cfg, ok, err := readLibraryConfig(dir); err != nil {
 		return nil, 0, err
 	} else if ok {
-		groups, n, err := compileGoLibraryDir(dir, cfg, loader)
+		groups, n, err := compileGoLibraryDir(dir, cfg, loader, opts)
 		return groups, n, err
 	}
 	translated, err := goview.LoadDirWithLoader(dir, loader)
@@ -117,9 +117,11 @@ func compileGoDir(dir string, loader *analysis.Loader) ([]artifactGroup, int, er
 	if err != nil {
 		return nil, 0, err
 	}
-	artifacts := []Artifact{
-		{Path: filepath.Join(dir, base+"_gothic.js"), Data: jsSrc},
+	appArtifact, err := jsArtifact(filepath.Join(dir, base+"_gothic.js"), jsSrc, opts)
+	if err != nil {
+		return nil, 0, err
 	}
+	artifacts := []Artifact{appArtifact}
 	localStateful := localStatefulComponents(stateful)
 	if len(localStateful) > 0 {
 		procedureNames := make(map[string]bool, len(app.Procedures))
@@ -138,7 +140,11 @@ func compileGoDir(dir string, loader *analysis.Loader) ([]artifactGroup, int, er
 		if err != nil {
 			return nil, 0, err
 		}
-		artifacts = append(artifacts, Artifact{Path: filepath.Join(dir, generator.ComponentsModuleFileName(base)), Data: compSrc})
+		compArtifact, err := jsArtifact(filepath.Join(dir, generator.ComponentsModuleFileName(base)), compSrc, opts)
+		if err != nil {
+			return nil, 0, err
+		}
+		artifacts = append(artifacts, compArtifact)
 	}
 	goSrc, err := generator.GenerateGlue(generator.GlueOptions{
 		FileName:   translated.AppFile.Path,
@@ -270,7 +276,7 @@ func loadExternalGoComponents(s *source, appSrc []byte, registry viewparser.Comp
 	return out, pure, propsTypes, nil
 }
 
-func compileGoLibraryDir(dir string, cfg libraryConfig, loader *analysis.Loader) ([]artifactGroup, int, error) {
+func compileGoLibraryDir(dir string, cfg libraryConfig, loader *analysis.Loader, opts Options) ([]artifactGroup, int, error) {
 	translated, err := goview.LoadPackageWithLoader(dir, loader)
 	if err != nil {
 		if errors.Is(err, goview.ErrNoViews) {
@@ -349,9 +355,13 @@ func compileGoLibraryDir(dir string, cfg libraryConfig, loader *analysis.Loader)
 	if err != nil {
 		return nil, 0, err
 	}
+	moduleArtifact, err := jsArtifact(filepath.Join(dir, cfg.ModuleFile), jsSrc, opts)
+	if err != nil {
+		return nil, 0, err
+	}
 	artifacts := []Artifact{
 		{Path: filepath.Join(dir, cfg.GoFile), Data: goSrc},
-		{Path: filepath.Join(dir, cfg.ModuleFile), Data: jsSrc},
+		moduleArtifact,
 		{Path: filepath.Join(dir, cfg.Manifest), Data: manifestBytes},
 	}
 	return []artifactGroup{{source: filepath.Join(dir, "library.go"), artifacts: artifacts}}, 1, nil

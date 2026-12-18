@@ -9,7 +9,10 @@ async function loadModule(t) {
   const dir = fileURLToPath(new URL(".", import.meta.url));
   const runtimeURL = pathToFileURL(join(dir, "../../client/runtime/gothic.js")).href;
   const source = await readFile(join(dir, "app_gothic.js"), "utf8");
-  const patched = source.replace('from "../runtime.js"', `from ${JSON.stringify(runtimeURL)}`);
+  const patched = source.replace(/from\s*["']\.\.\/runtime\.js["']/, `from ${JSON.stringify(runtimeURL)}`);
+  if (patched === source) {
+    throw new Error("generated app does not import ../runtime.js");
+  }
   const temp = await mkdtemp(join(tmpdir(), "gothic-headless-"));
   t.after(() => rm(temp, { recursive: true, force: true }));
   const path = join(temp, "app.mjs");

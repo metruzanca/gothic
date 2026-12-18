@@ -21,6 +21,12 @@ import (
 	viewparser "github.com/metruzanca/gothic/parser"
 )
 
+// Options controls artifact generation.
+type Options struct {
+	// NoMinify writes readable JavaScript instead of minified JavaScript.
+	NoMinify bool
+}
+
 type result struct {
 	sources int
 	written int
@@ -249,8 +255,9 @@ func writeIfChanged(path string, data []byte) (bool, error) {
 }
 
 // Generate compiles every plain Go view package under root into JavaScript
-// modules and small Go glue files.
-func Generate(root string, out io.Writer) error {
+// modules and small Go glue files. Generated JavaScript is minified unless
+// opts disables minification.
+func Generate(root string, out io.Writer, opts Options) error {
 	goDirs := map[string]bool{}
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -282,7 +289,7 @@ func Generate(root string, out io.Writer) error {
 	res := result{}
 	var pending []pendingGroup
 	for _, dir := range dirs {
-		groups, sources, err := compileGoDir(dir, loader)
+		groups, sources, err := compileGoDir(dir, loader, opts)
 		if err != nil {
 			return err
 		}

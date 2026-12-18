@@ -24,7 +24,9 @@ Write `app.go` with the model, messages, `Update`, and view functions, and
 - `app_gothic.go`: small glue for `//go:embed`, module registration, procedure
   registration, and client procedure stubs.
 
-Commit both generated files.
+Commit both generated files. Generated JavaScript is minified by default. Pass
+`--no-minify` to `gothic generate` or `gothic dev` when you need to read the
+generated code while debugging.
 
 ## Your first app
 

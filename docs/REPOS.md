@@ -60,9 +60,9 @@ method, message, helper, or runtime primitive:
 - `client/runtime/gothic.js` holds the loop, lifetimes, subscriptions, RPC,
   rendering helpers, and browser integration.
 - `client/runtime/gothic.test.js` tests runtime behavior. `generator/appjs`
-  tests generated JavaScript. Example tests assert generated snippets used by
-  real apps. `examples/effects/headless.test.mjs` exercises a generated module
-  without a DOM through its `__gothicTest` surface.
+  tests readable generated JavaScript. Example tests assert served modules and
+  rendered behavior. `examples/effects/headless.test.mjs` exercises a minified
+  generated module without a DOM through its `__gothicTest` surface.
 - Streaming procedures cross `goapp` channel parsing, `generator` glue stubs,
   `handler.go` server-sent events, and the runtime stream subscription.
 - Run `mise run generate` to update committed artifacts, then `mise run check`.

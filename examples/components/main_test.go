@@ -43,9 +43,9 @@ func TestComponentsApp(t *testing.T) {
 	js, _ := io.ReadAll(res.Body)
 	_ = res.Body.Close()
 	for _, want := range []string{
-		`__bind.text("0", (model.Count));`,
-		`__bind.on("0", "click", (event) => dispatch({tag: "RepeatClicked", Text: (item)}));`,
-		`(m.History = m.History || []).push(msg.Text);`,
+		`"RepeatClicked"`,
+		`.History`,
+		`"click"`,
 	} {
 		if !strings.Contains(string(js), want) {
 			t.Errorf("generated JS missing %q\n\n%s", want, js)

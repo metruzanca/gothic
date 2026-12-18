@@ -459,9 +459,10 @@ func TestTasteDemo(t *testing.T) {
 		t.Fatalf("taste module status = %d", status)
 	}
 	for _, want := range []string{
-		`dispatch({tag: "Increment"})`,
-		`case "Increment"`,
-		`__bind.text("0", m.Count)`,
+		`"Increment"`,
+		`.Count`,
+		`registerApp`,
+		`click`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("taste module missing %q", want)

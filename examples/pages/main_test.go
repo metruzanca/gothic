@@ -70,10 +70,9 @@ func TestPagesGeneratedModules(t *testing.T) {
 
 	components := get(t, ts.URL+gothic.ModuleURL("/_gothic/modules/app_components_gothic.js"))
 	for _, want := range []string{
-		`const Greeting = (args, __scope) => rpc("Greeting", [args], __scope);`,
-		`text = await Greeting(name, __scope);`,
-		`const loaded = await rpc("__gothic_load_CounterPage", [], lifetime);`,
-		`load().then(() => { if (lifetime.alive) run(init()); });`,
+		`"Greeting"`,
+		`__gothic_load_CounterPage`,
+		`CounterPage`,
 	} {
 		if !strings.Contains(components, want) {
 			t.Errorf("component JS missing %q\n\n%s", want, components)
@@ -82,7 +81,7 @@ func TestPagesGeneratedModules(t *testing.T) {
 
 	app := get(t, ts.URL+gothic.ModuleURL("/_gothic/modules/app_gothic.js"))
 	for _, want := range []string{
-		`__bind.ifBlock("0",`,
+		`ifBlock`,
 		`mountHomePage`,
 		`mountCounterPage`,
 		`mountProfilePage`,

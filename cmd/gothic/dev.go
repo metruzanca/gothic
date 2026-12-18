@@ -28,6 +28,7 @@ type devConfig struct {
 	debounce time.Duration
 	poll     time.Duration
 	watch    []string
+	noMinify bool
 }
 
 type fileStamp struct {
@@ -75,6 +76,7 @@ func runDev(parent context.Context, args []string) error {
 	fs.DurationVar(&cfg.poll, "poll", cfg.poll, "file polling interval")
 	var watch string
 	fs.StringVar(&watch, "watch", "", "extra directories to watch, comma separated")
+	fs.BoolVar(&cfg.noMinify, "no-minify", false, "write readable JavaScript without minification")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return nil
@@ -82,7 +84,7 @@ func runDev(parent context.Context, args []string) error {
 		return err
 	}
 	if fs.NArg() > 1 {
-		return fmt.Errorf("usage: gothic dev [path]")
+		return fmt.Errorf("usage: gothic dev [--no-minify] [path]")
 	}
 	root := cfg.root
 	if fs.NArg() == 1 {
@@ -184,7 +186,7 @@ func (d *dev) noteChanges(paths []string) {
 func (d *dev) rebuild(ctx context.Context, initial bool) error {
 	if d.needGenerate || initial {
 		var out bytes.Buffer
-		if err := compile.Generate(d.root, &out); err != nil {
+		if err := compile.Generate(d.root, &out, compile.Options{NoMinify: d.cfg.noMinify}); err != nil {
 			d.writeStatus(devStatus{Build: d.currentBuild(), Error: err.Error(), At: time.Now().UTC().Format(time.RFC3339)})
 			return fmt.Errorf("generate: %w", err)
 		}

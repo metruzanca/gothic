@@ -43,14 +43,16 @@ func TestEffectsPage(t *testing.T) {
 	_ = res.Body.Close()
 	js := string(module)
 	for _, want := range []string{
-		`function subscriptions(m) {`,
-		`kind: "every", duration: 1000000000, msg: {tag: "ClockTick"}`,
-		`__gothicTick: { duration: 300 * 1000000, msg: {tag: "SearchRequested", Query: query} }`,
-		`__gothicLatest:`,
-		`case "CommandFailed":`,
-		`kind: "stream", stream: { __gothicStream: { procedure: "Watch", args: [m.WatchLabel], tag: "StreamLine" } }`,
-		`subscriptionManager.sync(subscriptions(model));`,
-		`registerApp(root,`,
+		`"every"`,
+		`"ClockTick"`,
+		`__gothicTick`,
+		`__gothicLatest`,
+		`"SearchRequested"`,
+		`"CommandFailed"`,
+		`"stream"`,
+		`"Watch"`,
+		`"StreamLine"`,
+		`registerApp`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("module missing %q\n\n%s", want, js)

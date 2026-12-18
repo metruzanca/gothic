@@ -50,14 +50,12 @@ func TestNestedApp(t *testing.T) {
 	js, _ := io.ReadAll(res.Body)
 	_ = res.Body.Close()
 	for _, want := range []string{
-		`const c0 = mountCounter(c0Node, {Label: "static", OnPick: {tag: "PickedChild", Label: "static"}}, emit);`,
-		`createCounter("c1", {Label: "branch", OnPick: {tag: "PickedChild", Label: "branch"}})`,
-		`__bind.list("0",`,
-		`mountCounter(node, {Label: item, OnPick: {tag: "PickedChild", Label: item}}, emit);`,
-		`export function mountPanel(root, props, __gothicParentDispatch, children) {`,
-		`export function createPanel(id, props, children) {`,
-		`if (children) children.build(e4);`,
-		`const childrenRegion = root.querySelector('[data-gothic-children]'); if (childrenRegion && children) children.bind(childrenRegion);`,
+		`"PickedChild"`,
+		`mountCounter`,
+		`createCounter`,
+		`mountPanel`,
+		`createPanel`,
+		`data-gothic-children`,
 	} {
 		if !strings.Contains(string(js), want) {
 			t.Errorf("component JS missing %q\n\n%s", want, js)
@@ -71,14 +69,13 @@ func TestNestedApp(t *testing.T) {
 	appJS, _ := io.ReadAll(res.Body)
 	_ = res.Body.Close()
 	for _, want := range []string{
-		`from "./app_components_gothic.js"`,
+		`./app_components_gothic.js`,
 		`mountDashboard`,
 		`createDashboard`,
 		`mountPanel`,
 		`createPanel`,
-		`const children0 = {`,
-		`mountPanel(root.querySelector('[data-gothic-component-id="c0"]'), {Title: "Slotted panel"}, dispatch, children0);`,
-		`c0.updateProps({Title: "Slotted panel"}, children0);`,
+		`data-gothic-component-id`,
+		`Slotted panel`,
 	} {
 		if !strings.Contains(string(appJS), want) {
 			t.Errorf("app JS missing %q\n\n%s", want, appJS)

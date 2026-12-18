@@ -164,7 +164,7 @@ func TestGothicbookAssetsAndModules(t *testing.T) {
 
 	appJS := getPage(t, ts.URL+gothic.ModuleURL("/_gothic/modules/app_gothic.js"))
 	for _, want := range []string{
-		`from "./ui_gothic.js"`,
+		`./ui_gothic.js`,
 		`mountCombobox`,
 		`createCombobox`,
 		`ComboboxValueChanged`,
@@ -175,7 +175,7 @@ func TestGothicbookAssetsAndModules(t *testing.T) {
 		`TooltipOpenChanged`,
 		`IncrementClicked`,
 		`LocationChanged`,
-		`dispatch`,
+		`registerApp`,
 	} {
 		if !strings.Contains(appJS, want) {
 			t.Errorf("app JS missing %q", want)
@@ -187,9 +187,9 @@ func TestGothicbookAssetsAndModules(t *testing.T) {
 		}
 	}
 	for _, path := range []string{
-		`case "/button":`, `case "/field":`, `case "/checkbox":`, `case "/switch":`,
-		`case "/tabs":`, `case "/accordion":`, `case "/combobox":`, `case "/popover":`,
-		`case "/dialog":`, `case "/menu":`, `case "/select":`, `case "/tooltip":`,
+		`/button`, `/field`, `/checkbox`, `/switch`,
+		`/tabs`, `/accordion`, `/combobox`, `/popover`,
+		`/dialog`, `/menu`, `/select`, `/tooltip`,
 	} {
 		if !strings.Contains(appJS, path) {
 			t.Errorf("app JS LocationChanged missing %s", path)
@@ -198,8 +198,8 @@ func TestGothicbookAssetsAndModules(t *testing.T) {
 
 	uiJS := getPage(t, ts.URL+gothic.ModuleURL("/_gothic/modules/ui_gothic.js"))
 	for _, want := range []string{
-		`export function mountCombobox`,
-		`export function createCombobox`,
+		`mountCombobox`,
+		`createCombobox`,
 	} {
 		if !strings.Contains(uiJS, want) {
 			t.Errorf("UI JS missing %q", want)
