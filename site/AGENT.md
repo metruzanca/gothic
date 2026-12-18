@@ -28,6 +28,10 @@ maintainer and developer docs, including ADRs, and can differ from the site.
 - `site/content/docs/` holds the guide, reference pages, and integration guides:
   `docs/guides/backends.md` at `/guides/backends` and `docs/guides/laravel.md`
   at `/guides/laravel`.
+- `site/content/docs/cheatsheets/` holds pages for developers coming from
+  React/Redux (`/cheatsheets/react`), Lustre (`/cheatsheets/lustre`), and Bubble
+  Tea (`/cheatsheets/bubbletea`). They are site-only and not mirrored to root
+  `docs/`.
 - The shared reference and guide pages (`SYNTAX.md`, `PITCH.md`, `MODULES.md`,
   `PLAN.md`, `RELEASING.md`, and `docs/guide/*.md`) mirror the repository
   `docs/` copies. Edit both; root `mise run check` diffs the pairs.

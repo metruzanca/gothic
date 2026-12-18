@@ -104,6 +104,40 @@ func TestLanding(t *testing.T) {
 	}
 }
 
+func TestCheatsheets(t *testing.T) {
+	site, err := loadSite(sources)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := testServer(t, site)
+	for _, sheet := range []struct {
+		path     string
+		docTitle string
+		heading  string
+		want     string
+	}{
+		{"/cheatsheets/react", "React and Redux", "For React and Redux developers", "counterReducer"},
+		{"/cheatsheets/lustre", "Lustre", "For Lustre developers", "event.on_click"},
+		{"/cheatsheets/bubbletea", "Bubble Tea", "For Bubble Tea developers", "tea.Model"},
+	} {
+		status, raw := get(t, ts.URL+sheet.path)
+		if status != http.StatusOK {
+			t.Fatalf("GET %s = %d", sheet.path, status)
+		}
+		html := clean(raw)
+		for _, want := range []string{
+			"<title>" + sheet.docTitle + " · Gothic Docs</title>",
+			sheet.heading,
+			sheet.want,
+			`class="nav-link active"`,
+		} {
+			if !strings.Contains(html, want) {
+				t.Errorf("%s missing %q", sheet.path, want)
+			}
+		}
+	}
+}
+
 func TestProceduresGuide(t *testing.T) {
 	ts := testServer(t, testSite(t))
 	status, html := get(t, ts.URL+"/guide/procedures")
