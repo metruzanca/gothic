@@ -168,7 +168,7 @@ The optional UI primitives live in a separately versioned Go module:
 go get github.com/metruzanca/gothic/ui
 ```
 
-It provides headless primitives: `Button`, `Field`, `Checkbox`, `Switch`,
+It provides headless primitives: `Button`, `Field`, `Form`, `Input`, `Checkbox`, `Switch`,
 `Tabs`, `Accordion`, `Combobox`, `Popover`, `Dialog`, `Menu`, `Select`, and
 `Tooltip`. State lives in embeddable app-model values such as `ui.TabsState`
 and `ui.CheckboxState`; parts take the state value first and derive ARIA IDs and

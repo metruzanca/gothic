@@ -44,8 +44,9 @@ such as `kit.ButtonPrimary`, `kit.ButtonSecondary`, `kit.ButtonGhost`,
 `kit.ButtonDanger`, and `kit.SizeSmall`, `kit.SizeMedium`, `kit.SizeLarge`.
 Every component also accepts `Class` and `Attrs` escape hatches.
 
-See the component files for the full list: Button, Field, Checkbox, Switch,
-Tabs, Accordion, Combobox, Popover, Dialog, Menu, Select, and Tooltip.
+See the component files for the full list: Button, Field, Input, Form,
+Checkbox, Switch, Tabs, Accordion, Combobox, Popover, Dialog, Menu, Select, and
+Tooltip.
 
 ## Theme
 

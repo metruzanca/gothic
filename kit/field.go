@@ -31,7 +31,7 @@ func Field(props FieldProps, children ...gothic.Component) gothic.Component {
 			Required:    props.Required,
 			Disabled:    props.Disabled,
 			Attrs: html.Attr{
-				attr.Bind("class", "flex flex-col gap-1.5 "+props.Class),
+				attr.Bind("class", "kit-field flex flex-col gap-1.5 "+props.Class),
 				attr.Spread(props.Attrs),
 			},
 		},

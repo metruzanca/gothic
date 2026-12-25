@@ -48,7 +48,7 @@ A host serves three things:
 go get github.com/metruzanca/gothic/ui
 ```
 
-Headless primitives: `Button`, `Field`, `Checkbox`, `Switch`, `Tabs`,
+Headless primitives: `Button`, `Field`, `Form`, `Input`, `Checkbox`, `Switch`, `Tabs`,
 `Accordion`, `Combobox`, `Popover`, `Dialog`, `Menu`, `Select`, and `Tooltip`.
 State lives in embeddable values in the app model, such as `ui.TabsState` and
 `ui.CheckboxState`; parts take the state value first and pick what they need.

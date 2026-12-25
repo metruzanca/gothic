@@ -310,6 +310,10 @@
     gap: calc(var(--spacing) * 2);
   }
 
+  .gap-4 {
+    gap: calc(var(--spacing) * 4);
+  }
+
   :where(.divide-y > :not(:last-child)) {
     --tw-divide-y-reverse: 0;
     border-bottom-style: var(--tw-border-style);
@@ -785,6 +789,66 @@
 
 .kit-dialog-panel::backdrop {
   background: rgb(0 0 0 / 0.4);
+}
+
+.kit-field [data-part="field-label"] {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.kit-field [data-part="field-description"] {
+  margin: 0;
+  color: var(--kit-muted-foreground);
+  font-size: 0.875rem;
+}
+
+.kit-field [data-part="field-error"] {
+  margin: 0;
+  color: var(--kit-danger);
+  font-size: 0.875rem;
+}
+
+.kit-input {
+  width: 100%;
+  height: 2.25rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--kit-border);
+  border-radius: 0.375rem;
+  background: var(--kit-background);
+  color: var(--kit-foreground);
+  font: inherit;
+  font-size: 0.875rem;
+  outline: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.kit-input::placeholder {
+  color: var(--kit-muted-foreground);
+}
+
+.kit-input:focus-visible {
+  border-color: var(--kit-ring);
+  box-shadow: 0 0 0 2px var(--kit-ring);
+}
+
+.kit-input[data-invalid="true"] {
+  border-color: var(--kit-danger);
+}
+
+.kit-input[data-invalid="true"]:focus-visible {
+  border-color: var(--kit-danger);
+  box-shadow: 0 0 0 2px var(--kit-danger);
+}
+
+@supports (color: color-mix(in lab, red, red)) {
+  .kit-input[data-invalid="true"]:focus-visible {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--kit-danger) 30%, transparent);
+  }
+}
+
+.kit-input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 :root {
