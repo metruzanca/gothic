@@ -409,9 +409,13 @@ func (m Model) Init() gothic.Cmd {
 func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 	switch msg := msg.(type) {
 	case LocationChanged:
-		m.Path = msg.Path
+		path := msg.Path
+		if len(path) > 1 && path[len(path)-1] == '/' {
+			path = path[:len(path)-1]
+		}
+		m.Path = path
 		m.Page = "notfound"
-		switch msg.Path {
+		switch m.Path {
 		case "/":
 			m.Page = "overview"
 		case "/button":

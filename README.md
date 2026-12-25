@@ -100,7 +100,8 @@ a router, or an auth system. There are two ways to integrate it:
 
 Runnable examples live in [`examples/`](examples): Guestbook, components,
 nested components, pages, TodoMVC, router, virtualized lists, effects, and
-Gothicbook. Each uses chi and standard `net/http`.
+Gothicbook. Most use chi and standard `net/http`; Gothicbook builds a static
+site.
 
 ## Laravel
 

@@ -3,14 +3,19 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	_ "embed"
 	"encoding/hex"
+	"flag"
+	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
+	"strings"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/metruzanca/gothic"
 )
 
@@ -25,6 +30,8 @@ var pageWordmark []byte
 
 //go:embed assets/og.png
 var pageOG []byte
+
+const defaultBaseURL = "https://ui.gothic.run"
 
 // Asset URLs carry a content hash so a deploy is never served a stale
 // stylesheet or social card from the Railway edge cache.
@@ -56,40 +63,151 @@ const themeScript = `<script>
 </script>`
 
 func main() {
-	addr := ":8080"
-	if port := os.Getenv("PORT"); port != "" {
-		addr = ":" + port
+	out := flag.String("out", "out", "output directory for the static site")
+	base := flag.String("base", defaultBaseURL, "public base URL for absolute metadata")
+	flag.Parse()
+	if err := buildSite(*out, *base); err != nil {
+		log.Fatal(err)
 	}
-	log.Fatal(http.ListenAndServe(addr, newRouter()))
 }
 
-func newRouter() http.Handler {
-	r := chi.NewRouter()
-	r.Handle("/_gothic/*", gothic.Assets())
-	r.Get("/style.css", assetHandler("text/css; charset=utf-8", pageCSS))
-	r.Get("/gothic-mark.svg", assetHandler("image/svg+xml", pageMark))
-	r.Get("/gothic-wordmark.svg", assetHandler("image/svg+xml", pageWordmark))
-	r.Get("/og.png", assetHandler("image/png", pageOG))
-	r.Handle("/*", gothic.PageHandler(
-		gothic.NewAppFunc(func(r *http.Request) Model {
-			return NewModelAt(r.URL.Path)
-		}),
-		gothic.Document{
-			Title:       "Gothicbook",
-			SiteName:    "Gothic",
-			Description: "A tiny design system demo for the installable gothic UI kit.",
-			Image:       ogImageHref,
-			Icons:       []gothic.Icon{{Href: "/gothic-mark.svg", Type: "image/svg+xml"}},
-			Styles:      []string{styleHref},
-			ExtraHead:   themeScript,
-		},
-	))
-	return r
+func buildSite(outDir, baseURL string) error {
+	if err := os.RemoveAll(outDir); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
+		return err
+	}
+	for path, data := range map[string][]byte{
+		"/style.css":           pageCSS,
+		"/gothic-mark.svg":     pageMark,
+		"/gothic-wordmark.svg": pageWordmark,
+		"/og.png":              pageOG,
+	} {
+		if err := writeStaticFile(outDir, path, data); err != nil {
+			return err
+		}
+	}
+	for _, path := range []string{
+		gothic.RuntimePath,
+		gothic.ModuleURL("/_gothic/modules/app_gothic.js"),
+		gothic.ModuleURL("/_gothic/modules/ui_gothic.js"),
+	} {
+		data, err := registeredAsset(path)
+		if err != nil {
+			return err
+		}
+		if err := writeStaticFile(outDir, path, data); err != nil {
+			return err
+		}
+	}
+
+	doc := gothic.Document{
+		Title:       "Gothicbook",
+		SiteName:    "Gothic",
+		Description: "A tiny design system demo for the installable gothic UI kit.",
+		Image:       ogImageHref,
+		Icons:       []gothic.Icon{{Href: "/gothic-mark.svg", Type: "image/svg+xml"}},
+		Styles:      []string{styleHref},
+		ExtraHead:   themeScript,
+	}
+	app := gothic.NewAppFunc(func(r *http.Request) Model {
+		return NewModelAt(r.URL.Path)
+	})
+	routes := []string{"/"}
+	for _, page := range pages() {
+		routes = append(routes, page.Path)
+	}
+	for _, route := range routes {
+		html, err := renderRoute(app, doc, baseURL, route)
+		if err != nil {
+			return fmt.Errorf("render %s: %w", route, err)
+		}
+		if err := writeStaticFile(outDir, pageFile(route), html); err != nil {
+			return err
+		}
+		if route != "/" {
+			if err := writeStaticFile(outDir, strings.TrimPrefix(route, "/")+"/index.html", html); err != nil {
+				return err
+			}
+		}
+	}
+	notFound, err := renderRoute(app, doc, baseURL, "/does-not-exist")
+	if err != nil {
+		return fmt.Errorf("render 404: %w", err)
+	}
+	return writeStaticFile(outDir, "404.html", notFound)
 }
 
-func assetHandler(contentType string, data []byte) http.HandlerFunc {
-	return func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", contentType)
-		_, _ = w.Write(data)
+func pageFile(route string) string {
+	if route == "/" {
+		return "index.html"
 	}
+	return strings.TrimPrefix(route, "/") + ".html"
+}
+
+func renderRoute(app *gothic.App, doc gothic.Document, baseURL, route string) ([]byte, error) {
+	req, err := http.NewRequest(http.MethodGet, strings.TrimRight(baseURL, "/")+route, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("X-Forwarded-Proto", req.URL.Scheme)
+	var b bytes.Buffer
+	if err := app.RenderDocument(&b, req, doc); err != nil {
+		return nil, err
+	}
+	return b.Bytes(), nil
+}
+
+func writeStaticFile(outDir, urlPath string, data []byte) error {
+	rel := strings.TrimPrefix(urlPath, "/")
+	if rel == "" {
+		return fmt.Errorf("empty output path")
+	}
+	target := filepath.Join(outDir, filepath.FromSlash(rel))
+	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(target, data, 0o644)
+}
+
+type assetResponse struct {
+	header http.Header
+	status int
+	body   bytes.Buffer
+}
+
+func (r *assetResponse) Header() http.Header {
+	if r.header == nil {
+		r.header = make(http.Header)
+	}
+	return r.header
+}
+
+func (r *assetResponse) WriteHeader(status int) {
+	r.status = status
+}
+
+func (r *assetResponse) Write(p []byte) (int, error) {
+	if r.status == 0 {
+		r.status = http.StatusOK
+	}
+	return r.body.Write(p)
+}
+
+func registeredAsset(urlPath string) ([]byte, error) {
+	req, err := http.NewRequest(http.MethodGet, urlPath, nil)
+	if err != nil {
+		return nil, err
+	}
+	rec := &assetResponse{}
+	gothic.Assets().ServeHTTP(rec, req)
+	if rec.status != http.StatusOK {
+		return nil, fmt.Errorf("get asset %s: status %d", urlPath, rec.status)
+	}
+	data, err := io.ReadAll(&rec.body)
+	if err != nil {
+		return nil, err
+	}
+	return data, nil
 }

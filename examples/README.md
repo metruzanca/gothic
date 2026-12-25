@@ -2,7 +2,7 @@
 
 Working gothic apps live in this directory. Each example uses chi and standard
 `net/http` unless noted. Most examples share the `github.com/metruzanca/gothic/examples`
-module; Gothicbook is its own nested module.
+module; Gothicbook is its own nested static-site module.
 
 | Example | Shows | Run |
 |---|---|---|
@@ -14,10 +14,12 @@ module; Gothicbook is its own nested module.
 | [`router`](router) | Client routing and deep links | `cd router && go run .` |
 | [`virtual`](virtual) | Windowed long lists with `gothic/virtual` | `cd virtual && go run .` |
 | [`effects`](effects) | Timers, latest commands, subscriptions, streams, command failures | `cd effects && go run .` |
-| [`gothicbook`](gothicbook) | The headless UI kit | `cd gothicbook && go run .` |
+| [`gothicbook`](gothicbook) | The headless UI kit static site | `cd gothicbook && go run .` |
 
 From the repository root, `go generate ./examples/...` regenerates committed
 view artifacts where needed. Set `PORT` to change the port from `8080`.
+Gothicbook is a static site: `go run .` writes `out/` and exits. Preview it with
+`python3 -m http.server --bind 0.0.0.0 --directory out 8080`.
 
 ## Railway services
 

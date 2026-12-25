@@ -1,9 +1,8 @@
 package main
 
 import (
-	"io"
-	"net/http"
-	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -11,32 +10,40 @@ import (
 	"github.com/metruzanca/gothic/ui"
 )
 
-func getPage(t *testing.T, url string) string {
+func buildTestSite(t *testing.T) string {
 	t.Helper()
-	res, err := http.Get(url)
+	dir := t.TempDir()
+	if err := buildSite(dir, "https://example.test"); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func getSiteFile(t *testing.T, dir, rel string) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(strings.TrimPrefix(rel, "/"))))
 	if err != nil {
 		t.Fatal(err)
 	}
-	body, _ := io.ReadAll(res.Body)
-	_ = res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		t.Fatalf("GET %s = %d", url, res.StatusCode)
-	}
-	return string(body)
+	return string(data)
+}
+
+func getPage(t *testing.T, dir, route string) string {
+	t.Helper()
+	return getSiteFile(t, dir, pageFile(route))
 }
 
 func TestGothicbookDocument(t *testing.T) {
-	ts := httptest.NewServer(newRouter())
-	defer ts.Close()
+	dir := buildTestSite(t)
 
-	html := getPage(t, ts.URL+"/")
+	html := getPage(t, dir, "/")
 	for _, want := range []string{
 		"<!doctype html>",
 		`<title>Gothicbook</title>`,
 		`<meta name="description" content="A tiny design system demo for the installable gothic UI kit.">`,
 		`<meta property="og:title" content="Gothicbook">`,
 		`<meta property="og:site_name" content="Gothic">`,
-		`<meta property="og:image" content="` + ts.URL + `/og.png?v=`,
+		`<meta property="og:image" content="https://example.test/og.png?v=`,
 		`<link rel="icon" href="/gothic-mark.svg" type="image/svg+xml">`,
 		`<link rel="stylesheet" href="/style.css?v=`,
 		`data-theme-toggle`,
@@ -63,8 +70,7 @@ func TestGothicbookDocument(t *testing.T) {
 }
 
 func TestGothicbookPages(t *testing.T) {
-	ts := httptest.NewServer(newRouter())
-	defer ts.Close()
+	dir := buildTestSite(t)
 
 	pages := []struct {
 		path string
@@ -128,7 +134,7 @@ func TestGothicbookPages(t *testing.T) {
 		},
 	}
 	for _, page := range pages {
-		html := getPage(t, ts.URL+page.path)
+		html := getPage(t, dir, page.path)
 		for _, want := range page.want {
 			if !strings.Contains(html, want) {
 				t.Errorf("GET %s missing %q", page.path, want)
@@ -156,28 +162,34 @@ func TestGothicbookPages(t *testing.T) {
 		}
 	}
 
-	notFound := getPage(t, ts.URL+"/does-not-exist")
+	notFound := getSiteFile(t, dir, "404.html")
 	if !strings.Contains(notFound, "Not found") || !strings.Contains(notFound, "No page matches") {
 		t.Errorf("missing not found page\n\n%s", notFound)
 	}
 }
 
 func TestGothicbookAssetsAndModules(t *testing.T) {
-	ts := httptest.NewServer(newRouter())
-	defer ts.Close()
+	dir := buildTestSite(t)
 
 	for _, path := range []string{"/style.css", "/gothic-mark.svg", "/gothic-wordmark.svg", "/og.png"} {
-		if getPage(t, ts.URL+path) == "" {
+		if getSiteFile(t, dir, path) == "" {
 			t.Fatalf("%s is empty", path)
 		}
 	}
 
-	home := getPage(t, ts.URL+"/")
+	home := getPage(t, dir, "/")
 	if strings.Contains(home, "/_gothic/assets/kit.") {
 		t.Errorf("home should not load the kit stylesheet")
 	}
+	if strings.Contains(home, "/_gothic/rpc/") {
+		t.Errorf("home should not reference server procedures")
+	}
+	if !strings.Contains(home, `type="importmap"`) || !strings.Contains(home, `/_gothic/modules/app_gothic.`) {
+		t.Errorf("home should load the hashed client module\n\n%s", home)
+	}
 
-	appJS := getPage(t, ts.URL+gothic.ModuleURL("/_gothic/modules/app_gothic.js"))
+	appPath := gothic.ModuleURL("/_gothic/modules/app_gothic.js")
+	appJS := getSiteFile(t, dir, appPath)
 	for _, want := range []string{
 		`./ui_gothic.js`,
 		`mountCombobox`,
@@ -196,7 +208,7 @@ func TestGothicbookAssetsAndModules(t *testing.T) {
 			t.Errorf("app JS missing %q", want)
 		}
 	}
-	for _, unwanted := range []string{"pageForPath", "kit_gothic", "Styled kit", "Headless ui"} {
+	for _, unwanted := range []string{"pageForPath", "kit_gothic", "Styled kit", "Headless ui", `rpc("Increment"`, "RegisterProcedures"} {
 		if strings.Contains(appJS, unwanted) {
 			t.Errorf("app JS should not contain %q", unwanted)
 		}
@@ -211,13 +223,25 @@ func TestGothicbookAssetsAndModules(t *testing.T) {
 		}
 	}
 
-	uiJS := getPage(t, ts.URL+gothic.ModuleURL("/_gothic/modules/ui_gothic.js"))
+	uiPath := gothic.ModuleURL("/_gothic/modules/ui_gothic.js")
+	uiJS := getSiteFile(t, dir, uiPath)
 	for _, want := range []string{
 		`mountCombobox`,
 		`createCombobox`,
 	} {
 		if !strings.Contains(uiJS, want) {
 			t.Errorf("UI JS missing %q", want)
+		}
+	}
+	if getSiteFile(t, dir, gothic.RuntimePath) == "" {
+		t.Fatal("runtime.js is empty")
+	}
+	if got := getSiteFile(t, dir, "button/index.html"); !strings.Contains(got, `<h1>Button</h1>`) {
+		t.Errorf("directory index for /button missing page markup")
+	}
+	for _, rel := range []string{appPath, uiPath} {
+		if getSiteFile(t, dir, rel) == "" {
+			t.Errorf("%s is empty", rel)
 		}
 	}
 }
@@ -238,6 +262,10 @@ func TestGothicbookStateUpdates(t *testing.T) {
 	m = updateModel(t, m, IncrementClicked{})
 	if m.Count != 1 {
 		t.Fatalf("count = %d", m.Count)
+	}
+	m = updateModel(t, m, LocationChanged{Path: "/button/"})
+	if m.Page != "button" || m.Path != "/button" {
+		t.Fatalf("trailing slash location = path %q page %q", m.Path, m.Page)
 	}
 	m = updateModel(t, m, ui.CheckboxCheckedChanged{ID: "done", Checked: true})
 	if !m.Done.Checked {

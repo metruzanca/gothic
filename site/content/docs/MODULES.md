@@ -108,7 +108,7 @@ release tag prefix, `laravel/vX.Y.Z`.
 ## Examples
 
 Runnable examples live in `examples/`. They use chi and the gothic mountable
-handlers instead of a custom host. Gothicbook is a nested module deployed to the
+handlers instead of a custom host. Gothicbook is a nested static-site module deployed to the
 Gothic UI Railway service.
 
 ## Local development

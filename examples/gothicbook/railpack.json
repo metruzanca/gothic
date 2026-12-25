@@ -1,5 +1,9 @@
 {
   "$schema": "https://schema.railpack.com",
+  "provider": "staticfile",
+  "packages": {
+    "go": "1.26.0"
+  },
   "buildAptPackages": ["...", "git"],
   "steps": {
     "install": {
@@ -8,7 +12,7 @@
     "build": {
       "commands": [
         "SHA=\"${RAILWAY_GIT_COMMIT_SHA:-main}\" && GONOSUMDB=github.com/metruzanca/gothic GOFLAGS=-mod=mod GOPROXY=direct go get github.com/metruzanca/gothic@$SHA github.com/metruzanca/gothic/ui@$SHA",
-        "go build -ldflags=\"-w -s\" -o out ."
+        "go run . -out out"
       ]
     }
   }
