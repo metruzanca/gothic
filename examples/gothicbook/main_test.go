@@ -1,11 +1,9 @@
 package main
 
 import (
-	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -28,7 +26,7 @@ func getPage(t *testing.T, url string) string {
 }
 
 func TestGothicbookDocument(t *testing.T) {
-	ts := httptest.NewServer(newRouter(&counterStore{}))
+	ts := httptest.NewServer(newRouter())
 	defer ts.Close()
 
 	html := getPage(t, ts.URL+"/")
@@ -65,7 +63,7 @@ func TestGothicbookDocument(t *testing.T) {
 }
 
 func TestGothicbookPages(t *testing.T) {
-	ts := httptest.NewServer(newRouter(&counterStore{}))
+	ts := httptest.NewServer(newRouter())
 	defer ts.Close()
 
 	pages := []struct {
@@ -74,7 +72,7 @@ func TestGothicbookPages(t *testing.T) {
 	}{
 		{
 			"/button",
-			[]string{`<h1>Button</h1>`, `data-part="button"`, `data-variant="primary"`, `Server count:`},
+			[]string{`<h1>Button</h1>`, `data-part="button"`, `data-variant="primary"`, `Count:`},
 		},
 		{
 			"/field",
@@ -165,7 +163,7 @@ func TestGothicbookPages(t *testing.T) {
 }
 
 func TestGothicbookAssetsAndModules(t *testing.T) {
-	ts := httptest.NewServer(newRouter(&counterStore{}))
+	ts := httptest.NewServer(newRouter())
 	defer ts.Close()
 
 	for _, path := range []string{"/style.css", "/gothic-mark.svg", "/gothic-wordmark.svg", "/og.png"} {
@@ -224,18 +222,6 @@ func TestGothicbookAssetsAndModules(t *testing.T) {
 	}
 }
 
-func TestGothicbookServerState(t *testing.T) {
-	ts := httptest.NewServer(newRouter(&counterStore{}))
-	defer ts.Close()
-
-	postRPC(t, ts.URL, "Increment", `[]`)
-	page := getPage(t, ts.URL+"/button")
-	stripped := regexp.MustCompile(`<!--.*?-->`).ReplaceAllString(page, "")
-	if !strings.Contains(stripped, "Server count: 1") {
-		t.Fatalf("server count did not update\n\n%s", stripped)
-	}
-}
-
 func updateModel(t *testing.T, m Model, msg gothic.Msg) Model {
 	t.Helper()
 	next, _ := m.Update(msg)
@@ -247,8 +233,12 @@ func updateModel(t *testing.T, m Model, msg gothic.Msg) Model {
 }
 
 func TestGothicbookStateUpdates(t *testing.T) {
-	m := NewModelAt("/", 0)
+	m := NewModelAt("/")
 
+	m = updateModel(t, m, IncrementClicked{})
+	if m.Count != 1 {
+		t.Fatalf("count = %d", m.Count)
+	}
 	m = updateModel(t, m, ui.CheckboxCheckedChanged{ID: "done", Checked: true})
 	if !m.Done.Checked {
 		t.Fatalf("checkbox state = %+v", m.Done)
@@ -310,19 +300,5 @@ func TestGothicbookStateUpdates(t *testing.T) {
 	m = updateModel(t, m, FormSubmitted{})
 	if m.FormSubmitted || m.FormNameError == "" || m.FormEmailError == "" {
 		t.Fatalf("invalid form state = %+v", m)
-	}
-}
-
-func postRPC(t *testing.T, base, name, args string) {
-	t.Helper()
-	body := fmt.Sprintf(`{"args":%s}`, args)
-	res, err := http.Post(base+"/_gothic/rpc/"+name, "application/json", strings.NewReader(body))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = res.Body.Close() }()
-	if res.StatusCode != http.StatusOK {
-		data, _ := io.ReadAll(res.Body)
-		t.Fatalf("%s returned %d: %s", name, res.StatusCode, data)
 	}
 }

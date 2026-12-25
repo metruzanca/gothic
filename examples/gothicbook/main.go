@@ -3,14 +3,12 @@
 package main
 
 import (
-	"context"
 	"crypto/sha256"
 	_ "embed"
 	"encoding/hex"
 	"log"
 	"net/http"
 	"os"
-	"sync/atomic"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/metruzanca/gothic"
@@ -57,44 +55,24 @@ const themeScript = `<script>
 })();
 </script>`
 
-type counterStore struct {
-	count atomic.Int64
-}
-
-func (c *counterStore) increment() int {
-	return int(c.count.Add(1))
-}
-
-type procedures struct {
-	counter *counterStore
-}
-
-func (p procedures) Increment(ctx context.Context) (int, error) {
-	return p.counter.increment(), nil
-}
-
 func main() {
 	addr := ":8080"
 	if port := os.Getenv("PORT"); port != "" {
 		addr = ":" + port
 	}
-	log.Fatal(http.ListenAndServe(addr, newRouter(&counterStore{})))
+	log.Fatal(http.ListenAndServe(addr, newRouter()))
 }
 
-func newRouter(counter *counterStore) http.Handler {
-	var registered gothic.ProcedureList
-	RegisterProcedures(&registered, procedures{counter: counter})
-
+func newRouter() http.Handler {
 	r := chi.NewRouter()
 	r.Handle("/_gothic/*", gothic.Assets())
-	r.Method(http.MethodPost, "/_gothic/rpc/{name}", gothic.RPC(registered))
 	r.Get("/style.css", assetHandler("text/css; charset=utf-8", pageCSS))
 	r.Get("/gothic-mark.svg", assetHandler("image/svg+xml", pageMark))
 	r.Get("/gothic-wordmark.svg", assetHandler("image/svg+xml", pageWordmark))
 	r.Get("/og.png", assetHandler("image/png", pageOG))
 	r.Handle("/*", gothic.PageHandler(
 		gothic.NewAppFunc(func(r *http.Request) Model {
-			return NewModelAt(r.URL.Path, int(counter.count.Load()))
+			return NewModelAt(r.URL.Path)
 		}),
 		gothic.Document{
 			Title:       "Gothicbook",

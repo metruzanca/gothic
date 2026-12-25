@@ -3,7 +3,6 @@ package main
 //gothic:components github.com/metruzanca/gothic/ui
 
 import (
-	"context"
 	"strings"
 
 	"github.com/metruzanca/gothic"
@@ -38,7 +37,6 @@ type Model struct {
 	Page           string
 	Wordmark       string
 	Count          int
-	Error          string
 	Name           string
 	NameError      string
 	Pages          []PageEntry
@@ -73,8 +71,6 @@ type LocationChanged struct {
 }
 
 type IncrementClicked struct{}
-type CountLoaded struct{ Count int }
-type CountFailed struct{ Message string }
 type NameChanged struct{ Text string }
 type CodeToggled struct{ ID string }
 type InputChanged struct{ Text string }
@@ -117,11 +113,6 @@ func CodeBlock(props CodeBlockProps) gothic.Component {
 	)
 }
 
-type Procedures interface {
-	gothic.RPCService
-	Increment(ctx context.Context) (int, error)
-}
-
 func pages() []PageEntry {
 	return []PageEntry{
 		{ID: "button", Path: "/button", Label: "Button", Blurb: "Native buttons with app-owned actions."},
@@ -141,12 +132,12 @@ func pages() []PageEntry {
 	}
 }
 
-func NewModelAt(path string, count int) Model {
+func NewModelAt(path string) Model {
 	m := Model{
 		Path:           path,
 		Page:           pageForPath(path),
 		Wordmark:       wordmarkHref,
-		Count:          count,
+		Count:          0,
 		Name:           "Ada",
 		Pages:          pages(),
 		Done:           ui.NewCheckboxState("done"),
@@ -195,7 +186,7 @@ func exampleCode() map[string]string {
 		Attrs:   html.Attr{attr.Attr("data-variant", "primary")},
 		Onclick: IncrementClicked{},
 	},
-	html.Static("Increment on the server"),
+	html.Static("Increment"),
 )`,
 		"field": `ui.Field(
 	ui.FieldProps{
@@ -453,18 +444,7 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 			m.Page = "tooltip"
 		}
 	case IncrementClicked:
-		return m, func() gothic.Msg {
-			count, err := Increment()
-			if err != nil {
-				return CountFailed{Message: err.Error()}
-			}
-			return CountLoaded{Count: count}
-		}
-	case CountLoaded:
-		m.Count = msg.Count
-		m.Error = ""
-	case CountFailed:
-		m.Error = msg.Message
+		m.Count++
 	case NameChanged:
 		m.Name = msg.Text
 		if strings.TrimSpace(msg.Text) == "" {
@@ -606,10 +586,7 @@ func (model Model) View() gothic.Component {
 					),
 				),
 				html.If(model.Page == "button",
-					html.P(html.Attr{attr.Class("server-count")}, html.Static("Server count:"), html.Static(" "), html.Text(model.Count)),
-					html.If(model.Error != "",
-						html.P(html.Attr{attr.Class("error")}, html.Text(model.Error)),
-					),
+					html.P(html.Attr{attr.Class("demo-status")}, html.Static("Count:"), html.Static(" "), html.Text(model.Count)),
 				),
 				html.If(model.Page == "field",
 					html.Header(html.Attr{attr.Class("page-head")}, html.P(html.Attr{attr.Class("eyebrow")}, html.Static("primitive")), html.H1(nil, html.Static("Field"))),
@@ -693,7 +670,7 @@ func (model Model) View() gothic.Component {
 					),
 				),
 				html.If(model.Page == "input",
-					html.P(html.Attr{attr.Class("server-count")}, html.Static("Value: "), html.Text(model.InputValue)),
+					html.P(html.Attr{attr.Class("demo-status")}, html.Static("Value: "), html.Text(model.InputValue)),
 				),
 				html.If(model.Page == "form",
 					html.Header(html.Attr{attr.Class("page-head")}, html.P(html.Attr{attr.Class("eyebrow")}, html.Static("primitive")), html.H1(nil, html.Static("Form"))),
@@ -754,7 +731,7 @@ func (model Model) View() gothic.Component {
 				),
 				html.If(model.Page == "form",
 					html.If(model.FormSubmitted,
-						html.P(html.Attr{attr.Class("server-count")}, html.Static("Submitted.")),
+						html.P(html.Attr{attr.Class("demo-status")}, html.Static("Submitted.")),
 					),
 				),
 				html.If(model.Page == "checkbox",
@@ -771,7 +748,7 @@ func (model Model) View() gothic.Component {
 					),
 				),
 				html.If(model.Page == "checkbox",
-					html.P(html.Attr{attr.Class("server-count")}, html.Static("Checked: "), html.Text(model.Done.Checked)),
+					html.P(html.Attr{attr.Class("demo-status")}, html.Static("Checked: "), html.Text(model.Done.Checked)),
 				),
 				html.If(model.Page == "switch",
 					html.Header(html.Attr{attr.Class("page-head")}, html.P(html.Attr{attr.Class("eyebrow")}, html.Static("primitive")), html.H1(nil, html.Static("Switch"))),
@@ -787,7 +764,7 @@ func (model Model) View() gothic.Component {
 					),
 				),
 				html.If(model.Page == "switch",
-					html.P(html.Attr{attr.Class("server-count")}, html.Static("Checked: "), html.Text(model.Notify.Checked)),
+					html.P(html.Attr{attr.Class("demo-status")}, html.Static("Checked: "), html.Text(model.Notify.Checked)),
 				),
 				html.If(model.Page == "tabs",
 					html.Header(html.Attr{attr.Class("page-head")}, html.P(html.Attr{attr.Class("eyebrow")}, html.Static("primitive")), html.H1(nil, html.Static("Tabs"))),
@@ -824,7 +801,7 @@ func (model Model) View() gothic.Component {
 					),
 				),
 				html.If(model.Page == "tabs",
-					html.P(html.Attr{attr.Class("server-count")}, html.Static("Active: "), html.Text(model.TabsState.Value)),
+					html.P(html.Attr{attr.Class("demo-status")}, html.Static("Active: "), html.Text(model.TabsState.Value)),
 				),
 				html.If(model.Page == "accordion",
 					html.Header(html.Attr{attr.Class("page-head")}, html.P(html.Attr{attr.Class("eyebrow")}, html.Static("primitive")), html.H1(nil, html.Static("Accordion"))),
@@ -859,7 +836,7 @@ func (model Model) View() gothic.Component {
 					),
 				),
 				html.If(model.Page == "accordion",
-					html.P(html.Attr{attr.Class("server-count")}, html.Static("Open: "), html.Text(model.AccordionState.Value)),
+					html.P(html.Attr{attr.Class("demo-status")}, html.Static("Open: "), html.Text(model.AccordionState.Value)),
 				),
 				html.If(model.Page == "combobox",
 					html.Header(html.Attr{attr.Class("page-head")}, html.P(html.Attr{attr.Class("eyebrow")}, html.Static("primitive")), html.H1(nil, html.Static("Combobox"))),
@@ -902,7 +879,7 @@ func (model Model) View() gothic.Component {
 					),
 				),
 				html.If(model.Page == "combobox",
-					html.P(html.Attr{attr.Class("server-count")}, html.Static("Selected: "), html.Text(model.Fruit.Value)),
+					html.P(html.Attr{attr.Class("demo-status")}, html.Static("Selected: "), html.Text(model.Fruit.Value)),
 				),
 				html.If(model.Page == "popover",
 					html.Header(html.Attr{attr.Class("page-head")}, html.P(html.Attr{attr.Class("eyebrow")}, html.Static("primitive")), html.H1(nil, html.Static("Popover"))),
@@ -928,7 +905,7 @@ func (model Model) View() gothic.Component {
 					),
 				),
 				html.If(model.Page == "popover",
-					html.P(html.Attr{attr.Class("server-count")}, html.Static("Open: "), html.Text(model.Popover.Open)),
+					html.P(html.Attr{attr.Class("demo-status")}, html.Static("Open: "), html.Text(model.Popover.Open)),
 				),
 				html.If(model.Page == "dialog",
 					html.Header(html.Attr{attr.Class("page-head")}, html.P(html.Attr{attr.Class("eyebrow")}, html.Static("primitive")), html.H1(nil, html.Static("Dialog"))),
@@ -955,7 +932,7 @@ func (model Model) View() gothic.Component {
 					),
 				),
 				html.If(model.Page == "dialog",
-					html.P(html.Attr{attr.Class("server-count")}, html.Static("Open: "), html.Text(model.Dialog.Open)),
+					html.P(html.Attr{attr.Class("demo-status")}, html.Static("Open: "), html.Text(model.Dialog.Open)),
 				),
 				html.If(model.Page == "menu",
 					html.Header(html.Attr{attr.Class("page-head")}, html.P(html.Attr{attr.Class("eyebrow")}, html.Static("primitive")), html.H1(nil, html.Static("Menu"))),
@@ -982,7 +959,7 @@ func (model Model) View() gothic.Component {
 					),
 				),
 				html.If(model.Page == "menu",
-					html.P(html.Attr{attr.Class("server-count")}, html.Static("Value: "), html.Text(model.Menu.Value)),
+					html.P(html.Attr{attr.Class("demo-status")}, html.Static("Value: "), html.Text(model.Menu.Value)),
 				),
 				html.If(model.Page == "select",
 					html.Header(html.Attr{attr.Class("page-head")}, html.P(html.Attr{attr.Class("eyebrow")}, html.Static("primitive")), html.H1(nil, html.Static("Select"))),
@@ -1009,7 +986,7 @@ func (model Model) View() gothic.Component {
 					),
 				),
 				html.If(model.Page == "select",
-					html.P(html.Attr{attr.Class("server-count")}, html.Static("Value: "), html.Text(model.Select.Value)),
+					html.P(html.Attr{attr.Class("demo-status")}, html.Static("Value: "), html.Text(model.Select.Value)),
 				),
 				html.If(model.Page == "tooltip",
 					html.Header(html.Attr{attr.Class("page-head")}, html.P(html.Attr{attr.Class("eyebrow")}, html.Static("primitive")), html.H1(nil, html.Static("Tooltip"))),
@@ -1030,7 +1007,7 @@ func (model Model) View() gothic.Component {
 					),
 				),
 				html.If(model.Page == "tooltip",
-					html.P(html.Attr{attr.Class("server-count")}, html.Static("Open: "), html.Text(model.Tooltip.Open)),
+					html.P(html.Attr{attr.Class("demo-status")}, html.Static("Open: "), html.Text(model.Tooltip.Open)),
 				),
 				html.If(model.Page == "notfound",
 					html.Header(html.Attr{attr.Class("page-head")}, html.P(html.Attr{attr.Class("eyebrow")}, html.Static("404")), html.H1(nil, html.Static("Not found"))),

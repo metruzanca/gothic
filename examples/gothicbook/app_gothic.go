@@ -3,7 +3,6 @@
 package main
 
 import (
-	"context"
 	_ "embed"
 	"github.com/metruzanca/gothic"
 )
@@ -14,19 +13,4 @@ var appJS []byte
 func init() {
 	gothic.RegisterModule("/_gothic/modules/app_gothic.js", appJS)
 	gothic.RegisterAppModule("/_gothic/modules/app_gothic.js")
-}
-
-// RegisterProcedures registers the declared procedures with reg.
-func RegisterProcedures(reg gothic.ProcedureRegistrar, impl Procedures) {
-	reg.RegisterProcedure(gothic.Procedure{
-		Name: "Increment",
-		Run: func(ctx context.Context, args any) (any, error) {
-			return impl.Increment(ctx)
-		},
-	})
-}
-
-// Increment is the client-side stub for the Increment procedure.
-func Increment() (int, error) {
-	panic("gothic: Increment is a client-only procedure")
 }
