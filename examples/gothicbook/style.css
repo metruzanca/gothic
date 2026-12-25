@@ -416,14 +416,54 @@ button {
 	background: var(--accent-soft);
 }
 
-.field-input {
+.ui-demo [data-part="input"] {
 	width: 100%;
-	padding: 0.55rem 0.7rem;
+	min-height: 2.5rem;
+	padding: 0.5rem 0.7rem;
 	border: 1px solid var(--border);
-	border-radius: 0.5rem;
+	border-radius: 0.55rem;
 	background: var(--bg);
 	color: var(--text);
 	font: inherit;
+	transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.ui-demo [data-part="input"]::placeholder {
+	color: var(--muted);
+}
+
+.ui-demo [data-part="input"]:focus {
+	border-color: var(--accent-strong);
+	box-shadow: 0 0 0 3px var(--accent-soft);
+	outline: none;
+}
+
+.ui-demo [data-part="input"][data-invalid="true"] {
+	border-color: #dc2626;
+}
+
+.ui-demo [data-part="input"][data-invalid="true"]:focus {
+	box-shadow: 0 0 0 3px rgb(220 38 38 / 15%);
+}
+
+.ui-demo [data-part="input"]:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
+.ui-demo [data-part="form"] {
+	display: grid;
+	gap: 1rem;
+	width: 100%;
+	max-width: 30rem;
+}
+
+.ui-demo [data-part="form"] [data-part="field"] {
+	margin-bottom: 0;
+}
+
+.ui-demo .row [data-part="input"] {
+	width: 14rem;
 }
 
 .ui-demo [data-part="button"] {

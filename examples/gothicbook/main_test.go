@@ -50,7 +50,7 @@ func TestGothicbookDocument(t *testing.T) {
 		}
 	}
 	for _, path := range []string{
-		"/button", "/field", "/checkbox", "/switch", "/tabs", "/accordion",
+		"/button", "/field", "/input", "/form", "/checkbox", "/switch", "/tabs", "/accordion",
 		"/combobox", "/popover", "/dialog", "/menu", "/select", "/tooltip",
 	} {
 		if !strings.Contains(html, `href="`+path+`"`) {
@@ -78,7 +78,15 @@ func TestGothicbookPages(t *testing.T) {
 		},
 		{
 			"/field",
-			[]string{`<h1>Field</h1>`, `data-part="field"`, `id="name"`, `id="name-description"`, `data-part="field-description"`},
+			[]string{`<h1>Field</h1>`, `data-part="field"`, `id="name"`, `id="name-description"`, `data-part="field-description"`, `data-part="input"`, `aria-describedby="name-description name-error"`},
+		},
+		{
+			"/input",
+			[]string{`<h1>Input</h1>`, `data-part="input"`, `id="input-email"`, `type="email"`, `name="email"`, `aria-describedby="input-email-description"`, `data-disabled="true"`, `data-invalid="true"`},
+		},
+		{
+			"/form",
+			[]string{`<h1>Form</h1>`, `data-part="form"`, `data-part="field"`, `id="form-name"`, `id="form-email"`, `type="submit"`},
 		},
 		{
 			"/checkbox",
@@ -196,7 +204,7 @@ func TestGothicbookAssetsAndModules(t *testing.T) {
 		}
 	}
 	for _, path := range []string{
-		`/button`, `/field`, `/checkbox`, `/switch`,
+		`/button`, `/field`, `/input`, `/form`, `/checkbox`, `/switch`,
 		`/tabs`, `/accordion`, `/combobox`, `/popover`,
 		`/dialog`, `/menu`, `/select`, `/tooltip`,
 	} {
@@ -288,6 +296,20 @@ func TestGothicbookStateUpdates(t *testing.T) {
 	m = updateModel(t, m, CodeToggled{ID: "combobox-multiple"})
 	if m.CodeOpen["combobox-multiple"] {
 		t.Fatalf("code state after hide = %+v", m.CodeOpen)
+	}
+	m = updateModel(t, m, InputChanged{Text: "grace@example.com"})
+	if m.InputValue != "grace@example.com" {
+		t.Fatalf("input value = %q", m.InputValue)
+	}
+	m = updateModel(t, m, FormSubmitted{})
+	if !m.FormSubmitted || m.FormNameError != "" || m.FormEmailError != "" {
+		t.Fatalf("valid form state = %+v", m)
+	}
+	m = updateModel(t, m, FormNameChanged{Text: " "})
+	m = updateModel(t, m, FormEmailChanged{Text: "invalid"})
+	m = updateModel(t, m, FormSubmitted{})
+	if m.FormSubmitted || m.FormNameError == "" || m.FormEmailError == "" {
+		t.Fatalf("invalid form state = %+v", m)
 	}
 }
 

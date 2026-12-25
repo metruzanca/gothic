@@ -58,6 +58,12 @@ type Model struct {
 	Tooltip        ui.TooltipState
 	Code           map[string]string
 	CodeOpen       map[string]bool
+	InputValue     string
+	FormName       string
+	FormEmail      string
+	FormNameError  string
+	FormEmailError string
+	FormSubmitted  bool
 }
 
 type LocationChanged struct {
@@ -71,6 +77,10 @@ type CountLoaded struct{ Count int }
 type CountFailed struct{ Message string }
 type NameChanged struct{ Text string }
 type CodeToggled struct{ ID string }
+type InputChanged struct{ Text string }
+type FormNameChanged struct{ Text string }
+type FormEmailChanged struct{ Text string }
+type FormSubmitted struct{}
 
 type CodeBlockProps struct {
 	ID   string
@@ -116,6 +126,8 @@ func pages() []PageEntry {
 	return []PageEntry{
 		{ID: "button", Path: "/button", Label: "Button", Blurb: "Native buttons with app-owned actions."},
 		{ID: "field", Path: "/field", Label: "Field", Blurb: "Labels, descriptions, errors, and controls."},
+		{ID: "input", Path: "/input", Label: "Input", Blurb: "Text inputs with native states and ARIA wiring."},
+		{ID: "form", Path: "/form", Label: "Form", Blurb: "Accessible forms with submit messages and validation."},
 		{ID: "checkbox", Path: "/checkbox", Label: "Checkbox", Blurb: "Controlled checkbox state and labels."},
 		{ID: "switch", Path: "/switch", Label: "Switch", Blurb: "Toggle switch state with role semantics."},
 		{ID: "tabs", Path: "/tabs", Label: "Tabs", Blurb: "Compound tabs with roving arrow keys."},
@@ -150,6 +162,9 @@ func NewModelAt(path string, count int) Model {
 		Tooltip:        ui.NewTooltipState("tooltip"),
 		Code:           exampleCode(),
 		CodeOpen:       map[string]bool{},
+		InputValue:     "ada@example.com",
+		FormName:       "Ada",
+		FormEmail:      "ada@example.com",
 		Tabs: []TabEntry{
 			{ID: "profile", Label: "Profile", Panel: "Profile settings. The App owns the active tab."},
 			{ID: "notifications", Label: "Notifications", Panel: "Notification settings. Keyboard navigation uses roving focus."},
@@ -191,14 +206,54 @@ func exampleCode() map[string]string {
 		Invalid:     dom.BoolPtr(model.NameError != ""),
 		Required:    dom.BoolPtr(true),
 	},
-	html.Input(html.Attr{
-		attr.Class("field-input"),
-		attr.Attr("id", "name"),
-		attr.Value(model.Name),
-		event.OnInput(func(e gothic.Event) gothic.Msg {
+	ui.Input(ui.InputProps{
+		ID:          "name",
+		Name:        dom.Ptr("name"),
+		Value:       dom.Ptr(model.Name),
+		Invalid:     dom.BoolPtr(model.NameError != ""),
+		Required:    dom.BoolPtr(true),
+		DescribedBy: dom.Ptr("name-description name-error"),
+		Attrs: html.Attr{event.OnInput(func(e gothic.Event) gothic.Msg {
 			return NameChanged{Text: e.TargetValue()}
-		}),
+		})},
 	}),
+)`,
+		"input": `ui.Input(ui.InputProps{
+	ID:          "input-email",
+	Name:        dom.Ptr("email"),
+	Type:        dom.Ptr("email"),
+	Value:       dom.Ptr(model.InputValue),
+	Placeholder: dom.Ptr("you@example.com"),
+	Autocomplete: dom.Ptr("email"),
+	Required:    dom.BoolPtr(true),
+	DescribedBy: dom.Ptr("input-email-description"),
+	Attrs: html.Attr{event.OnInput(func(e gothic.Event) gothic.Msg {
+		return InputChanged{Text: e.TargetValue()}
+	})},
+})`,
+		"form": `ui.Form(
+	ui.FormProps{OnSubmit: FormSubmitted{}},
+	ui.Field(
+		ui.FieldProps{
+			ID:       "form-name",
+			Label:    "Name",
+			Error:    dom.Ptr(model.FormNameError),
+			Invalid:  dom.BoolPtr(model.FormNameError != ""),
+			Required: dom.BoolPtr(true),
+		},
+		ui.Input(ui.InputProps{
+			ID:          "form-name",
+			Name:        dom.Ptr("name"),
+			Value:       dom.Ptr(model.FormName),
+			Required:    dom.BoolPtr(true),
+			Invalid:     dom.BoolPtr(model.FormNameError != ""),
+			DescribedBy: dom.Ptr("form-name-error"),
+			Attrs: html.Attr{event.OnInput(func(e gothic.Event) gothic.Msg {
+				return FormNameChanged{Text: e.TargetValue()}
+			})},
+		}),
+	),
+	ui.Button(ui.ButtonProps{Type: dom.Ptr("submit")}, html.Static("Submit")),
 )`,
 		"checkbox": `ui.Checkbox(
 	model.Done,
@@ -327,6 +382,10 @@ func pageForPath(path string) string {
 		return "button"
 	case "/field":
 		return "field"
+	case "/input":
+		return "input"
+	case "/form":
+		return "form"
 	case "/checkbox":
 		return "checkbox"
 	case "/switch":
@@ -368,6 +427,10 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 			m.Page = "button"
 		case "/field":
 			m.Page = "field"
+		case "/input":
+			m.Page = "input"
+		case "/form":
+			m.Page = "form"
 		case "/checkbox":
 			m.Page = "checkbox"
 		case "/switch":
@@ -440,6 +503,30 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 			m.CodeOpen = map[string]bool{}
 		}
 		m.CodeOpen[msg.ID] = !m.CodeOpen[msg.ID]
+	case InputChanged:
+		m.InputValue = msg.Text
+	case FormNameChanged:
+		m.FormName = msg.Text
+		m.FormNameError = ""
+		m.FormSubmitted = false
+	case FormEmailChanged:
+		m.FormEmail = msg.Text
+		m.FormEmailError = ""
+		m.FormSubmitted = false
+	case FormSubmitted:
+		m.FormSubmitted = false
+		m.FormNameError = ""
+		m.FormEmailError = ""
+		if strings.TrimSpace(m.FormName) == "" {
+			m.FormNameError = "Enter your name."
+		}
+		email := strings.TrimSpace(m.FormEmail)
+		if email == "" || !strings.Contains(email, "@") {
+			m.FormEmailError = "Enter a valid email."
+		}
+		if m.FormNameError == "" && m.FormEmailError == "" {
+			m.FormSubmitted = true
+		}
 	}
 	return m, nil
 }
@@ -541,15 +628,133 @@ func (model Model) View() gothic.Component {
 									Invalid:     dom.BoolPtr(model.NameError != ""),
 									Required:    dom.BoolPtr(true),
 								},
-								html.Input(html.Attr{
-									attr.Class("field-input"),
-									attr.Attr("id", "name"),
-									attr.Value(model.Name),
-									event.OnInput(func(e gothic.Event) gothic.Msg { return NameChanged{Text: e.TargetValue()} }),
+								ui.Input(ui.InputProps{
+									ID:          "name",
+									Name:        dom.Ptr("name"),
+									Value:       dom.Ptr(model.Name),
+									Invalid:     dom.BoolPtr(model.NameError != ""),
+									Required:    dom.BoolPtr(true),
+									DescribedBy: dom.Ptr("name-description name-error"),
+									Attrs: html.Attr{event.OnInput(func(e gothic.Event) gothic.Msg {
+										return NameChanged{Text: e.TargetValue()}
+									})},
 								}),
 							),
 						),
 						CodeBlock(CodeBlockProps{ID: "field", Code: model.Code["field"], Open: model.CodeOpen["field"]}),
+					),
+				),
+				html.If(model.Page == "input",
+					html.Header(html.Attr{attr.Class("page-head")}, html.P(html.Attr{attr.Class("eyebrow")}, html.Static("primitive")), html.H1(nil, html.Static("Input"))),
+				),
+				html.If(model.Page == "input",
+					html.Section(
+						html.Attr{attr.Class("demo")},
+						html.Div(
+							html.Attr{attr.Class("ui-demo")},
+							ui.Field(
+								ui.FieldProps{
+									ID:          "input-email",
+									Label:       "Email",
+									Description: dom.Ptr("Controlled with Value and event.OnInput."),
+									Required:    dom.BoolPtr(true),
+								},
+								ui.Input(ui.InputProps{
+									ID:           "input-email",
+									Name:         dom.Ptr("email"),
+									Type:         dom.Ptr("email"),
+									Value:        dom.Ptr(model.InputValue),
+									Placeholder:  dom.Ptr("you@example.com"),
+									Autocomplete: dom.Ptr("email"),
+									Required:     dom.BoolPtr(true),
+									DescribedBy:  dom.Ptr("input-email-description"),
+									Attrs: html.Attr{event.OnInput(func(e gothic.Event) gothic.Msg {
+										return InputChanged{Text: e.TargetValue()}
+									})},
+								}),
+							),
+							html.Div(
+								html.Attr{attr.Class("row")},
+								ui.Input(ui.InputProps{
+									ID:       "input-disabled",
+									Name:     dom.Ptr("disabled"),
+									Value:    dom.Ptr("Disabled"),
+									Disabled: dom.BoolPtr(true),
+								}),
+								ui.Input(ui.InputProps{
+									ID:      "input-invalid",
+									Name:    dom.Ptr("invalid"),
+									Value:   dom.Ptr("Invalid"),
+									Invalid: dom.BoolPtr(true),
+								}),
+							),
+						),
+						CodeBlock(CodeBlockProps{ID: "input", Code: model.Code["input"], Open: model.CodeOpen["input"]}),
+					),
+				),
+				html.If(model.Page == "input",
+					html.P(html.Attr{attr.Class("server-count")}, html.Static("Value: "), html.Text(model.InputValue)),
+				),
+				html.If(model.Page == "form",
+					html.Header(html.Attr{attr.Class("page-head")}, html.P(html.Attr{attr.Class("eyebrow")}, html.Static("primitive")), html.H1(nil, html.Static("Form"))),
+				),
+				html.If(model.Page == "form",
+					html.Section(
+						html.Attr{attr.Class("demo")},
+						html.Div(
+							html.Attr{attr.Class("ui-demo")},
+							ui.Form(
+								ui.FormProps{OnSubmit: FormSubmitted{}},
+								ui.Field(
+									ui.FieldProps{
+										ID:       "form-name",
+										Label:    "Name",
+										Error:    dom.Ptr(model.FormNameError),
+										Invalid:  dom.BoolPtr(model.FormNameError != ""),
+										Required: dom.BoolPtr(true),
+									},
+									ui.Input(ui.InputProps{
+										ID:          "form-name",
+										Name:        dom.Ptr("name"),
+										Value:       dom.Ptr(model.FormName),
+										Invalid:     dom.BoolPtr(model.FormNameError != ""),
+										Required:    dom.BoolPtr(true),
+										DescribedBy: dom.Ptr("form-name-error"),
+										Attrs: html.Attr{event.OnInput(func(e gothic.Event) gothic.Msg {
+											return FormNameChanged{Text: e.TargetValue()}
+										})},
+									}),
+								),
+								ui.Field(
+									ui.FieldProps{
+										ID:       "form-email",
+										Label:    "Email",
+										Error:    dom.Ptr(model.FormEmailError),
+										Invalid:  dom.BoolPtr(model.FormEmailError != ""),
+										Required: dom.BoolPtr(true),
+									},
+									ui.Input(ui.InputProps{
+										ID:          "form-email",
+										Name:        dom.Ptr("email"),
+										Type:        dom.Ptr("email"),
+										Value:       dom.Ptr(model.FormEmail),
+										Invalid:     dom.BoolPtr(model.FormEmailError != ""),
+										Required:    dom.BoolPtr(true),
+										DescribedBy: dom.Ptr("form-email-error"),
+										Attrs: html.Attr{event.OnInput(func(e gothic.Event) gothic.Msg {
+											return FormEmailChanged{Text: e.TargetValue()}
+										})},
+									}),
+								),
+								ui.Button(ui.ButtonProps{Type: dom.Ptr("submit")}, html.Static("Submit")),
+							),
+						),
+						CodeBlock(CodeBlockProps{ID: "form", Code: model.Code["form"], Open: model.CodeOpen["form"]}),
+					),
+				),
+				html.If(model.Page == "form",
+					html.If(model.FormSubmitted,
+						html.P(html.Attr{attr.Class("server-count")}, html.Static("Submitted.")),
 					),
 				),
 				html.If(model.Page == "checkbox",
