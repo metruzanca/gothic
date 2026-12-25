@@ -117,6 +117,38 @@ func (model Model) View() gothic.Component {
 	}
 }
 
+func TestGenerateSubmitPreventsDefault(t *testing.T) {
+	app, err := goapp.ParseSource("submit.go", []byte(`package app
+
+type Model struct{}
+
+type Submitted struct{}
+
+func (m Model) Update(msg Msg) (Model, Cmd) { return m, nil }
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	view, err := loadGoView("submit.go", []byte(`package app
+
+func (model Model) View() gothic.Component {
+	return html.Form(html.Attr{event.OnSubmit(Submitted{})}, html.Button(html.Attr{attr.Attr("type", "submit")}, html.Static("Send")))
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := appjs.Generate(view, app, appjs.Options{FileName: "submit.go"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(out)
+	want := `event.preventDefault(); dispatch({tag: "Submitted"});`
+	if !strings.Contains(src, want) {
+		t.Errorf("generated JS missing %q\n\n%s", want, src)
+	}
+}
+
 func TestGenerate(t *testing.T) {
 	dir := t.TempDir()
 	appPath := filepath.Join(dir, "app.go")

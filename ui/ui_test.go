@@ -231,3 +231,61 @@ func TestComboboxMultipleMarkup(t *testing.T) {
 		}
 	}
 }
+
+func TestFormFieldAndInputMarkup(t *testing.T) {
+	form := render(t, Form(
+		FormProps{OnSubmit: struct{ Submitted bool }{Submitted: true}},
+		Field(
+			FieldProps{
+				ID:          "email",
+				Label:       "Email",
+				Description: dom.Ptr("We never share it."),
+				Error:       dom.Ptr("Enter an email."),
+				Invalid:     dom.BoolPtr(true),
+				Required:    dom.BoolPtr(true),
+			},
+			Input(InputProps{
+				ID:          "email",
+				Name:        dom.Ptr("email"),
+				Type:        dom.Ptr("email"),
+				Value:       dom.Ptr("ada@example.com"),
+				Placeholder: dom.Ptr("you@example.com"),
+				Invalid:     dom.BoolPtr(true),
+				Required:    dom.BoolPtr(true),
+				DescribedBy: dom.Ptr("email-description email-error"),
+			}),
+		),
+	))
+	for _, want := range []string{
+		`data-part="form"`,
+		`data-part="field"`,
+		`data-part="field-label"`,
+		`for="email"`,
+		`data-part="field-description"`,
+		`id="email-description"`,
+		`data-part="field-error"`,
+		`id="email-error"`,
+		`data-part="input"`,
+		`type="email"`,
+		`name="email"`,
+		`value="ada@example.com"`,
+		`placeholder="you@example.com"`,
+		`aria-invalid="true"`,
+		`aria-describedby="email-description email-error"`,
+		`data-invalid="true"`,
+		`data-required="true"`,
+	} {
+		if !strings.Contains(form, want) {
+			t.Errorf("form markup missing %q\n\n%s", want, form)
+		}
+	}
+	empty := uiRenderFieldWithoutLabel(t)
+	if strings.Contains(empty, `data-part="field-label"`) {
+		t.Errorf("empty field label should be omitted\n\n%s", empty)
+	}
+}
+
+func uiRenderFieldWithoutLabel(t *testing.T) string {
+	t.Helper()
+	return render(t, Field(FieldProps{ID: "name"}, Input(InputProps{ID: "name"})))
+}

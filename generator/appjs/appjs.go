@@ -886,6 +886,8 @@ func eventHandler(event, msg string, parent bool) (string, string) {
 			return "keydown", fmt.Sprintf("(event) => { if (event.key === \"Escape\") %s; }", msg)
 		case "keynav":
 			return "keydown", fmt.Sprintf("(event) => { if (event.ctrlKey || event.metaKey || event.altKey) return; if (!%s.includes(event.key)) return; event.preventDefault(); %s; }", navKeys, msg)
+		case "submit":
+			return "submit", fmt.Sprintf("(event) => { event.preventDefault(); %s; }", msg)
 		default:
 			return event, fmt.Sprintf("(event) => %s", msg)
 		}
@@ -897,6 +899,8 @@ func eventHandler(event, msg string, parent bool) (string, string) {
 		return "keydown", fmt.Sprintf("(event) => { if (event.key === \"Escape\") dispatch(%s); }", msg)
 	case "keynav":
 		return "keydown", fmt.Sprintf("(event) => { if (event.ctrlKey || event.metaKey || event.altKey) return; if (!%s.includes(event.key)) return; event.preventDefault(); dispatch(%s); }", navKeys, msg)
+	case "submit":
+		return "submit", fmt.Sprintf("(event) => { event.preventDefault(); dispatch(%s); }", msg)
 	default:
 		return event, fmt.Sprintf("(event) => dispatch(%s)", msg)
 	}

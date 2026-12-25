@@ -26,6 +26,9 @@ func OnBlur(msg gothic.Msg) attr.Attribute { return bind("onblur", msg) }
 // OnDblClick dispatches msg on double click.
 func OnDblClick(msg gothic.Msg) attr.Attribute { return bind("ondblclick", msg) }
 
+// OnSubmit dispatches msg on form submit after preventing the default navigation.
+func OnSubmit(msg gothic.Msg) attr.Attribute { return bind("onsubmit", msg) }
+
 // OnFocus dispatches msg on focus.
 func OnFocus(msg gothic.Msg) attr.Attribute { return bind("onfocus", msg) }
 

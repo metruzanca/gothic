@@ -89,6 +89,14 @@ state, for example `TabsValueChanged`, `AccordionValueChanged`,
 
 - `Button`
 - `Field`
+- `Form`
+- `Input`
+
+`Form` wraps `<form>` and dispatches `OnSubmit` with `preventDefault`.
+`Input` renders a controlled `<input>` with native states and explicit ARIA
+wiring through `DescribedBy`. Field labels, descriptions, and errors keep the
+documented ID convention (`<id>-description`, `<id>-error`) so a headless app
+can link parts without a component context.
 
 **Stateful with embeddable state**
 

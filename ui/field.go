@@ -28,12 +28,14 @@ func Field(props FieldProps, children ...gothic.Component) gothic.Component {
 			attr.Bind("data-disabled", dom.If(props.Disabled != nil && *props.Disabled, "true", "")),
 			attr.Spread(props.Attrs),
 		},
-		html.Label(
-			html.Attr{
-				attr.Attr("data-part", "field-label"),
-				attr.Bind("for", props.ID),
-			},
-			html.Text(props.Label),
+		html.If(props.Label != "",
+			html.Label(
+				html.Attr{
+					attr.Attr("data-part", "field-label"),
+					attr.Bind("for", props.ID),
+				},
+				html.Text(props.Label),
+			),
 		),
 		html.If(props.Description != nil && *props.Description != "",
 			html.P(
@@ -50,6 +52,7 @@ func Field(props FieldProps, children ...gothic.Component) gothic.Component {
 				html.Attr{
 					attr.Attr("data-part", "field-error"),
 					attr.Bind("id", props.ID+"-error"),
+					attr.Attr("role", "alert"),
 				},
 				html.Text(dom.Str(props.Error)),
 			),

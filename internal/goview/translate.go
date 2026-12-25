@@ -58,7 +58,7 @@ var attrNames = map[string]bool{
 // eventNames are the exported helpers in the html/event package.
 var eventNames = map[string]bool{
 	"OnClick": true, "OnEnter": true, "OnEscape": true, "OnBlur": true,
-	"OnDblClick": true, "OnFocus": true, "OnKeyNav": true, "OnKeyNavFunc": true,
+	"OnDblClick": true, "OnFocus": true, "OnKeyNav": true, "OnKeyNavFunc": true, "OnSubmit": true,
 	"OnScroll": true, "OnMouseEnter": true, "OnMouseLeave": true, "OnMouseDown": true,
 	"OnChange": true, "OnChangeMsg": true, "OnInput": true, "OnInputMsg": true,
 	"On": true, "OnFunc": true,
@@ -995,6 +995,8 @@ func (t *translator) translateAttrCall(call *ast.CallExpr, name string) (parser.
 		return &parser.EventAttr{Name: "onblur", Expr: t.eventMessage(call)}, nil
 	case "OnDblClick":
 		return &parser.EventAttr{Name: "ondblclick", Expr: t.eventMessage(call)}, nil
+	case "OnSubmit":
+		return &parser.EventAttr{Name: "onsubmit", Expr: t.eventMessage(call)}, nil
 	case "OnFocus":
 		return &parser.EventAttr{Name: "onfocus", Expr: t.eventMessage(call)}, nil
 	case "OnKeyNav":
