@@ -291,6 +291,7 @@ type gen struct {
 	resolver         *analysis.Resolver
 	viewResolver     *analysis.Resolver
 	codeResolver     *analysis.Resolver
+	mutable          map[string]bool
 }
 
 func (g *gen) useViewResolver() {
@@ -1342,10 +1343,8 @@ func (g *gen) emitInit(b *strings.Builder) error {
 	b.WriteString("function init() {\n")
 	if g.app.Init != nil {
 		ctx := &exprCtx{allowJS: true}
-		for _, st := range g.app.Init.Body.List {
-			if err := g.stmt(b, st, ctx, 1); err != nil {
-				return err
-			}
+		if err := g.emitBody(b, g.app.Init.Body, ctx, 1); err != nil {
+			return err
 		}
 	}
 	b.WriteString("}\n\n")
@@ -1419,10 +1418,8 @@ func (g *gen) emitUpdate(b *strings.Builder) error {
 	}
 	fmt.Fprintf(b, "function update(%s) {\n", params)
 	ctx := &exprCtx{inUpdate: true, allowJS: true}
-	for _, st := range g.app.Update.Body.List {
-		if err := g.stmt(b, st, ctx, 1); err != nil {
-			return err
-		}
+	if err := g.emitBody(b, g.app.Update.Body, ctx, 1); err != nil {
+		return err
 	}
 	b.WriteString("}\n\n")
 	return nil
@@ -1450,10 +1447,8 @@ func (g *gen) emitSubscriptions(b *strings.Builder, fn *ast.FuncDecl) error {
 	}
 	fmt.Fprintf(b, "function subscriptions(%s) {\n", receiverName(fn))
 	ctx := &exprCtx{allowJS: true}
-	for _, st := range fn.Body.List {
-		if err := g.stmt(b, st, ctx, 1); err != nil {
-			return err
-		}
+	if err := g.emitBody(b, fn.Body, ctx, 1); err != nil {
+		return err
 	}
 	b.WriteString("}\n\n")
 	return nil
@@ -1472,10 +1467,8 @@ func (g *gen) emitDestroy(b *strings.Builder, fn *ast.FuncDecl) error {
 	}
 	fmt.Fprintf(b, "function modelDestroy(%s) {\n", receiverName(fn))
 	ctx := &exprCtx{allowJS: true}
-	for _, st := range fn.Body.List {
-		if err := g.stmt(b, st, ctx, 1); err != nil {
-			return err
-		}
+	if err := g.emitBody(b, fn.Body, ctx, 1); err != nil {
+		return err
 	}
 	b.WriteString("}\n\n")
 	return nil
@@ -1488,10 +1481,8 @@ func (g *gen) emitCommand(b *strings.Builder, fn *ast.FuncDecl) error {
 	}
 	fmt.Fprintf(b, "async function %s(__scope) {\n", fn.Name.Name)
 	ctx := &exprCtx{async: true, allowJS: true}
-	for _, st := range fn.Body.List {
-		if err := g.stmt(b, st, ctx, 1); err != nil {
-			return err
-		}
+	if err := g.emitBody(b, fn.Body, ctx, 1); err != nil {
+		return err
 	}
 	b.WriteString("}\n\n")
 	return nil
@@ -1709,6 +1700,46 @@ func (g *gen) rangeStmt(b *strings.Builder, s *ast.RangeStmt, ctx *exprCtx, inde
 	return nil
 }
 
+func mutableLocals(body *ast.BlockStmt) map[string]bool {
+	mutable := map[string]bool{}
+	if body == nil {
+		return mutable
+	}
+	ast.Inspect(body, func(n ast.Node) bool {
+		switch s := n.(type) {
+		case *ast.FuncLit:
+			return false
+		case *ast.AssignStmt:
+			if s.Tok == token.DEFINE {
+				return true
+			}
+			for _, lhs := range s.Lhs {
+				if id, ok := lhs.(*ast.Ident); ok {
+					mutable[id.Name] = true
+				}
+			}
+		case *ast.IncDecStmt:
+			if id, ok := s.X.(*ast.Ident); ok {
+				mutable[id.Name] = true
+			}
+		}
+		return true
+	})
+	return mutable
+}
+
+func (g *gen) emitBody(b *strings.Builder, body *ast.BlockStmt, ctx *exprCtx, indent int) error {
+	prev := g.mutable
+	g.mutable = mutableLocals(body)
+	defer func() { g.mutable = prev }()
+	for _, st := range body.List {
+		if err := g.stmt(b, st, ctx, indent); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (g *gen) assign(b *strings.Builder, s *ast.AssignStmt, ctx *exprCtx, pad string) error {
 	if len(s.Lhs) == 2 && len(s.Rhs) == 1 && s.Tok == token.DEFINE {
 		call, ok := s.Rhs[0].(*ast.CallExpr)
@@ -1856,7 +1887,11 @@ func (g *gen) assign(b *strings.Builder, s *ast.AssignStmt, ctx *exprCtx, pad st
 	}
 	switch s.Tok {
 	case token.DEFINE:
-		fmt.Fprintf(b, "%sconst %s = %s;\n", pad, lhsExpr, rhsExpr)
+		if id, ok := lhs.(*ast.Ident); ok && g.mutable[id.Name] {
+			fmt.Fprintf(b, "%slet %s = %s;\n", pad, lhsExpr, rhsExpr)
+		} else {
+			fmt.Fprintf(b, "%sconst %s = %s;\n", pad, lhsExpr, rhsExpr)
+		}
 		return nil
 	case token.ASSIGN:
 		fmt.Fprintf(b, "%s%s = %s;\n", pad, lhsExpr, rhsExpr)
@@ -2566,10 +2601,8 @@ func (g *gen) funcLit(e *ast.FuncLit) (string, error) {
 	var b strings.Builder
 	b.WriteString("async (__scope) => {\n")
 	ctx := &exprCtx{async: true, allowJS: true}
-	for _, st := range e.Body.List {
-		if err := g.stmt(&b, st, ctx, 1); err != nil {
-			return "", err
-		}
+	if err := g.emitBody(&b, e.Body, ctx, 1); err != nil {
+		return "", err
 	}
 	b.WriteString("}")
 	return b.String(), nil
@@ -3166,10 +3199,8 @@ func (g *gen) emitExternalFunc(b *strings.Builder, target *ExternalFunc) error {
 	if recvName != "" && !target.PointerReceiver {
 		fmt.Fprintf(b, "  %s = {...%s};\n", recvName, recvName)
 	}
-	for _, st := range fn.Body.List {
-		if err := g.stmt(b, st, ctx, 1); err != nil {
-			return err
-		}
+	if err := g.emitBody(b, fn.Body, ctx, 1); err != nil {
+		return err
 	}
 	b.WriteString("}\n\n")
 	return nil

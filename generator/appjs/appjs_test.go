@@ -73,8 +73,12 @@ type Model struct {
 func (m Model) Init() Cmd { return nil }
 
 func (m Model) Update(msg Msg) (Model, Cmd) {
+	next := []string{}
+	next = append(next, "a")
+	label := "b"
 	m.Items = append(m.Items[1:], m.Items[0])
-	m.Items = append(m.Items, "x")
+	m.Items = append(m.Items, label)
+	m.Items = append(m.Items, next...)
 	m.Items = append(m.Items, m.More...)
 	m.Items = append(m.Items)
 	return m, nil
@@ -98,8 +102,12 @@ func (model Model) View() gothic.Component {
 	}
 	src := string(out)
 	for _, want := range []string{
+		`let next = [];`,
+		`(next = next || []).push("a");`,
+		`const label = "b";`,
 		`concat([m.Items[0]])`,
-		`(m.Items = m.Items || []).push("x");`,
+		`(m.Items = m.Items || []).push(label);`,
+		`(m.Items = m.Items || []).push(...next);`,
 		`(m.Items = m.Items || []).push(...m.More);`,
 		`m.Items = ((m.Items) || []).slice();`,
 	} {
