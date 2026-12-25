@@ -128,8 +128,17 @@ func TestGothicbookPages(t *testing.T) {
 				t.Errorf("GET %s missing %q", page.path, want)
 			}
 		}
-		if strings.Count(html, `class="demo"`) != 1 {
-			t.Errorf("GET %s should have one demo section", page.path)
+		wantDemos := 1
+		if page.path == "/combobox" {
+			wantDemos = 2
+		}
+		if got := strings.Count(html, `class="demo"`); got != wantDemos {
+			t.Errorf("GET %s has %d demo sections, want %d", page.path, got, wantDemos)
+		}
+		for _, want := range []string{`class="code-panel"`, `id="code-`, `class="code-toggle"`, `Show code`} {
+			if !strings.Contains(html, want) {
+				t.Errorf("GET %s missing %q", page.path, want)
+			}
 		}
 		for _, unwanted := range []string{"data-example", "Styled kit", "Headless ui", "--kit-"} {
 			if strings.Contains(html, unwanted) {
@@ -271,6 +280,14 @@ func TestGothicbookStateUpdates(t *testing.T) {
 	m = updateModel(t, m, ui.TooltipOpenChanged{ID: "tooltip", Open: true})
 	if !m.Tooltip.Open {
 		t.Fatalf("tooltip state = %+v", m.Tooltip)
+	}
+	m = updateModel(t, m, CodeToggled{ID: "combobox-multiple"})
+	if !m.CodeOpen["combobox-multiple"] {
+		t.Fatalf("code state = %+v", m.CodeOpen)
+	}
+	m = updateModel(t, m, CodeToggled{ID: "combobox-multiple"})
+	if m.CodeOpen["combobox-multiple"] {
+		t.Fatalf("code state after hide = %+v", m.CodeOpen)
 	}
 }
 

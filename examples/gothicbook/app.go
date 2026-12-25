@@ -56,6 +56,8 @@ type Model struct {
 	Menu           ui.MenuState
 	Select         ui.SelectState
 	Tooltip        ui.TooltipState
+	Code           map[string]string
+	CodeOpen       map[string]bool
 }
 
 type LocationChanged struct {
@@ -68,6 +70,42 @@ type IncrementClicked struct{}
 type CountLoaded struct{ Count int }
 type CountFailed struct{ Message string }
 type NameChanged struct{ Text string }
+type CodeToggled struct{ ID string }
+
+type CodeBlockProps struct {
+	ID   string
+	Code string
+	Open bool
+}
+
+func CodeBlock(props CodeBlockProps) gothic.Component {
+	return html.Div(
+		html.Attr{
+			attr.Class("code-panel"),
+			attr.Bind("data-open", dom.If(props.Open, "true", "false")),
+		},
+		html.Pre(
+			html.Attr{
+				attr.Class("code-pre"),
+				attr.Bind("id", "code-"+props.ID),
+			},
+			html.Code(nil, html.Text(props.Code)),
+		),
+		html.Div(
+			html.Attr{attr.Class("code-footer")},
+			html.Button(
+				html.Attr{
+					attr.Class("code-toggle"),
+					attr.Attr("type", "button"),
+					attr.Bind("aria-expanded", dom.If(props.Open, "true", "false")),
+					attr.Bind("aria-controls", "code-"+props.ID),
+					event.OnClick(CodeToggled{ID: props.ID}),
+				},
+				html.If(props.Open, html.Static("Hide code"), html.Static("Show code")),
+			),
+		),
+	)
+}
 
 type Procedures interface {
 	gothic.RPCService
@@ -110,6 +148,8 @@ func NewModelAt(path string, count int) Model {
 		Menu:           ui.NewMenuState("menu"),
 		Select:         ui.SelectState{ID: "select", Value: "banana"},
 		Tooltip:        ui.NewTooltipState("tooltip"),
+		Code:           exampleCode(),
+		CodeOpen:       map[string]bool{},
 		Tabs: []TabEntry{
 			{ID: "profile", Label: "Profile", Panel: "Profile settings. The App owns the active tab."},
 			{ID: "notifications", Label: "Notifications", Panel: "Notification settings. Keyboard navigation uses roving focus."},
@@ -131,6 +171,152 @@ func NewModelAt(path string, count int) Model {
 		},
 	}
 	return m
+}
+
+func exampleCode() map[string]string {
+	return map[string]string{
+		"button": `ui.Button(
+	ui.ButtonProps{
+		Attrs:   html.Attr{attr.Attr("data-variant", "primary")},
+		Onclick: IncrementClicked{},
+	},
+	html.Static("Increment on the server"),
+)`,
+		"field": `ui.Field(
+	ui.FieldProps{
+		ID:          "name",
+		Label:       "Your name",
+		Description: dom.Ptr("The label and description are linked by id."),
+		Error:       dom.Ptr(model.NameError),
+		Invalid:     dom.BoolPtr(model.NameError != ""),
+		Required:    dom.BoolPtr(true),
+	},
+	html.Input(html.Attr{
+		attr.Class("field-input"),
+		attr.Attr("id", "name"),
+		attr.Value(model.Name),
+		event.OnInput(func(e gothic.Event) gothic.Msg {
+			return NameChanged{Text: e.TargetValue()}
+		}),
+	}),
+)`,
+		"checkbox": `ui.Checkbox(
+	model.Done,
+	ui.CheckboxProps{Name: dom.Ptr("done")},
+	html.Static("Done"),
+)`,
+		"switch": `ui.Switch(
+	model.Notify,
+	ui.SwitchProps{Name: dom.Ptr("notify")},
+	html.Static("Notify me"),
+)`,
+		"tabs": `ui.Tabs(
+	model.TabsState,
+	ui.TabsProps{},
+	ui.TabsList(
+		model.TabsState,
+		ui.TabsListProps{Label: dom.Ptr("Account settings")},
+		html.For(model.Tabs, func(tab TabEntry, i int) gothic.Component {
+			return ui.TabsTrigger(model.TabsState, ui.TabsTriggerProps{Value: tab.ID}, html.Text(tab.Label))
+		}),
+	),
+	html.For(model.Tabs, func(tab TabEntry, i int) gothic.Component {
+		return ui.TabsPanel(model.TabsState, ui.TabsPanelProps{Value: tab.ID}, html.Text(tab.Panel))
+	}),
+)`,
+		"accordion": `ui.Accordion(
+	model.AccordionState,
+	ui.AccordionProps{},
+	html.For(model.Accordion, func(item AccordionEntry, i int) gothic.Component {
+		return ui.AccordionItem(
+			model.AccordionState,
+			ui.AccordionItemProps{Value: item.ID},
+			ui.AccordionTrigger(model.AccordionState, ui.AccordionTriggerProps{Value: item.ID}, html.Text(item.Title)),
+			ui.AccordionPanel(model.AccordionState, ui.AccordionPanelProps{Value: item.ID}, html.Text(item.Body)),
+		)
+	}),
+)`,
+		"combobox-single": `ui.Combobox(
+	model.Fruit,
+	ui.ComboboxProps{
+		Items:       model.Fruits,
+		FieldLabel:  dom.Ptr("Fruit"),
+		Placeholder: dom.Ptr("Pick a fruit"),
+		Name:        dom.Ptr("fruit"),
+		Clearable:   dom.BoolPtr(true),
+		ClearLabel:  dom.Ptr("Clear fruit"),
+	},
+)`,
+		"combobox-multiple": `ui.Combobox(
+	model.FruitsMulti,
+	ui.ComboboxProps{
+		Items:       model.Fruits,
+		FieldLabel:  dom.Ptr("Favourite fruits"),
+		Multiple:    dom.BoolPtr(true),
+		Placeholder: dom.Ptr("Pick several fruits"),
+		Name:        dom.Ptr("fruits"),
+		Clearable:   dom.BoolPtr(true),
+		ClearLabel:  dom.Ptr("Clear fruits"),
+	},
+)`,
+		"popover": `ui.Popover(
+	model.Popover,
+	ui.PopoverProps{},
+	ui.PopoverTrigger(model.Popover, ui.PopoverTriggerProps{}, html.Static("Show popover")),
+	ui.PopoverContent(
+		model.Popover,
+		ui.PopoverContentProps{},
+		html.Strong(nil, html.Static("Popover")),
+		html.P(nil, html.Static("Anchored content with light dismiss.")),
+	),
+)`,
+		"dialog": `ui.Dialog(
+	model.Dialog,
+	ui.DialogProps{},
+	ui.DialogTrigger(model.Dialog, ui.DialogTriggerProps{}, html.Static("Open dialog")),
+	ui.DialogPanel(
+		model.Dialog,
+		ui.DialogPanelProps{},
+		ui.DialogTitle(model.Dialog, ui.DialogTitleProps{}, html.Static("Dialog")),
+		ui.DialogDescription(model.Dialog, ui.DialogDescriptionProps{}, html.Static("Native dialog element controlled by DialogState.")),
+		ui.DialogClose(model.Dialog, ui.DialogCloseProps{}, html.Static("Close")),
+	),
+)`,
+		"menu": `ui.Menu(
+	model.Menu,
+	ui.MenuProps{},
+	ui.MenuTrigger(model.Menu, ui.MenuTriggerProps{}, html.Static("Actions")),
+	ui.MenuPopup(
+		model.Menu,
+		ui.MenuPopupProps{},
+		ui.MenuItem(model.Menu, ui.MenuItemProps{Value: "copy"}, html.Static("Copy")),
+		ui.MenuItem(model.Menu, ui.MenuItemProps{Value: "paste"}, html.Static("Paste")),
+		ui.MenuItem(model.Menu, ui.MenuItemProps{Value: "delete"}, html.Static("Delete")),
+	),
+)`,
+		"select": `ui.Select(
+	model.Select,
+	ui.SelectProps{},
+	ui.SelectTrigger(
+		model.Select,
+		ui.SelectTriggerProps{},
+		ui.SelectValue(model.Select, ui.SelectValueProps{}, html.Static("Choose fruit")),
+	),
+	ui.SelectPopup(
+		model.Select,
+		ui.SelectPopupProps{},
+		html.For(model.Fruits, func(item ui.ComboboxItem, i int) gothic.Component {
+			return ui.SelectOption(model.Select, ui.SelectOptionProps{Value: item.Value}, html.Text(item.Label))
+		}),
+	),
+)`,
+		"tooltip": `ui.Tooltip(
+	model.Tooltip,
+	ui.TooltipProps{},
+	ui.TooltipTrigger(model.Tooltip, ui.TooltipTriggerProps{}, html.Static("Hover or focus me")),
+	ui.TooltipContent(model.Tooltip, ui.TooltipContentProps{}, html.Static("Tooltip content")),
+)`,
+	}
 }
 
 func pageForPath(path string) string {
@@ -249,6 +435,11 @@ func (m Model) Update(msg gothic.Msg) (gothic.Model, gothic.Cmd) {
 		m.Select, _ = m.Select.Update(msg)
 	case ui.TooltipOpenChanged:
 		m.Tooltip, _ = m.Tooltip.Update(msg)
+	case CodeToggled:
+		if m.CodeOpen == nil {
+			m.CodeOpen = map[string]bool{}
+		}
+		m.CodeOpen[msg.ID] = !m.CodeOpen[msg.ID]
 	}
 	return m, nil
 }
@@ -324,6 +515,7 @@ func (model Model) View() gothic.Component {
 							ui.Button(ui.ButtonProps{Attrs: html.Attr{attr.Attr("data-variant", "secondary")}}, html.Static("Secondary")),
 							ui.Button(ui.ButtonProps{Disabled: dom.BoolPtr(true)}, html.Static("Disabled")),
 						),
+						CodeBlock(CodeBlockProps{ID: "button", Code: model.Code["button"], Open: model.CodeOpen["button"]}),
 					),
 				),
 				html.If(model.Page == "button",
@@ -357,6 +549,7 @@ func (model Model) View() gothic.Component {
 								}),
 							),
 						),
+						CodeBlock(CodeBlockProps{ID: "field", Code: model.Code["field"], Open: model.CodeOpen["field"]}),
 					),
 				),
 				html.If(model.Page == "checkbox",
@@ -369,6 +562,7 @@ func (model Model) View() gothic.Component {
 							html.Attr{attr.Class("ui-demo")},
 							ui.Checkbox(model.Done, ui.CheckboxProps{Name: dom.Ptr("done")}, html.Static("Done")),
 						),
+						CodeBlock(CodeBlockProps{ID: "checkbox", Code: model.Code["checkbox"], Open: model.CodeOpen["checkbox"]}),
 					),
 				),
 				html.If(model.Page == "checkbox",
@@ -384,6 +578,7 @@ func (model Model) View() gothic.Component {
 							html.Attr{attr.Class("ui-demo")},
 							ui.Switch(model.Notify, ui.SwitchProps{Name: dom.Ptr("notify")}, html.Static("Notify me")),
 						),
+						CodeBlock(CodeBlockProps{ID: "switch", Code: model.Code["switch"], Open: model.CodeOpen["switch"]}),
 					),
 				),
 				html.If(model.Page == "switch",
@@ -420,6 +615,7 @@ func (model Model) View() gothic.Component {
 								}),
 							),
 						),
+						CodeBlock(CodeBlockProps{ID: "tabs", Code: model.Code["tabs"], Open: model.CodeOpen["tabs"]}),
 					),
 				),
 				html.If(model.Page == "tabs",
@@ -454,6 +650,7 @@ func (model Model) View() gothic.Component {
 								}),
 							),
 						),
+						CodeBlock(CodeBlockProps{ID: "accordion", Code: model.Code["accordion"], Open: model.CodeOpen["accordion"]}),
 					),
 				),
 				html.If(model.Page == "accordion",
@@ -467,6 +664,7 @@ func (model Model) View() gothic.Component {
 						html.Attr{attr.Class("demo")},
 						html.Div(
 							html.Attr{attr.Class("ui-demo")},
+							html.H2(nil, html.Static("Single select")),
 							ui.Combobox(model.Fruit, ui.ComboboxProps{
 								Items:       model.Fruits,
 								FieldLabel:  dom.Ptr("Fruit"),
@@ -476,8 +674,15 @@ func (model Model) View() gothic.Component {
 								ClearLabel:  dom.Ptr("Clear fruit"),
 							}),
 						),
+						CodeBlock(CodeBlockProps{ID: "combobox-single", Code: model.Code["combobox-single"], Open: model.CodeOpen["combobox-single"]}),
+					),
+				),
+				html.If(model.Page == "combobox",
+					html.Section(
+						html.Attr{attr.Class("demo")},
 						html.Div(
 							html.Attr{attr.Class("ui-demo")},
+							html.H2(nil, html.Static("Multiple select")),
 							ui.Combobox(model.FruitsMulti, ui.ComboboxProps{
 								Items:       model.Fruits,
 								FieldLabel:  dom.Ptr("Favourite fruits"),
@@ -488,6 +693,7 @@ func (model Model) View() gothic.Component {
 								ClearLabel:  dom.Ptr("Clear fruits"),
 							}),
 						),
+						CodeBlock(CodeBlockProps{ID: "combobox-multiple", Code: model.Code["combobox-multiple"], Open: model.CodeOpen["combobox-multiple"]}),
 					),
 				),
 				html.If(model.Page == "combobox",
@@ -513,6 +719,7 @@ func (model Model) View() gothic.Component {
 								),
 							),
 						),
+						CodeBlock(CodeBlockProps{ID: "popover", Code: model.Code["popover"], Open: model.CodeOpen["popover"]}),
 					),
 				),
 				html.If(model.Page == "popover",
@@ -539,6 +746,7 @@ func (model Model) View() gothic.Component {
 								),
 							),
 						),
+						CodeBlock(CodeBlockProps{ID: "dialog", Code: model.Code["dialog"], Open: model.CodeOpen["dialog"]}),
 					),
 				),
 				html.If(model.Page == "dialog",
@@ -565,6 +773,7 @@ func (model Model) View() gothic.Component {
 								),
 							),
 						),
+						CodeBlock(CodeBlockProps{ID: "menu", Code: model.Code["menu"], Open: model.CodeOpen["menu"]}),
 					),
 				),
 				html.If(model.Page == "menu",
@@ -591,6 +800,7 @@ func (model Model) View() gothic.Component {
 								),
 							),
 						),
+						CodeBlock(CodeBlockProps{ID: "select", Code: model.Code["select"], Open: model.CodeOpen["select"]}),
 					),
 				),
 				html.If(model.Page == "select",
@@ -611,6 +821,7 @@ func (model Model) View() gothic.Component {
 								ui.TooltipContent(model.Tooltip, ui.TooltipContentProps{}, html.Static("Tooltip content")),
 							),
 						),
+						CodeBlock(CodeBlockProps{ID: "tooltip", Code: model.Code["tooltip"], Open: model.CodeOpen["tooltip"]}),
 					),
 				),
 				html.If(model.Page == "tooltip",

@@ -248,7 +248,7 @@ button {
 }
 
 .content-inner {
-	max-width: 52rem;
+	max-width: 64rem;
 }
 
 .eyebrow {
@@ -319,7 +319,9 @@ button {
 
 .demo {
 	display: grid;
-	gap: 1rem;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	align-items: start;
+	gap: 1.25rem;
 	margin-bottom: 1rem;
 	padding: 1.1rem 1.2rem;
 	border: 1px solid var(--border);
@@ -343,6 +345,7 @@ button {
 	display: grid;
 	gap: 0.75rem;
 	justify-items: start;
+	min-width: 0;
 }
 
 .row {
@@ -352,31 +355,65 @@ button {
 	gap: 0.75rem;
 }
 
-.code-block {
-	padding: 1rem 1.1rem;
+.code-panel {
+	min-width: 0;
+	overflow: hidden;
 	border: 1px solid var(--border);
-	border-radius: 0.8rem;
+	border-radius: 0.7rem;
 	background: var(--code-bg);
 }
 
-.code-block h3 {
-	margin: 0 0 0.6rem;
-	color: var(--muted);
-	font-size: 0.72rem;
-	letter-spacing: 0.1em;
-	text-transform: uppercase;
-}
-
-.code-block pre {
+.code-pre {
+	max-height: calc(4 * 1.55em + 1.8rem);
+	overflow: hidden;
 	margin: 0;
+	padding: 0.9rem 1rem;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: 0.82rem;
+	line-height: 1.55;
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 }
 
-.code-block code {
-	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-	font-size: 0.85rem;
-	line-height: 1.55;
+.code-panel[data-open="true"] .code-pre {
+	max-height: none;
+}
+
+.code-panel[data-open="false"] .code-pre {
+	-webkit-mask-image: linear-gradient(to bottom, black 62%, transparent 100%);
+	mask-image: linear-gradient(to bottom, black 62%, transparent 100%);
+}
+
+.code-pre code {
+	font: inherit;
+}
+
+.code-footer {
+	display: flex;
+	justify-content: flex-end;
+	padding: 0.35rem 0.5rem;
+	border-top: 1px solid var(--border);
+	background: var(--surface);
+}
+
+.code-panel[data-open="false"] .code-footer {
+	border-top-color: transparent;
+}
+
+.code-toggle {
+	padding: 0.25rem 0.45rem;
+	border: 0;
+	border-radius: 0.35rem;
+	background: transparent;
+	color: var(--accent);
+	font: inherit;
+	font-size: 0.82rem;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.code-toggle:hover {
+	background: var(--accent-soft);
 }
 
 .field-input {
@@ -796,6 +833,12 @@ button {
 	font-weight: 600;
 }
 
+
+@media (max-width: 1050px) {
+	.demo {
+		grid-template-columns: 1fr;
+	}
+}
 
 @media (max-width: 900px) {
 	.shell {
