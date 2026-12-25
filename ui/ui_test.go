@@ -168,3 +168,66 @@ func TestCheckboxAndAccordionMarkup(t *testing.T) {
 		}
 	}
 }
+
+func TestComboboxMultipleSelectionUpdates(t *testing.T) {
+	items := []ComboboxItem{
+		{Value: "apple", Label: "Apple"},
+		{Value: "fig", Label: "Fig"},
+		{Value: "grape", Label: "Grape"},
+	}
+	props := ComboboxProps{
+		Items:    items,
+		Multiple: dom.BoolPtr(true),
+		State:    ComboboxState{ID: "fruits", Values: []string{"apple", "fig"}},
+	}
+	m, _ := (ComboboxModel{}).Update(gothic.PropsChanged{Initial: true}, props)
+	if len(m.Selected) != 2 || !m.SelectedSet["apple"] || !m.SelectedSet["fig"] {
+		t.Fatalf("initial selection = %+v", m.Selected)
+	}
+
+	m, _ = m.Update(ComboboxRemove{Value: "apple"}, props)
+	if len(m.Selected) != 1 || m.Selected[0].Value != "fig" || m.SelectedSet["apple"] {
+		t.Fatalf("after remove = %+v set=%v", m.Selected, m.SelectedSet)
+	}
+
+	m, _ = m.Update(ComboboxSelected{Index: 2}, props)
+	if len(m.Selected) != 2 || !m.SelectedSet["grape"] {
+		t.Fatalf("after add = %+v set=%v", m.Selected, m.SelectedSet)
+	}
+
+	props.State = ComboboxState{ID: "fruits", Values: []string{"grape"}}
+	m, _ = m.Update(gothic.PropsChanged{}, props)
+	if len(m.Selected) != 1 || m.Selected[0].Value != "grape" {
+		t.Fatalf("after sync = %+v set=%v", m.Selected, m.SelectedSet)
+	}
+}
+
+func TestComboboxMultipleMarkup(t *testing.T) {
+	items := []ComboboxItem{{Value: "apple", Label: "Apple"}, {Value: "fig", Label: "Fig"}}
+	props := ComboboxProps{
+		Items:      items,
+		Multiple:   dom.BoolPtr(true),
+		FieldLabel: dom.Ptr("Fruits"),
+		Clearable:  dom.BoolPtr(true),
+		State:      ComboboxState{ID: "fruits", Values: []string{"apple", "fig"}},
+	}
+	m, _ := (ComboboxModel{}).Update(gothic.PropsChanged{Initial: true}, props)
+	m.Open = true
+	markup := render(t, m.View(props))
+	control := strings.Index(markup, `data-part="combobox-control"`)
+	chips := strings.Index(markup, `data-part="combobox-chips"`)
+	input := strings.Index(markup, `data-part="combobox-input"`)
+	if control < 0 || chips < 0 || input < 0 || !(control < chips && chips < input) {
+		t.Fatalf("chips are not inside the control before the input\n\n%s", markup)
+	}
+	for _, want := range []string{
+		`data-part="combobox-chip"`,
+		`aria-label="Remove Apple"`,
+		`data-selected="true"`,
+		`data-part="combobox-clear"`,
+	} {
+		if !strings.Contains(markup, want) {
+			t.Errorf("multiple combobox markup missing %q\n\n%s", want, markup)
+		}
+	}
+}

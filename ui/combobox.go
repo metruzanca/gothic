@@ -122,6 +122,31 @@ func (m ComboboxModel) Update(msg gothic.Msg, props ComboboxProps) (ComboboxMode
 				}
 				m.Query = m.Label
 			}
+		} else if m.Multi {
+			selected := []ComboboxItem{}
+			selectedSet := map[string]bool{}
+			for _, item := range props.Items {
+				for _, value := range props.State.Values {
+					if item.Value == value {
+						selected = append(selected, item)
+						selectedSet[item.Value] = true
+					}
+				}
+			}
+			m.Selected = selected
+			m.SelectedSet = selectedSet
+		} else {
+			m.Value = props.State.Value
+			m.SelectedSet = map[string]bool{m.Value: true}
+			m.Label = props.State.Value
+			for _, item := range props.Items {
+				if item.Value == m.Value {
+					m.Label = item.Label
+				}
+			}
+			if !m.Open {
+				m.Query = m.Label
+			}
 		}
 	case ComboboxInput:
 		m.Query = msg.Text
@@ -321,30 +346,30 @@ func (m ComboboxModel) View(props ComboboxProps) gothic.Component {
 				html.Text(dom.Str(props.FieldLabel)),
 			),
 		),
-		html.If(m.Multi && len(m.Selected) > 0,
-			html.Div(
-				html.Attr{attr.Attr("data-part", "combobox-chips")},
-				html.For(m.Selected, func(item ComboboxItem, i int) gothic.Component {
-					return html.Keyed(item.Value,
-						html.Span(
-							html.Attr{attr.Attr("data-part", "combobox-chip")},
-							html.Span(html.Attr{attr.Attr("data-part", "combobox-chip-label")}, html.Text(item.Label)),
-							html.Button(
-								html.Attr{
-									attr.Attr("data-part", "combobox-chip-remove"),
-									attr.Attr("type", "button"),
-									attr.Bind("aria-label", "Remove "+item.Label),
-									event.OnClick(ComboboxRemove{Value: item.Value}),
-								},
-								html.Static("x"),
-							),
-						),
-					)
-				}),
-			),
-		),
 		html.Div(
 			html.Attr{attr.Attr("data-part", "combobox-control")},
+			html.If(m.Multi && len(m.Selected) > 0,
+				html.Div(
+					html.Attr{attr.Attr("data-part", "combobox-chips")},
+					html.For(m.Selected, func(item ComboboxItem, i int) gothic.Component {
+						return html.Keyed(item.Value,
+							html.Span(
+								html.Attr{attr.Attr("data-part", "combobox-chip")},
+								html.Span(html.Attr{attr.Attr("data-part", "combobox-chip-label")}, html.Text(item.Label)),
+								html.Button(
+									html.Attr{
+										attr.Attr("data-part", "combobox-chip-remove"),
+										attr.Attr("type", "button"),
+										attr.Bind("aria-label", "Remove "+item.Label),
+										event.OnClick(ComboboxRemove{Value: item.Value}),
+									},
+									html.Static("×"),
+								),
+							),
+						)
+					}),
+				),
+			),
 			html.Input(html.Attr{
 				attr.Attr("data-part", "combobox-input"),
 				attr.Bind("id", props.State.ID),
@@ -377,7 +402,7 @@ func (m ComboboxModel) View(props ComboboxProps) gothic.Component {
 						attr.Bind("aria-label", dom.StrOr(props.ClearLabel, "Clear")),
 						event.OnClick(ComboboxCleared{}),
 					},
-					html.Static("x"),
+					html.Static("×"),
 				),
 			),
 		),
@@ -399,6 +424,7 @@ func (m ComboboxModel) View(props ComboboxProps) gothic.Component {
 							attr.Bind("id", dom.ID(props.State.ID+"-option", i)),
 							attr.Attr("role", "option"),
 							attr.Bind("aria-selected", dom.If(m.SelectedSet[item.Value], "true", "false")),
+							attr.Bind("data-selected", dom.If(m.SelectedSet[item.Value], "true", "")),
 							attr.Bind("data-highlighted", dom.If(i == m.Active, "true", "")),
 							attr.Bind("data-hovered", dom.If(i == m.Hovered, "true", "")),
 							attr.Scroll(i == m.Active),
