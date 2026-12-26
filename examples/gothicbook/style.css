@@ -319,13 +319,13 @@ button {
 
 .demo {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-	align-items: start;
-	gap: 1.25rem;
-	margin-bottom: 1rem;
-	padding: 1.1rem 1.2rem;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 0;
+	margin-bottom: 1.25rem;
+	padding: 0;
+	overflow: hidden;
 	border: 1px solid var(--border);
-	border-radius: 0.8rem;
+	border-radius: 0.85rem;
 	background: var(--surface);
 	box-shadow: var(--shadow);
 }
@@ -343,9 +343,13 @@ button {
 
 .ui-demo {
 	display: grid;
-	gap: 0.75rem;
+	gap: 0.85rem;
 	justify-items: start;
 	min-width: 0;
+	width: 100%;
+	min-height: 9rem;
+	align-content: start;
+	padding: 1.35rem 1.5rem;
 }
 
 .row {
@@ -358,8 +362,7 @@ button {
 .code-panel {
 	min-width: 0;
 	overflow: hidden;
-	border: 1px solid var(--border);
-	border-radius: 0.7rem;
+	border-top: 1px solid var(--border);
 	background: var(--code-bg);
 }
 
@@ -367,7 +370,7 @@ button {
 	max-height: calc(4 * 1.55em + 1.8rem);
 	overflow: hidden;
 	margin: 0;
-	padding: 0.9rem 1rem;
+	padding: 1rem 1.5rem;
 	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 	font-size: 0.82rem;
 	line-height: 1.55;
@@ -391,7 +394,7 @@ button {
 .code-footer {
 	display: flex;
 	justify-content: flex-end;
-	padding: 0.35rem 0.5rem;
+	padding: 0.45rem 1rem;
 	border-top: 1px solid var(--border);
 	background: var(--surface);
 }
@@ -873,12 +876,6 @@ button {
 	font-weight: 600;
 }
 
-
-@media (max-width: 1050px) {
-	.demo {
-		grid-template-columns: 1fr;
-	}
-}
 
 @media (max-width: 900px) {
 	.shell {

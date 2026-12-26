@@ -147,7 +147,7 @@ func TestGothicbookPages(t *testing.T) {
 		if got := strings.Count(html, `class="demo"`); got != wantDemos {
 			t.Errorf("GET %s has %d demo sections, want %d", page.path, got, wantDemos)
 		}
-		for _, want := range []string{`class="code-panel"`, `id="code-`, `class="code-toggle"`, `Show code`} {
+		for _, want := range []string{`class="code-panel"`, `id="code-`, `class="code-toggle"`, `Show code`, `func (m Model) Update`} {
 			if !strings.Contains(html, want) {
 				t.Errorf("GET %s missing %q", page.path, want)
 			}
