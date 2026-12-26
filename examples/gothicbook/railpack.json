@@ -11,6 +11,7 @@
     },
     "build": {
       "commands": [
+        "PATH:/mise/shims",
         "SHA=\"${RAILWAY_GIT_COMMIT_SHA:-main}\" && GONOSUMDB=github.com/metruzanca/gothic GOFLAGS=-mod=mod GOPROXY=direct go get github.com/metruzanca/gothic@$SHA github.com/metruzanca/gothic/ui@$SHA",
         "go run . -out out"
       ]
