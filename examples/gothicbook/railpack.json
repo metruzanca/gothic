@@ -8,12 +8,15 @@
   "steps": {
     "build": {
       "inputs": [
-        "...",
-        { "step": "packages:mise" }
+        { "step": "packages:mise" },
+        { "step": "packages:caddy" },
+        { "local": true }
       ],
       "commands": [
         "...",
         "PATH:/mise/shims",
+        "PATH:/railpack/caddy",
+        "PATH:/railpack/caddy/bin",
         "SHA=\"${RAILWAY_GIT_COMMIT_SHA:-main}\" && GONOSUMDB=github.com/metruzanca/gothic GOFLAGS=-mod=mod GOPROXY=direct go get github.com/metruzanca/gothic@$SHA github.com/metruzanca/gothic/ui@$SHA",
         "go run . -out out"
       ]
