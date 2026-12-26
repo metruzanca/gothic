@@ -4,12 +4,22 @@
   "packages": {
     "go": "1.26.0"
   },
-  "buildAptPackages": ["...", "git"],
+  "buildAptPackages": [
+    "...",
+    "git"
+  ],
   "steps": {
     "build": {
       "inputs": [
-        { "step": "packages:mise" },
-        { "local": true }
+        {
+          "step": "packages:mise"
+        },
+        {
+          "local": true,
+          "include": [
+            "."
+          ]
+        }
       ],
       "commands": [
         "PATH:/mise/shims",
