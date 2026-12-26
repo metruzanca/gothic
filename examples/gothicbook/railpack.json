@@ -8,9 +8,8 @@
   "steps": {
     "build": {
       "inputs": [
-        { "step": "packages:mise" },
-        { "step": "packages:caddy" },
-        { "local": true }
+        "...",
+        { "step": "packages:mise" }
       ],
       "commands": [
         "...",
